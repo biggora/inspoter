@@ -1,5 +1,6 @@
 // The building blocks of an app tile. Import from here:
 //   import { StatTile, ListRow, ... } from ".../integrations/shared";
+export { CheckboxField, NumberField, SelectField } from "./config-controls";
 export { ConnectionField } from "./connection-field";
 export { IntegrationEmptyState } from "./integration-empty-state";
 export type { IntegrationEmptyReason } from "./integration-empty-state";
