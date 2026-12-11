@@ -433,6 +433,9 @@ function UpcomingList({
                 {format.dateTime(new Date(item.date), {
                   day: "numeric",
                   month: "short",
+                  // Release dates are calendar days stored as UTC midnight;
+                  // only Sonarr's air time is a real instant.
+                  ...(item.dateKind === "airDate" ? {} : { timeZone: "UTC" }),
                 })}
                 {app === "radarr" && (
                   <StatusPill tone="neutral">
