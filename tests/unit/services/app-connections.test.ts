@@ -117,6 +117,21 @@ describe("app-connections service", () => {
     expect(JSON.stringify(summary)).not.toContain("abcdef123456");
   });
 
+  it("stores the public address, and clears it with an empty string", async () => {
+    const created = await service.create("ws-1", {
+      ...input,
+      publicUrl: "https://movies.example.com",
+    });
+    expect(created.publicUrl).toBe("https://movies.example.com");
+    expect((await service.getResolved("ws-1", created.id))?.publicUrl).toBe(
+      "https://movies.example.com",
+    );
+
+    const cleared = await service.update("ws-1", created.id, { publicUrl: "" });
+    expect(cleared.publicUrl).toBeNull();
+    expect((await service.create("ws-1", input)).publicUrl).toBeNull();
+  });
+
   it("lists only the caller's workspace, with no secrets", async () => {
     await service.create("ws-1", input);
     await service.create("ws-2", { ...input, label: "Other" });

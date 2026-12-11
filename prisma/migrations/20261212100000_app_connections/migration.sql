@@ -25,6 +25,7 @@ CREATE TABLE "AppConnection" (
     "app" "AppIntegration" NOT NULL,
     "label" TEXT NOT NULL,
     "baseUrl" TEXT NOT NULL,
+    "publicUrl" TEXT,
     "encryptedData" TEXT NOT NULL,
     "iv" TEXT NOT NULL,
     "authTag" TEXT NOT NULL,

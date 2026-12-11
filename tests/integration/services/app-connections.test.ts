@@ -123,6 +123,7 @@ describe("app connections: backup and restore", () => {
     const connection = await appConnections.create(source.id, {
       ...radarr,
       label: "Backed up",
+      publicUrl: "https://movies.example.com",
       allowInsecureTls: true,
     });
     const dashboard = await dashboardsService.create(source.id, {
@@ -152,6 +153,7 @@ describe("app connections: backup and restore", () => {
       app: "RADARR",
       label: "Backed up",
       baseUrl: "http://nas.lan:7878",
+      publicUrl: "https://movies.example.com",
       allowInsecureTls: true,
     });
     expect(decrypt(restored)).toMatchObject({

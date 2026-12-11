@@ -73,6 +73,8 @@
       "labelPlaceholder": "NAS viesistabā",
       "baseUrlLabel": "Adrese",
       "baseUrlHint": "Kur lietotne atbild, piemēram, {example}. Ceļa prefikss ir pieļaujams, ja lietotne atrodas aiz reversā starpniekservera.",
+      "publicUrlLabel": "Publiskā adrese (neobligāti)",
+      "publicUrlHint": "Adrese, ko atverat pārlūkā, ja tā atšķiras no augstāk norādītās. Izmanto saitēm “atvērt lietotnē”.",
       "apiKeyLabel": "API atslēga",
       "usernameLabel": "Lietotājvārds",
       "passwordLabel": "Parole",

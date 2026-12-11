@@ -684,6 +684,7 @@ const appConnectionSchema = z.object({
   app: z.enum(AppIntegration),
   label: z.string(),
   baseUrl: z.string(),
+  publicUrl: z.string().nullable().optional(),
   secretData: z.record(z.string(), z.unknown()),
   maskedHint: z.string(),
   allowInsecureTls: z.boolean(),

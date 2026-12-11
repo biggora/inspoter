@@ -36,6 +36,7 @@ const CONNECTION: ResolvedConnection = {
   app: "RADARR",
   label: "Movies",
   baseUrl: "http://nas.lan:7878/radarr",
+  publicUrl: "https://movies.example.com",
   allowInsecureTls: false,
   revision: 1,
   secret: { apiKey: "secret-key" },

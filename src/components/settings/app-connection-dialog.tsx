@@ -68,6 +68,7 @@ export function AppConnectionDialog({
   );
   const [label, setLabel] = useState(existing?.label ?? "");
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? "");
+  const [publicUrl, setPublicUrl] = useState(existing?.publicUrl ?? "");
   const [apiKey, setApiKey] = useState("");
   const [username, setUsername] = useState(existing?.username ?? "");
   const [password, setPassword] = useState("");
@@ -95,6 +96,7 @@ export function AppConnectionDialog({
         saved = await appConnectionsApi.update(existing.id, {
           label,
           baseUrl,
+          publicUrl,
           allowInsecureTls,
           ...(apiKey ? { apiKey } : {}),
           ...(password ? { password } : {}),
@@ -107,6 +109,7 @@ export function AppConnectionDialog({
           app,
           label,
           baseUrl,
+          ...(publicUrl ? { publicUrl } : {}),
           allowInsecureTls,
           ...(showApiKey && apiKey ? { apiKey } : {}),
           ...(showUsername && username ? { username } : {}),
@@ -216,6 +219,22 @@ export function AppConnectionDialog({
                 {tDialog("baseUrlHint", { example: meta.exampleUrl })}
               </FieldDescription>
               <FieldError>{errors.baseUrl}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.publicUrl || undefined}>
+              <FieldLabel htmlFor={`${baseId}-public-url`}>
+                {tDialog("publicUrlLabel")}
+              </FieldLabel>
+              <Input
+                id={`${baseId}-public-url`}
+                type="url"
+                value={publicUrl}
+                onChange={(event) => setPublicUrl(event.target.value)}
+                autoComplete="off"
+                aria-invalid={!!errors.publicUrl || undefined}
+              />
+              <FieldDescription>{tDialog("publicUrlHint")}</FieldDescription>
+              <FieldError>{errors.publicUrl}</FieldError>
             </Field>
 
             {showApiKey && (

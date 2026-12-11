@@ -43,6 +43,20 @@ const baseUrlField = z
   })
   .transform((value) => normalizeBaseUrl(value) as string);
 
+// Optional: absent or "" means "same as baseUrl". The service stores null.
+const publicUrlField = z
+  .string()
+  .trim()
+  .max(BASE_URL_MAX, {
+    error: () => VALIDATION_MESSAGES.appConnection.baseUrlInvalid,
+  })
+  .refine((value) => value === "" || normalizeBaseUrl(value) !== null, {
+    error: () => VALIDATION_MESSAGES.appConnection.baseUrlInvalid,
+  })
+  .transform((value) =>
+    value === "" ? "" : (normalizeBaseUrl(value) as string),
+  );
+
 const labelField = z
   .string()
   .trim()
@@ -96,6 +110,7 @@ export const createAppConnectionSchema = z
     app: appField,
     label: labelField,
     baseUrl: baseUrlField,
+    publicUrl: publicUrlField.optional(),
     apiKey: secretText.optional(),
     username: secretText.optional(),
     password: secretText.optional(),
@@ -119,6 +134,7 @@ export const createAppConnectionSchema = z
 export const updateAppConnectionSchema = z.object({
   label: labelField.optional(),
   baseUrl: baseUrlField.optional(),
+  publicUrl: publicUrlField.optional(),
   apiKey: secretText.optional(),
   username: secretText.optional(),
   password: secretText.optional(),

@@ -35,6 +35,8 @@ export interface ResolvedConnection {
   app: AppIntegration;
   label: string;
   baseUrl: string;
+  /** Browser-facing address, when it differs from `baseUrl`. */
+  publicUrl: string | null;
   allowInsecureTls: boolean;
   /** `updatedAt` in ms: cache and session keys include it, so an edit starts clean. */
   revision: number;

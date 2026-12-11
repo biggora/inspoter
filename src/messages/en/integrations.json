@@ -73,6 +73,8 @@
       "labelPlaceholder": "Living-room NAS",
       "baseUrlLabel": "Address",
       "baseUrlHint": "Where the app answers, e.g. {example}. A path prefix is fine if it sits behind a reverse proxy.",
+      "publicUrlLabel": "Public address (optional)",
+      "publicUrlHint": "The address you open in a browser, if it differs from the one above. Used for “open in app” links.",
       "apiKeyLabel": "API key",
       "usernameLabel": "Username",
       "passwordLabel": "Password",

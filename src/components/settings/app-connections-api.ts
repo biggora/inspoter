@@ -13,6 +13,7 @@ export interface AppConnectionDto {
   app: AppIntegration;
   label: string;
   baseUrl: string;
+  publicUrl: string | null;
   maskedHint: string;
   username: string | null;
   allowInsecureTls: boolean;
@@ -35,6 +36,7 @@ export interface CreateAppConnectionInput {
   app: AppIntegration;
   label: string;
   baseUrl: string;
+  publicUrl?: string;
   apiKey?: string;
   username?: string;
   password?: string;

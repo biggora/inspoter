@@ -1601,6 +1601,10 @@ model AppConnection {
   label            String
   // Origin plus an optional path prefix (reverse-proxy sub-path), no query.
   baseUrl          String
+  // The address a person's browser uses, when it differs from `baseUrl` (which
+  // is where the server reaches the app, often an internal hostname). Tiles
+  // use it for "open in app" links; null means "same as baseUrl".
+  publicUrl        String?
   // AES-256-GCM payload of { apiKey? | username? + password? }.
   encryptedData    String
   iv               String

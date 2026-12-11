@@ -61,6 +61,8 @@ export interface AppConnectionSummary {
   app: AppIntegration;
   label: string;
   baseUrl: string;
+  /** Browser-facing address; null when it is the same as `baseUrl`. */
+  publicUrl: string | null;
   /** "****abcd" of the API key / password, "" when the app runs without one. */
   maskedHint: string;
   /** Whether a username is stored — the form shows it as a plain field. */
@@ -117,6 +119,7 @@ function toSummary(
     app: row.app,
     label: row.label,
     baseUrl: row.baseUrl,
+    publicUrl: row.publicUrl,
     maskedHint: row.maskedHint,
     username,
     allowInsecureTls: row.allowInsecureTls,
@@ -184,6 +187,7 @@ export async function create(
       app: input.app,
       label: input.label,
       baseUrl: input.baseUrl,
+      publicUrl: input.publicUrl || null,
       encryptedData: sealed.encryptedData,
       iv: sealed.iv,
       authTag: sealed.authTag,
@@ -230,6 +234,9 @@ export async function update(
     data: {
       ...(input.label !== undefined ? { label: input.label } : {}),
       ...(input.baseUrl !== undefined ? { baseUrl: input.baseUrl } : {}),
+      ...(input.publicUrl !== undefined
+        ? { publicUrl: input.publicUrl || null }
+        : {}),
       ...(input.allowInsecureTls !== undefined
         ? { allowInsecureTls: input.allowInsecureTls }
         : {}),
@@ -282,6 +289,7 @@ function toResolved(row: AppConnection): ResolvedConnection {
     app: row.app,
     label: row.label,
     baseUrl: row.baseUrl,
+    publicUrl: row.publicUrl,
     allowInsecureTls: row.allowInsecureTls,
     revision: row.updatedAt.getTime(),
     secret: readSecret(row),

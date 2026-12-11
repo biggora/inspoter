@@ -7,6 +7,7 @@ import {
   type ResolvedConnection,
 } from "@/lib/dashboards/integrations/core/client";
 import { IntegrationError } from "@/lib/dashboards/integrations/core/errors";
+import { appLink } from "@/lib/dashboards/integrations/core/links";
 import {
   apiKeyHeaders,
   basicAuthHeaders,
@@ -23,6 +24,7 @@ function connection(
     app: "RADARR",
     label: "Radarr",
     baseUrl: "https://radarr.example.com",
+    publicUrl: null,
     allowInsecureTls: false,
     revision: 1,
     secret: { apiKey: "k" },
@@ -165,6 +167,20 @@ describe("connection session", () => {
     expect(
       createConnectionClient(connection({ revision: 2 })).session.get(),
     ).toBeNull();
+  });
+});
+
+describe("appLink", () => {
+  it("prefers the public address and joins a path", () => {
+    expect(
+      appLink(
+        { baseUrl: "http://radarr:7878", publicUrl: "https://m.example.com/" },
+        "/movie/12",
+      ),
+    ).toBe("https://m.example.com/movie/12");
+    expect(appLink({ baseUrl: "http://nas.lan/radarr", publicUrl: null })).toBe(
+      "http://nas.lan/radarr",
+    );
   });
 });
 

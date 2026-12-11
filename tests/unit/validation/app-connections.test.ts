@@ -65,6 +65,22 @@ describe("createAppConnectionSchema", () => {
     expect(result.error?.issues[0].path).toEqual(["apiKey"]);
   });
 
+  it("treats the public address as optional and normalises it", () => {
+    expect(
+      createAppConnectionSchema.parse({ ...valid, publicUrl: "" }).publicUrl,
+    ).toBe("");
+    expect(
+      createAppConnectionSchema.parse({
+        ...valid,
+        publicUrl: " https://movies.example.com/ ",
+      }).publicUrl,
+    ).toBe("https://movies.example.com");
+    expect(
+      createAppConnectionSchema.safeParse({ ...valid, publicUrl: "nope" })
+        .success,
+    ).toBe(false);
+  });
+
   it("rejects an unknown app, an empty label and a bad URL", () => {
     for (const bad of [
       { ...valid, app: "PLEX" },
