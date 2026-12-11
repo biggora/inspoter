@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 
+import { Link } from "@/i18n/navigation";
 import {
   IntegrationEmptyState,
   ListRow,
@@ -257,14 +258,14 @@ function FullBody({
           <span className="truncate">
             {data.version ? t("version", { version: data.version }) : null}
           </span>
-          <a
+          <Link
             href={data.link}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="shrink-0 text-primary underline underline-offset-2"
           >
             {t("open")}
-          </a>
+          </Link>
         </div>
       )}
     </>
