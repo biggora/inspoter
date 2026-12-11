@@ -308,7 +308,65 @@
       }
     },
     "prowlarr": {
-      "about": "indexer health and search statistics."
+      "about": "indexer health and search statistics.",
+      "enabledLabel": "enabled",
+      "failing": "{count, plural, one {# failing} other {# failing}}",
+      "allHealthy": "All healthy",
+      "queries": "Queries",
+      "grabs": "Grabs",
+      "failedQueries": "Failed queries",
+      "window": {
+        "24h": "24 h",
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "all time"
+      },
+      "statsUnavailable": "Search statistics unavailable",
+      "healthUnavailable": "Health checks unavailable",
+      "healthIssues": "{count, plural, one {# health issue} other {# health issues}}",
+      "empty": "No indexers are configured in Prowlarr.",
+      "more": "{count, plural, one {and # more} other {and # more}}",
+      "state": {
+        "healthy": "Healthy",
+        "failing": "Failing",
+        "disabled": "Disabled"
+      },
+      "privacy": {
+        "public": "Public",
+        "semiPrivate": "Semi-private",
+        "private": "Private",
+        "unknown": "Unknown access"
+      },
+      "protocol": {
+        "torrent": "Torrent",
+        "usenet": "Usenet",
+        "unknown": "Unknown"
+      },
+      "blockedUntil": "Blocked until {time}",
+      "responseTime": "{ms} ms",
+      "failureRate": "{rate} failed",
+      "rowStats": "{queries} / {grabs}",
+      "rowStatsTitle": "Queries / grabs",
+      "openApp": "Open Prowlarr",
+      "version": "v{version}",
+      "config": {
+        "indexerList": "Indexer list",
+        "indexerListOption": {
+          "none": "Hide",
+          "attention": "Only failing and disabled",
+          "all": "All indexers"
+        },
+        "limit": "Indexers shown",
+        "showStats": "Show search statistics",
+        "statsWindow": "Statistics period",
+        "statsWindowOption": {
+          "24h": "Last 24 hours",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days",
+          "all": "All time"
+        },
+        "showHealth": "Show health warnings"
+      }
     },
     "qbittorrent": {
       "about": "transfer speeds and active torrents."

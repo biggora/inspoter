@@ -308,7 +308,65 @@
       }
     },
     "prowlarr": {
-      "about": "состояние индексаторов и статистика поиска."
+      "about": "состояние индексаторов и статистика поиска.",
+      "enabledLabel": "включено",
+      "failing": "{count, plural, one {# сбой} few {# сбоя} many {# сбоев} other {# сбоя}}",
+      "allHealthy": "Все работают",
+      "queries": "Поиски",
+      "grabs": "Захваты",
+      "failedQueries": "Неудачные поиски",
+      "window": {
+        "24h": "24 ч",
+        "7d": "7 дней",
+        "30d": "30 дней",
+        "all": "за всё время"
+      },
+      "statsUnavailable": "Статистика поиска недоступна",
+      "healthUnavailable": "Проверки состояния недоступны",
+      "healthIssues": "{count, plural, one {# проблема} few {# проблемы} many {# проблем} other {# проблемы}}",
+      "empty": "В Prowlarr не настроены индексаторы.",
+      "more": "{count, plural, one {и ещё #} few {и ещё #} many {и ещё #} other {и ещё #}}",
+      "state": {
+        "healthy": "Работает",
+        "failing": "Сбой",
+        "disabled": "Отключён"
+      },
+      "privacy": {
+        "public": "Публичный",
+        "semiPrivate": "Полузакрытый",
+        "private": "Закрытый",
+        "unknown": "Доступ неизвестен"
+      },
+      "protocol": {
+        "torrent": "Торрент",
+        "usenet": "Usenet",
+        "unknown": "Неизвестно"
+      },
+      "blockedUntil": "Заблокирован до {time}",
+      "responseTime": "{ms} мс",
+      "failureRate": "{rate} неудач",
+      "rowStats": "{queries} / {grabs}",
+      "rowStatsTitle": "Поиски / захваты",
+      "openApp": "Открыть Prowlarr",
+      "version": "v{version}",
+      "config": {
+        "indexerList": "Список индексаторов",
+        "indexerListOption": {
+          "none": "Скрыть",
+          "attention": "Только сбойные и отключённые",
+          "all": "Все индексаторы"
+        },
+        "limit": "Сколько индексаторов показывать",
+        "showStats": "Показывать статистику поиска",
+        "statsWindow": "Период статистики",
+        "statsWindowOption": {
+          "24h": "Последние 24 часа",
+          "7d": "Последние 7 дней",
+          "30d": "Последние 30 дней",
+          "all": "За всё время"
+        },
+        "showHealth": "Показывать предупреждения о состоянии"
+      }
     },
     "qbittorrent": {
       "about": "скорости передачи и активные торренты."
