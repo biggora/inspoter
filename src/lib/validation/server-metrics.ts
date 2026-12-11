@@ -43,6 +43,7 @@ export interface ParsedMetricsPayload {
     availableBytes: number;
   };
   uptimeSeconds: number;
+  temperature?: { cpuCelsius: number };
 }
 
 export class MetricsValidationError extends Error {
@@ -171,6 +172,11 @@ const metricsPayloadSchema = z.strictObject({
     availableBytes: z.number().int().finite().min(0),
   }),
   uptimeSeconds: z.number().int().finite().min(0),
+  // Absent when the host has no readable CPU temperature sensor (and for
+  // agents older than 0.2.0).
+  temperature: z
+    .strictObject({ cpuCelsius: z.number().finite().min(-50).max(200) })
+    .optional(),
 });
 
 const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
@@ -292,6 +298,7 @@ export function validateMetricsPayload(body: unknown): MetricsValidationResult {
       memory: payload.memory,
       filesystem: payload.filesystem,
       uptimeSeconds: payload.uptimeSeconds,
+      temperature: payload.temperature,
     },
   };
 }

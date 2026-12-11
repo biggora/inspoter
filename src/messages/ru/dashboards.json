@@ -216,6 +216,7 @@
     "serversLabel": "Серверы",
     "allServersHint": "Ничего не выбрано — показываются все серверы.",
     "cpuLabel": "Процессор",
+    "temperatureLabel": "Температура",
     "memoryLabel": "Память",
     "diskLabel": "Диск",
     "loadLabel": "Загрузка",

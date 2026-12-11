@@ -42,6 +42,7 @@ async function addSample(
   capturedAt: Date,
   values: {
     cpu: number;
+    cpuTemperatureCelsius?: number;
     memoryAvailableBytes?: bigint;
     uptimeSeconds?: bigint;
   },
@@ -52,6 +53,7 @@ async function addSample(
       localServerId,
       capturedAt,
       cpuUsagePercent: values.cpu,
+      cpuTemperatureCelsius: values.cpuTemperatureCelsius ?? null,
       load1: 0.5,
       load5: 0.4,
       load15: 0.3,
@@ -125,6 +127,51 @@ describe("getServerMetricsHistory()", () => {
     expect(history.points[0].diskPercent).toBe(37.5);
     expect(history.points[0].swapPercent).toBeNull();
     expect(history.points[1].cpuAvg).toBe(5);
+  });
+
+  it("aggregates CPU temperature, ignoring samples without a reading", async () => {
+    const tempServer = await createServer(workspaceId, "temp-server");
+    const base = new Date();
+    base.setUTCSeconds(0, 0);
+    base.setUTCMinutes(0);
+    const bucketStart = new Date(base.getTime() - 3 * 60 * 60 * 1000);
+
+    // First bucket: two readings and one sample without a sensor value.
+    await addSample(workspaceId, tempServer, bucketStart, {
+      cpu: 10,
+      cpuTemperatureCelsius: 50,
+    });
+    await addSample(
+      workspaceId,
+      tempServer,
+      new Date(bucketStart.getTime() + 60_000),
+      { cpu: 10, cpuTemperatureCelsius: 57 },
+    );
+    await addSample(
+      workspaceId,
+      tempServer,
+      new Date(bucketStart.getTime() + 120_000),
+      { cpu: 10 },
+    );
+    // Next bucket: no readings at all.
+    await addSample(
+      workspaceId,
+      tempServer,
+      new Date(bucketStart.getTime() + 600_000),
+      { cpu: 10 },
+    );
+
+    const history = await getServerMetricsHistory(
+      workspaceId,
+      tempServer,
+      "24h",
+    );
+
+    expect(history.points).toHaveLength(2);
+    expect(history.points[0].cpuTempAvg).toBe(53.5);
+    expect(history.points[0].cpuTempMax).toBe(57);
+    expect(history.points[1].cpuTempAvg).toBeNull();
+    expect(history.points[1].cpuTempMax).toBeNull();
   });
 
   it("drops samples older than the requested range", async () => {

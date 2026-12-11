@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Inspoter metrics agent.
 
-Collects host metrics (CPU, memory, load, filesystem, uptime) from files
+Collects host metrics (CPU, memory, load, filesystem, uptime, and CPU
+temperature when a sensor is readable under HOST_SYS) from files
 bind-mounted read-only into the container under HOST_PROC / HOST_ROOT_PROBE,
 and pushes them to the dashboard's ingest endpoint over HTTPS.
 
@@ -11,6 +12,7 @@ Standard library only - no third-party dependencies.
 from __future__ import annotations
 
 import ipaddress
+import glob
 import json
 import logging
 import math
@@ -23,7 +25,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-AGENT_VERSION = "0.1.0"
+AGENT_VERSION = "0.2.0"
 SCHEMA_VERSION = 1
 
 # Sent on every push. urllib's default ("Python-urllib/x.y") is a well-known
@@ -51,6 +53,7 @@ logger = logging.getLogger("metrics-agent")
 
 HOST_PROC = os.environ.get("HOST_PROC", "/host/proc")
 HOST_ROOT_PROBE = os.environ.get("HOST_ROOT_PROBE", "/host/rootfs-probe")
+HOST_SYS = os.environ.get("HOST_SYS", "/sys")
 
 METRICS_ENDPOINT: str | None = None
 METRICS_TOKEN: str | None = None
@@ -63,6 +66,34 @@ CPU_SAMPLE_INTERVAL = 1.0
 # Flips to True once the server has confirmed enrollment by returning a
 # non-empty localServerId, which shortens the request timeout.
 _bound_mode = False
+
+# Flips to True when an older dashboard rejected a payload carrying the
+# optional "temperature" key (HTTP 400) and accepted it without; from then on
+# the agent no longer attaches temperature for the rest of the process.
+_temperature_disabled = False
+
+# Ensures the "no CPU temperature sensor" message is logged once per process,
+# not every interval.
+_no_sensor_logged = False
+
+# hwmon chip names / thermal_zone types that report the CPU temperature.
+_HWMON_CPU_NAMES = frozenset(
+    {
+        "coretemp",
+        "k10temp",
+        "zenpower",
+        "cpu_thermal",
+        "soc_thermal",
+        "cpu-thermal",
+        "armada_thermal",
+        "bcm2835_thermal",
+    }
+)
+_THERMAL_CPU_TYPES = frozenset(
+    {"x86_pkg_temp", "cpu-thermal", "cpu_thermal", "soc_thermal", "CPU", "k10temp"}
+)
+# Whole-package sensor labels, preferred over per-core readings.
+_PACKAGE_LABELS = frozenset({"Package id 0", "Tctl", "Tdie"})
 
 
 class ConfigError(Exception):
@@ -156,6 +187,7 @@ def load_config(env=None) -> dict:
         "enroll_timeout": _env_int(env, "METRICS_ENROLL_TIMEOUT", 60),
         "host_proc": env.get("HOST_PROC", "/host/proc"),
         "host_root_probe": env.get("HOST_ROOT_PROBE", "/host/rootfs-probe"),
+        "host_sys": env.get("HOST_SYS", "/sys"),
         "run_once": _env_bool(env, "RUN_ONCE", False),
     }
 
@@ -268,6 +300,85 @@ def _read_hostname(host_proc: str) -> str:
     return socket.gethostname()
 
 
+def _read_sysfs_label(path: str) -> str | None:
+    try:
+        return _read_text(path).strip()
+    except (OSError, ValueError):
+        return None
+
+
+def _read_celsius(path: str) -> float | None:
+    """Read a sysfs millidegree file; None if unreadable or implausible."""
+    try:
+        value = int(_read_text(path).strip()) / 1000.0
+    except (OSError, ValueError):
+        return None
+    return value if 1 <= value <= 149 else None
+
+
+def _hwmon_chip_temperature(chip_dir: str) -> float | None:
+    preferred: list[float] = []
+    readings: list[float] = []
+    pattern = os.path.join(glob.escape(chip_dir), "temp*_input")
+    for input_path in sorted(glob.glob(pattern)):
+        value = _read_celsius(input_path)
+        if value is None:
+            continue
+        readings.append(value)
+        label = _read_sysfs_label(input_path[: -len("input")] + "label")
+        if label in _PACKAGE_LABELS:
+            preferred.append(value)
+    candidates = preferred or readings
+    return max(candidates) if candidates else None
+
+
+def _hwmon_temperature(host_sys: str) -> float | None:
+    temperatures = []
+    pattern = os.path.join(glob.escape(host_sys), "class", "hwmon", "hwmon*")
+    for chip_dir in sorted(glob.glob(pattern)):
+        if _read_sysfs_label(os.path.join(chip_dir, "name")) not in _HWMON_CPU_NAMES:
+            continue
+        value = _hwmon_chip_temperature(chip_dir)
+        if value is not None:
+            temperatures.append(value)
+    return max(temperatures) if temperatures else None
+
+
+def _thermal_zone_temperature(host_sys: str) -> float | None:
+    temperatures = []
+    pattern = os.path.join(glob.escape(host_sys), "class", "thermal", "thermal_zone*")
+    for zone_dir in sorted(glob.glob(pattern)):
+        if _read_sysfs_label(os.path.join(zone_dir, "type")) not in _THERMAL_CPU_TYPES:
+            continue
+        value = _read_celsius(os.path.join(zone_dir, "temp"))
+        if value is not None:
+            temperatures.append(value)
+    return max(temperatures) if temperatures else None
+
+
+def _read_cpu_temperature(host_sys: str) -> float | None:
+    """CPU temperature in degrees Celsius (1 decimal), or None.
+
+    Optional metric: never raises. hwmon is tried first, thermal_zone is the
+    fallback; readings outside 1..149 degrees C are dropped as implausible.
+    """
+    global _no_sensor_logged
+
+    try:
+        value = _hwmon_temperature(host_sys)
+        if value is None:
+            value = _thermal_zone_temperature(host_sys)
+    except Exception:  # noqa: BLE001 - temperature must never break collection
+        value = None
+
+    if value is None:
+        if not _no_sensor_logged:
+            _no_sensor_logged = True
+            logger.info("no readable CPU temperature sensor found; temperature is omitted")
+        return None
+    return round(value, 1)
+
+
 def _assert_all_finite(payload: dict) -> None:
     def walk(value):
         if isinstance(value, dict):
@@ -296,6 +407,8 @@ def collect_metrics() -> dict:
     filesystem = _read_filesystem(HOST_ROOT_PROBE)
     hostname = _read_hostname(HOST_PROC)
 
+    temperature = None if _temperature_disabled else _read_cpu_temperature(HOST_SYS)
+
     captured_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     payload = {
@@ -314,6 +427,8 @@ def collect_metrics() -> dict:
         "filesystem": filesystem,
         "uptimeSeconds": uptime_seconds,
     }
+    if temperature is not None:
+        payload["temperature"] = {"cpuCelsius": temperature}
 
     _assert_all_finite(payload)
     return payload
@@ -386,13 +501,32 @@ def push_metrics(payload: dict, timeout: int):
     return status
 
 
+def push_with_temperature_fallback(payload: dict, timeout: int):
+    """push_metrics(), plus compatibility with dashboards that predate the
+    optional "temperature" key (their strict schema answers HTTP 400).
+
+    On a 400 for a payload carrying temperature, resend it without; if that
+    is accepted, stop attaching temperature for the rest of the process.
+    """
+    global _temperature_disabled
+
+    status = push_metrics(payload, timeout)
+    if status == 400 and "temperature" in payload:
+        without_temperature = {k: v for k, v in payload.items() if k != "temperature"}
+        status = push_metrics(without_temperature, timeout)
+        if status is not None and 200 <= status < 300:
+            _temperature_disabled = True
+            logger.warning("dashboard rejected temperature field; sending without it")
+    return status
+
+
 # ---------------------------------------------------------------------------
 # Main loop
 # ---------------------------------------------------------------------------
 
 
 def main() -> None:
-    global HOST_PROC, HOST_ROOT_PROBE, METRICS_ENDPOINT, METRICS_TOKEN, SERVER_IPS
+    global HOST_PROC, HOST_ROOT_PROBE, HOST_SYS, METRICS_ENDPOINT, METRICS_TOKEN, SERVER_IPS
 
     try:
         config = load_config()
@@ -405,6 +539,7 @@ def main() -> None:
     SERVER_IPS = config["server_ips"]
     HOST_PROC = config["host_proc"]
     HOST_ROOT_PROBE = config["host_root_probe"]
+    HOST_SYS = config["host_sys"]
 
     interval = config["interval"]
     bound_timeout = config["timeout"]
@@ -420,7 +555,7 @@ def main() -> None:
 
     while True:
         payload = collect_metrics()
-        status = push_metrics(payload, current_timeout)
+        status = push_with_temperature_fallback(payload, current_timeout)
 
         if _bound_mode:
             current_timeout = bound_timeout

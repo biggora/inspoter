@@ -25,6 +25,7 @@ function buildRawPayload(overrides: {
   ips?: string[];
   capturedAt?: string;
   cpuUsagePercent?: number;
+  temperatureCelsius?: number;
 }): unknown {
   return {
     schemaVersion: 1,
@@ -46,6 +47,10 @@ function buildRawPayload(overrides: {
     },
     filesystem: { mount: "/", totalBytes: 2000, availableBytes: 1000 },
     uptimeSeconds: 3600,
+    // Absent key = old agent / host without a sensor.
+    ...(overrides.temperatureCelsius === undefined
+      ? {}
+      : { temperature: { cpuCelsius: overrides.temperatureCelsius } }),
   };
 }
 
@@ -554,5 +559,153 @@ describe("processMetricsIngestion() metric history", () => {
       where: { localServerId: result.localServerId },
     });
     expect(remaining).toBe(0);
+  });
+});
+
+// cpuTemperatureCelsius rides all three write paths: the enrolling insert
+// (Prisma create), the first raw INSERT for an already-known server, and the
+// ON CONFLICT DO UPDATE. A push without the key must overwrite with NULL so
+// a stale reading never sticks.
+describe("processMetricsIngestion() CPU temperature", () => {
+  let ctx: serverMetricsService.MetricsTokenContext;
+
+  beforeAll(async () => {
+    const created = await webhookTokensService.create(
+      workspaceId,
+      `${NAME_PREFIX}-temperature`,
+    );
+    ctx = { tokenId: created.id, workspaceId };
+  });
+
+  async function snapshotAndSamples(localServerId: string) {
+    const snapshot = await db.serverMetricSnapshot.findUniqueOrThrow({
+      where: { localServerId },
+    });
+    const samples = await db.serverMetricSample.findMany({
+      where: { localServerId },
+      orderBy: { capturedAt: "asc" },
+    });
+    return { snapshot, samples };
+  }
+
+  it("stores it on enrollment, then clears it when a later push omits it", async () => {
+    const ip = "21.0.0.1";
+    const first = await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({
+        hostname: "temp-host",
+        ips: [ip],
+        capturedAt: new Date(Date.now() - 120_000).toISOString(),
+        temperatureCelsius: 54,
+      }),
+    );
+    expect(first.code).toBe("AGENT_ENROLLED");
+    let state = await snapshotAndSamples(first.localServerId);
+    expect(state.snapshot.cpuTemperatureCelsius).toBe(54);
+    expect(state.samples.map((s) => s.cpuTemperatureCelsius)).toEqual([54]);
+
+    const second = await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({
+        hostname: "temp-host",
+        ips: [ip],
+        capturedAt: new Date(Date.now() - 60_000).toISOString(),
+        temperatureCelsius: 61.5,
+      }),
+    );
+    expect(second.code).toBe("SNAPSHOT_UPDATED");
+    state = await snapshotAndSamples(first.localServerId);
+    expect(state.snapshot.cpuTemperatureCelsius).toBe(61.5);
+
+    const third = await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({
+        hostname: "temp-host",
+        ips: [ip],
+        capturedAt: new Date().toISOString(),
+      }),
+    );
+    expect(third.code).toBe("SNAPSHOT_UPDATED");
+    state = await snapshotAndSamples(first.localServerId);
+    expect(state.snapshot.cpuTemperatureCelsius).toBeNull();
+    expect(state.samples.map((s) => s.cpuTemperatureCelsius)).toEqual([
+      54,
+      61.5,
+      null,
+    ]);
+  });
+
+  it("stores it on the NAT-only enrollment path and clears it on the next push", async () => {
+    const first = await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({
+        hostname: "temp-nat-host",
+        ips: ["10.9.0.5"],
+        capturedAt: new Date(Date.now() - 60_000).toISOString(),
+        temperatureCelsius: 47.2,
+      }),
+    );
+    expect(first.code).toBe("AGENT_ENROLLED");
+    let state = await snapshotAndSamples(first.localServerId);
+    expect(state.snapshot.cpuTemperatureCelsius).toBe(47.2);
+
+    await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({
+        hostname: "temp-nat-host",
+        ips: ["10.9.0.5"],
+        capturedAt: new Date().toISOString(),
+      }),
+    );
+    state = await snapshotAndSamples(first.localServerId);
+    expect(state.snapshot.cpuTemperatureCelsius).toBeNull();
+    expect(state.samples.map((s) => s.cpuTemperatureCelsius)).toEqual([
+      47.2,
+      null,
+    ]);
+  });
+
+  it("stores it through the raw INSERT for a known server without a snapshot", async () => {
+    const ip = "21.0.0.2";
+    const server = await db.localServer.create({
+      data: { workspaceId, origin: "AGENT", displayName: "temp-known" },
+    });
+    await db.localServerAddress.create({
+      data: {
+        workspaceId,
+        localServerId: server.id,
+        address: ip,
+        family: "IPV4",
+        scope: "GLOBAL",
+        source: "AGENT",
+        matchKey: ip,
+        isCurrent: true,
+        isEnrollmentClaim: true,
+      },
+    });
+
+    const result = await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({
+        hostname: "temp-known-host",
+        ips: [ip],
+        temperatureCelsius: 38.5,
+      }),
+    );
+    expect(result.code).toBe("SNAPSHOT_UPDATED");
+    const state = await snapshotAndSamples(server.id);
+    expect(state.snapshot.cpuTemperatureCelsius).toBe(38.5);
+    expect(state.samples.map((s) => s.cpuTemperatureCelsius)).toEqual([38.5]);
+  });
+
+  it("keeps an old-agent payload (no temperature) working and stores NULL", async () => {
+    const result = await serverMetricsService.processMetricsIngestion(
+      ctx,
+      parsePayload({ hostname: "temp-old-agent", ips: ["21.0.0.3"] }),
+    );
+    expect(result.code).toBe("AGENT_ENROLLED");
+    const state = await snapshotAndSamples(result.localServerId);
+    expect(state.snapshot.cpuTemperatureCelsius).toBeNull();
+    expect(state.samples.map((s) => s.cpuTemperatureCelsius)).toEqual([null]);
   });
 });

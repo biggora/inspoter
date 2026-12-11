@@ -25,6 +25,7 @@ import { usageFromTotals } from "@/lib/format/bytes";
 import type { ServerStatus } from "@/lib/providers/servers/types";
 import { MetricsAgentDialog } from "./metrics-agent-dialog";
 import {
+  formatCelsius,
   formatRelativeTime,
   formatUptime,
   metricsState,
@@ -410,6 +411,12 @@ function ServerCard({
                   <UsageMeter value={cpuPercent} />
                 )
               }
+            />
+          )}
+          {typeof metrics.cpuTemperatureCelsius === "number" && (
+            <MetricRow
+              label={t("cpuTemperatureLabel")}
+              value={formatCelsius(metrics.cpuTemperatureCelsius)}
             />
           )}
           {memoryValue && (

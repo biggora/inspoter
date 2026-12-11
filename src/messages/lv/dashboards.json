@@ -216,6 +216,7 @@
     "serversLabel": "Serveri",
     "allServersHint": "Nekas nav izvēlēts — tiek rādīti visi serveri.",
     "cpuLabel": "CPU",
+    "temperatureLabel": "Temperatūra",
     "memoryLabel": "Atmiņa",
     "diskLabel": "Disks",
     "loadLabel": "Slodze",

@@ -451,6 +451,7 @@ async function resolveServerMetrics(
         state: server.metrics.state,
         receivedAt: server.metrics.receivedAt,
         cpuUsagePercent: server.metrics.cpuUsagePercent,
+        cpuTemperatureCelsius: server.metrics.cpuTemperatureCelsius,
         memoryTotalBytes: server.metrics.memoryTotalBytes,
         memoryAvailableBytes: server.metrics.memoryAvailableBytes,
         filesystemTotalBytes: server.metrics.filesystemTotalBytes,
