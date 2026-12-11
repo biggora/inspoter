@@ -15,7 +15,8 @@ import {
 // qBittorrent, ...). The address policy — LAN allowed, link-local and cloud
 // metadata never, DNS-rebinding-safe lookup, every redirect hop re-validated —
 // is the one the feed widgets use (src/lib/net/guarded-fetch.ts), driven by the
-// same DASHBOARD_FEEDS_BLOCK_PRIVATE switch. What differs here:
+// policy as the feeds but its own switch, INTEGRATIONS_BLOCK_PRIVATE (private
+// addresses are allowed by default — the apps live on the LAN). What differs here:
 //
 //   - requests carry method, JSON / form bodies and caller headers (X-Api-Key,
 //     Basic auth, a session Cookie), and may trust a self-signed certificate
@@ -55,7 +56,7 @@ export interface IntegrationRequest {
   maxBytes?: number;
   /** Which statuses are not failures. Default: 2xx. */
   acceptStatus?: (status: number) => boolean;
-  /** Defaults to env.DASHBOARD_FEEDS_BLOCK_PRIVATE. */
+  /** Defaults to env.INTEGRATIONS_BLOCK_PRIVATE. */
   blockPrivate?: boolean;
 }
 
@@ -68,7 +69,7 @@ export interface IntegrationResponse {
   /** Every Set-Cookie header, unparsed. */
   setCookies: string[];
   finalUrl: URL;
-  /** Parses the body; a body that is not JSON is a BAD_RESPONSE. */
+  /** Parses the body; a web page is SSO_REDIRECT, other non-JSON BAD_RESPONSE. */
   json<T = unknown>(): T;
 }
 
@@ -81,6 +82,8 @@ const FAILURE_CODES: Record<
   | "redirect-missing"
   | "redirect-limit"
   | "redirect-invalid"
+  | "redirect-other-host"
+  | "redirect-other-origin"
   | "too-large",
   IntegrationErrorCode
 > = {
@@ -92,11 +95,21 @@ const FAILURE_CODES: Record<
   "redirect-missing": "BAD_RESPONSE",
   "redirect-limit": "BAD_RESPONSE",
   "redirect-invalid": "BAD_RESPONSE",
+  // Behind an SSO proxy (Authentik, Authelia) an unauthenticated API call is
+  // answered with a redirect to the login host.
+  "redirect-other-host": "SSO_REDIRECT",
+  "redirect-other-origin": "BAD_RESPONSE",
   "too-large": "BAD_RESPONSE",
 };
 
 const fail: FailureFactory = (kind, status) =>
-  new IntegrationError(FAILURE_CODES[kind], undefined, status);
+  new IntegrationError(
+    FAILURE_CODES[kind],
+    kind === "redirect-other-origin"
+      ? "The app redirected to another scheme or port (use that address)"
+      : undefined,
+    status,
+  );
 
 const context: GuardedFailureContext = {
   fail,
@@ -148,8 +161,7 @@ function statusError(status: number): IntegrationError {
 export async function integrationFetch(
   request: IntegrationRequest,
 ): Promise<IntegrationResponse> {
-  const blockPrivate =
-    request.blockPrivate ?? env.DASHBOARD_FEEDS_BLOCK_PRIVATE;
+  const blockPrivate = request.blockPrivate ?? env.INTEGRATIONS_BLOCK_PRIVATE;
   const url = buildIntegrationUrl(request.baseUrl, request.path, request.query);
 
   const headers: Record<string, string> = { ...request.headers };
@@ -180,6 +192,7 @@ export async function integrationFetch(
       MAX_TIMEOUT_MS,
     ),
     maxRedirects: MAX_REDIRECTS,
+    refuseCrossOrigin: true,
   });
 
   const accepted = request.acceptStatus ?? ((s) => s >= 200 && s < 300);
@@ -205,9 +218,16 @@ export async function integrationFetch(
       try {
         return JSON.parse(text) as T;
       } catch {
+        // A web page where an API answer was expected is almost always a login
+        // page from a proxy in front of the app.
+        const html =
+          /html/i.test(response.headers.get("content-type") ?? "") ||
+          /^\s*</.test(text);
         throw new IntegrationError(
-          "BAD_RESPONSE",
-          "The app did not return JSON",
+          html ? "SSO_REDIRECT" : "BAD_RESPONSE",
+          html
+            ? "The app answered with a web page (a login page?)"
+            : "The app did not return JSON",
           response.status,
         );
       }

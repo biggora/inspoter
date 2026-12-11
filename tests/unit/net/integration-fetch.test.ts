@@ -219,44 +219,46 @@ describe("integrationFetch", () => {
       expect(init(fetchMock, 1).headers["X-Api-Key"]).toBe("k");
     });
 
-    it("does not forward credentials to another origin", async () => {
-      fetchMock
-        .mockResolvedValueOnce(
-          new Response(null, {
-            status: 302,
-            headers: { location: "https://elsewhere.example.org/x" },
-          }),
-        )
-        .mockResolvedValueOnce(new Response("{}"));
-
-      await integrationFetch({
-        ...base,
-        path: "/x",
-        headers: {
-          "X-Api-Key": "k",
-          Cookie: "SID=1",
-          Authorization: "Basic a",
-        },
-      });
-
-      const second = init(fetchMock, 1).headers;
-      expect(second["X-Api-Key"]).toBeUndefined();
-      expect(second.Cookie).toBeUndefined();
-      expect(second.Authorization).toBeUndefined();
-      expect(second["User-Agent"]).toBe("Inspoter-Integrations/1");
-    });
-
-    it("re-validates every hop: a redirect to the metadata address is refused", async () => {
+    it("reports a redirect to another host as SSO_REDIRECT, without following it", async () => {
       fetchMock.mockResolvedValueOnce(
         new Response(null, {
           status: 302,
-          headers: { location: "http://169.254.169.254/latest" },
+          headers: { location: "https://auth.example.org/login?next=/x" },
         }),
       );
 
-      const error = await codeOf(integrationFetch({ ...base, path: "/x" }));
+      const error = await codeOf(
+        integrationFetch({
+          ...base,
+          path: "/x",
+          headers: { "X-Api-Key": "k", Cookie: "SID=1" },
+        }),
+      );
 
-      expect(error.code).toBe("HOST_BLOCKED");
+      expect(error.code).toBe("SSO_REDIRECT");
+      expect(error.status).toBe(302);
+      // Nothing is sent to the login host — not even the base headers.
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a redirect to the same host on another scheme as BAD_RESPONSE", async () => {
+      fetchMock.mockResolvedValueOnce(
+        new Response(null, {
+          status: 301,
+          headers: { location: "https://radarr.example.com:8443/x" },
+        }),
+      );
+
+      const error = await codeOf(
+        integrationFetch({
+          ...base,
+          baseUrl: "http://radarr.example.com",
+          path: "/x",
+        }),
+      );
+
+      expect(error.code).toBe("BAD_RESPONSE");
+      expect(error.message).toContain("scheme or port");
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
@@ -313,10 +315,24 @@ describe("integrationFetch", () => {
       expect(response.status).toBe(403);
     });
 
-    it("maps a non-JSON body to BAD_RESPONSE on json()", async () => {
-      fetchMock.mockResolvedValue(new Response("<html/>"));
+    it("maps a web page where JSON was expected to SSO_REDIRECT (a proxy login page)", async () => {
+      fetchMock.mockResolvedValue(
+        new Response("<!doctype html><title>Sign in</title>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
       const response = await integrationFetch({ ...base, path: "/x" });
-      expect(() => response.json()).toThrow(IntegrationError);
+      expect(() => response.json()).toThrow(
+        expect.objectContaining({ code: "SSO_REDIRECT" }),
+      );
+    });
+
+    it("maps other non-JSON bodies to BAD_RESPONSE on json()", async () => {
+      fetchMock.mockResolvedValue(new Response("pong"));
+      const response = await integrationFetch({ ...base, path: "/x" });
+      expect(() => response.json()).toThrow(
+        expect.objectContaining({ code: "BAD_RESPONSE" }),
+      );
     });
 
     it("maps a refused connection to UNREACHABLE", async () => {

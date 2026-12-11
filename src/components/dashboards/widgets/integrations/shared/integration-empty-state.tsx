@@ -26,6 +26,7 @@ const ICONS: Record<string, string> = {
   UNREACHABLE: "ri-wifi-off-line",
   TIMEOUT: "ri-timer-line",
   TLS_ERROR: "ri-shield-keyhole-line",
+  SSO_REDIRECT: "ri-door-lock-line",
 };
 
 export function IntegrationEmptyState({

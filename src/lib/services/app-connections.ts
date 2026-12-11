@@ -20,6 +20,7 @@ import { INTEGRATION_MODULES } from "@/lib/dashboards/integrations/registry";
 import { EncryptionNotConfiguredError } from "@/lib/services/credentials";
 import {
   missingSecretField,
+  SECRET_FIELDS,
   secretOf,
   type CreateAppConnectionInput,
   type SecretField,
@@ -67,6 +68,9 @@ export interface AppConnectionSummary {
   maskedHint: string;
   /** Whether a username is stored — the form shows it as a plain field. */
   username: string | null;
+  /** The kind of proxy credential stored, if any (the values stay secret). */
+  proxyAuth: "basic" | "bearer" | null;
+  proxyUsername: string | null;
   allowInsecureTls: boolean;
   isValid: boolean | null;
   lastCheckedAt: Date | null;
@@ -99,11 +103,7 @@ function readSecret(row: AppConnection): ConnectionSecret {
     if (data.type !== "APP_CONNECTION") {
       throw new IntegrationError("CREDENTIALS_UNAVAILABLE");
     }
-    const secret: ConnectionSecret = {};
-    if (data.apiKey) secret.apiKey = data.apiKey;
-    if (data.username) secret.username = data.username;
-    if (data.password) secret.password = data.password;
-    return secret;
+    return secretOf(data);
   } catch (error) {
     if (error instanceof IntegrationError) throw error;
     throw new IntegrationError("CREDENTIALS_UNAVAILABLE");
@@ -112,7 +112,7 @@ function readSecret(row: AppConnection): ConnectionSecret {
 
 function toSummary(
   row: AppConnection,
-  username: string | null,
+  secret: ConnectionSecret | null,
 ): AppConnectionSummary {
   return {
     id: row.id,
@@ -121,7 +121,13 @@ function toSummary(
     baseUrl: row.baseUrl,
     publicUrl: row.publicUrl,
     maskedHint: row.maskedHint,
-    username,
+    username: secret?.username ?? null,
+    proxyAuth: secret?.proxyToken
+      ? "bearer"
+      : secret?.proxyUsername
+        ? "basic"
+        : null,
+    proxyUsername: secret?.proxyUsername ?? null,
     allowInsecureTls: row.allowInsecureTls,
     isValid: row.isValid,
     lastCheckedAt: row.lastCheckedAt,
@@ -134,13 +140,13 @@ function toSummary(
 // The username is not a secret and the edit form needs it, so it is read back
 // from the blob; if the blob cannot be decrypted the summary still renders.
 function summarize(row: AppConnection): AppConnectionSummary {
-  let username: string | null = null;
+  let secret: ConnectionSecret | null = null;
   try {
-    username = readSecret(row).username ?? null;
+    secret = readSecret(row);
   } catch {
-    username = null;
+    secret = null;
   }
-  return toSummary(row, username);
+  return toSummary(row, secret);
 }
 
 function maskedHintOf(secret: ConnectionSecret): string {
@@ -195,7 +201,7 @@ export async function create(
       allowInsecureTls: input.allowInsecureTls,
     },
   });
-  return toSummary(row, secret.username ?? null);
+  return toSummary(row, secret);
 }
 
 export async function update(
@@ -213,12 +219,15 @@ export async function update(
   const patchesSecret =
     input.apiKey !== undefined ||
     input.username !== undefined ||
-    input.password !== undefined;
+    input.password !== undefined ||
+    input.proxyUsername !== undefined ||
+    input.proxyPassword !== undefined ||
+    input.proxyToken !== undefined;
   let secret: ConnectionSecret | null = null;
   if (patchesSecret) {
     const current = readSecret(existing);
     secret = { ...current };
-    for (const field of ["apiKey", "username", "password"] as const) {
+    for (const field of SECRET_FIELDS) {
       const value = input[field];
       if (value === undefined) continue;
       if (value === "") delete secret[field];

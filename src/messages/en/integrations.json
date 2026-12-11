@@ -7,7 +7,8 @@
     "BAD_RESPONSE": "The app returned an unexpected response. Check that the address points at the right app.",
     "HOST_BLOCKED": "This address is not allowed (link-local and cloud metadata addresses are blocked).",
     "TLS_ERROR": "The TLS certificate could not be verified. Allow self-signed certificates in the connection settings if you trust this app.",
-    "CREDENTIALS_UNAVAILABLE": "The saved credentials cannot be decrypted. Check CREDENTIAL_ENCRYPTION_KEY."
+    "CREDENTIALS_UNAVAILABLE": "The saved credentials cannot be decrypted. Check CREDENTIAL_ENCRYPTION_KEY.",
+    "SSO_REDIRECT": "A login page answered instead of the app — a proxy with SSO (Authentik, Authelia) is in front of it. Let this server through for /api, or add the proxy credentials to the connection."
   },
   "emptyState": {
     "notConfiguredTitle": "No connection chosen",
@@ -75,6 +76,14 @@
       "baseUrlHint": "Where the app answers, e.g. {example}. A path prefix is fine if it sits behind a reverse proxy.",
       "publicUrlLabel": "Public address (optional)",
       "publicUrlHint": "The address you open in a browser, if it differs from the one above. Used for “open in app” links.",
+      "proxyLegend": "Reverse proxy sign-in (optional)",
+      "proxyHint": "If a proxy with SSO (Authentik, Authelia, Traefik) sits in front of the app and has no bypass for the API, give it a service account. Sent as the Authorization header.",
+      "proxyUsernameLabel": "Proxy username",
+      "proxyPasswordLabel": "Proxy password",
+      "proxyTokenLabel": "Or a bearer token",
+      "proxyTokenHint": "Used instead of the username and password when set.",
+      "proxyKeepHint": "Saved. Leave empty to keep it.",
+      "proxyClearLabel": "Remove the proxy credentials",
       "apiKeyLabel": "API key",
       "usernameLabel": "Username",
       "passwordLabel": "Password",

@@ -45,4 +45,13 @@ export interface ConnectionSecret {
   apiKey?: string;
   username?: string;
   password?: string;
+  /**
+   * Optional credential for a reverse proxy / SSO gateway in front of the app
+   * (Authentik, Authelia, Traefik basic auth), sent as `Authorization` on every
+   * request — kept apart from the app's own credential, which an arr app sends
+   * as X-Api-Key. A bearer token wins over a username + password pair.
+   */
+  proxyUsername?: string;
+  proxyPassword?: string;
+  proxyToken?: string;
 }

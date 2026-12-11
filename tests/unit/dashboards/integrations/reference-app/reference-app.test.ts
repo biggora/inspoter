@@ -180,7 +180,22 @@ describe("reference app: connection -> fetch -> cache -> payload -> error code",
       () => Promise.reject(new TypeError("fetch failed")),
       "UNREACHABLE",
     ],
-    ["a non-JSON body", async () => new Response("<html/>"), "BAD_RESPONSE"],
+    [
+      "a login page instead of JSON",
+      async () =>
+        new Response("<html/>", { headers: { "content-type": "text/html" } }),
+      "SSO_REDIRECT",
+    ],
+    ["a non-JSON body", async () => new Response("pong"), "BAD_RESPONSE"],
+    [
+      "a redirect to an SSO host",
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "https://auth.example.org/login" },
+        }),
+      "SSO_REDIRECT",
+    ],
     [
       "a server error",
       async () => new Response("", { status: 500 }),

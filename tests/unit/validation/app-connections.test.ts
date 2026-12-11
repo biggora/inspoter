@@ -40,6 +40,31 @@ describe("missingSecretField", () => {
   });
 });
 
+describe("proxy credential validation", () => {
+  it("needs a username and a password together, or a token alone", () => {
+    expect(
+      missingSecretField("RADARR", { apiKey: "k", proxyUsername: "s" }),
+    ).toBe("proxyPassword");
+    expect(
+      missingSecretField("RADARR", { apiKey: "k", proxyPassword: "p" }),
+    ).toBe("proxyUsername");
+    expect(
+      missingSecretField("RADARR", {
+        apiKey: "k",
+        proxyUsername: "s",
+        proxyPassword: "p",
+      }),
+    ).toBeNull();
+    expect(
+      missingSecretField("RADARR", { apiKey: "k", proxyToken: "t" }),
+    ).toBeNull();
+    // Also for an app that runs without credentials.
+    expect(missingSecretField("MYSPEED", { proxyUsername: "s" })).toBe(
+      "proxyPassword",
+    );
+  });
+});
+
 describe("createAppConnectionSchema", () => {
   const valid = {
     app: "RADARR",

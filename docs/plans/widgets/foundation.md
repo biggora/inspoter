@@ -167,6 +167,17 @@ maxBytes?, acceptStatus? }`. The base URL's path prefix is kept (an app behind
 - **Auth** — nothing is added automatically. Compose what the app wants from
   `core/auth.ts`: `apiKeyHeaders(secret, name?)` (`X-Api-Key`), `basicAuthHeaders`
   (AdGuard), `cookieHeaders` / `readSetCookie` (qBittorrent).
+- **Proxy credential** — a connection may carry an optional credential for a
+  reverse proxy / SSO gateway in front of the app (`proxyUsername` +
+  `proxyPassword` → Basic, or `proxyToken` → Bearer; secret fields of the
+  encrypted blob, `ConnectionSecret`). The connection client adds it as
+  `Authorization` to **every** request automatically, so it works for apps that
+  authenticate with `X-Api-Key`. An `Authorization` header a per-app client sets
+  itself (AdGuard Home's Basic auth) replaces it — such an app cannot also pass a
+  proxy credential. No Authentik-specific flow exists; it is just that header.
+  Apps that need no credentials of their own set `authOptional: true` in `meta.ts`
+  (qBittorrent and MySpeed behind a trusted proxy; the proxy credential or a
+  bypass route does the gating).
 - **Cache** — wrap **every** upstream read in `client.cached("name", load)`.
   Resources are keyed per connection _and revision_ (editing a connection starts
   clean). Defaults: **20 s** success, **10 s** failure; override per call with
@@ -201,16 +212,17 @@ maxBytes?, acceptStatus? }`. The base URL's path prefix is kept (an app behind
 
 `IntegrationError(code, message?, status?)` — the code is the contract.
 
-| Code                      | Meaning                                                         |
-| ------------------------- | --------------------------------------------------------------- |
-| `CONNECTION_NOT_FOUND`    | deleted, another workspace's, or another app's connection       |
-| `UNREACHABLE`             | DNS failure, refused, reset                                     |
-| `TIMEOUT`                 | request timeout or the 12 s widget deadline                     |
-| `AUTH_FAILED`             | 401/403 or a refused login                                      |
-| `BAD_RESPONSE`            | not the documented answer (status, non-JSON, too large)         |
-| `HOST_BLOCKED`            | SSRF policy refuses the address                                 |
-| `TLS_ERROR`               | certificate could not be verified (see `allowInsecureTls`)      |
-| `CREDENTIALS_UNAVAILABLE` | stored secret cannot be decrypted (`CREDENTIAL_ENCRYPTION_KEY`) |
+| Code                      | Meaning                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONNECTION_NOT_FOUND`    | deleted, another workspace's, or another app's connection                                                                                                  |
+| `UNREACHABLE`             | DNS failure, refused, reset                                                                                                                                |
+| `TIMEOUT`                 | request timeout or the 12 s widget deadline                                                                                                                |
+| `AUTH_FAILED`             | 401/403 or a refused login                                                                                                                                 |
+| `BAD_RESPONSE`            | not the documented answer (status, non-JSON, too large)                                                                                                    |
+| `HOST_BLOCKED`            | SSRF policy refuses the address                                                                                                                            |
+| `TLS_ERROR`               | certificate could not be verified (see `allowInsecureTls`)                                                                                                 |
+| `CREDENTIALS_UNAVAILABLE` | stored secret cannot be decrypted (`CREDENTIAL_ENCRYPTION_KEY`)                                                                                            |
+| `SSO_REDIRECT`            | an SSO proxy (Authentik, Authelia) answered instead of the app: a redirect to another host, or a web page where JSON was expected. **Not** a wrong API key |
 
 Throw these from `client.ts`/`resolver.ts` when the app's _semantics_ fail
 (e.g. a 200 whose body says "not logged in" → `AUTH_FAILED`). If your app truly
@@ -225,14 +237,20 @@ error: carry `partial: true` / per-section `null`s and let the tile say so.
 
 - Always refused: link-local, unspecified, broadcast, multicast, reserved, cloud
   metadata (`169.254.169.254`, `100.100.100.200`, …). LAN/RFC1918/loopback are
-  **allowed** (these apps live on the LAN) unless the operator sets
-  `DASHBOARD_FEEDS_BLOCK_PRIVATE`, which blocks them too.
+  **allowed** (these apps live on the LAN, often behind a reverse proxy that
+  resolves to a LAN address) unless the operator sets
+  **`INTEGRATIONS_BLOCK_PRIVATE=true`** — a switch of its own, independent of
+  the feeds' `DASHBOARD_FEEDS_BLOCK_PRIVATE`.
 - DNS is resolved inside the connection (rebinding-safe); a hostname that
   resolves to a blocked address is refused.
-- Redirects are followed by hand (max 3), each hop re-validated. **Caller
-  headers (`X-Api-Key`, `Authorization`, `Cookie`) go only to the first origin**:
-  a cross-origin redirect is followed without them (so it will usually surface
-  as `AUTH_FAILED`/`BAD_RESPONSE`). A `301/302/303` on a POST becomes a GET.
+- Redirects: same-origin redirects are followed by hand (max 3, each hop
+  re-validated; a `301/302/303` on a POST becomes a GET). **A redirect to
+  another origin is never followed** and no header or cookie is sent there: to
+  another _host_ it is `SSO_REDIRECT` (the usual "SSO sent us to the login
+  page"), to the same host on another scheme or port it is `BAD_RESPONSE` with a
+  message saying to use that address.
+- A **web page where JSON was expected** (`text/html` or a body starting with
+  `<`) is also `SSO_REDIRECT` — a proxy that answers 200 with its login form.
 - `allowInsecureTls` on a connection trusts its self-signed certificate — that
   connection only.
 
@@ -298,10 +316,9 @@ These came up in the per-app research and are **not** in the foundation:
   connection's own path from an allow-list through `integrationFetch`
   (`maxBytes` up to 16 MB; `response.bytes` is the raw body), `nosniff`, long `Cache-Control`.
   Payloads carry only the relative path.
-- **Redirect surfacing.** A cross-origin redirect drops credentials and is
-  followed; there is no dedicated `REDIRECTED` code (it appears as
-  `AUTH_FAILED`/`BAD_RESPONSE`). Add a code per §5 if a tile needs to say
-  "the app redirected to another host".
+- **Other redirect codes.** Only `SSO_REDIRECT` exists; there is no generic
+  `REDIRECTED`, `NOT_FOUND` or `UPSTREAM_ERROR` (a 404 is `BAD_RESPONSE`; accept it
+  with `acceptStatus` when it is meaningful). Add one per §5 if a tile needs it.
 - **Stale-if-error** is not implemented; failures are cached, successes are not
   served past their TTL.
 - **Write actions** (approve a request, pause a torrent) are out of scope — all

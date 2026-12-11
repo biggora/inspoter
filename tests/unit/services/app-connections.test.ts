@@ -132,6 +132,42 @@ describe("app-connections service", () => {
     expect((await service.create("ws-1", input)).publicUrl).toBeNull();
   });
 
+  it("stores a proxy credential in the blob and reports only its kind", async () => {
+    const created = await service.create("ws-1", {
+      ...input,
+      proxyUsername: "svc",
+      proxyPassword: "proxy-pass",
+    });
+    expect(decrypt(rows.get(created.id)!)).toMatchObject({
+      proxyUsername: "svc",
+      proxyPassword: "proxy-pass",
+    });
+    expect(created).toMatchObject({ proxyAuth: "basic", proxyUsername: "svc" });
+    expect(JSON.stringify(created)).not.toContain("proxy-pass");
+
+    const bearer = await service.update("ws-1", created.id, {
+      proxyUsername: "",
+      proxyPassword: "",
+      proxyToken: "tok-123",
+    });
+    expect(bearer.proxyAuth).toBe("bearer");
+
+    const cleared = await service.update("ws-1", created.id, {
+      proxyToken: "",
+    });
+    expect(cleared.proxyAuth).toBeNull();
+    expect((await service.getResolved("ws-1", created.id))?.secret).toEqual({
+      apiKey: "abcdef123456",
+    });
+  });
+
+  it("refuses a half proxy credential on update", async () => {
+    const { id } = await service.create("ws-1", input);
+    await expect(
+      service.update("ws-1", id, { proxyUsername: "svc" }),
+    ).rejects.toMatchObject({ field: "proxyPassword" });
+  });
+
   it("lists only the caller's workspace, with no secrets", async () => {
     await service.create("ws-1", input);
     await service.create("ws-2", { ...input, label: "Other" });

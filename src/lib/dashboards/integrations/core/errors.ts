@@ -24,6 +24,13 @@ export const INTEGRATION_ERROR_CODES = [
   "TLS_ERROR",
   /** Stored credentials cannot be decrypted (CREDENTIAL_ENCRYPTION_KEY). */
   "CREDENTIALS_UNAVAILABLE",
+  /**
+   * A reverse proxy with SSO (Authentik, Authelia) answered instead of the app:
+   * a redirect to another host, or a web page where JSON was expected. Not a
+   * wrong API key — the proxy must let this client through (bypass route for
+   * /api, or the proxy credential on the connection).
+   */
+  "SSO_REDIRECT",
 ] as const;
 
 export type IntegrationErrorCode = (typeof INTEGRATION_ERROR_CODES)[number];
@@ -59,4 +66,5 @@ const DEFAULT_MESSAGES: Record<IntegrationErrorCode, string> = {
   HOST_BLOCKED: "The app address is not allowed",
   TLS_ERROR: "The app's TLS certificate could not be verified",
   CREDENTIALS_UNAVAILABLE: "The stored credentials cannot be decrypted",
+  SSO_REDIRECT: "A login page answered instead of the app",
 };

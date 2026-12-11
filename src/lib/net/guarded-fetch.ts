@@ -150,6 +150,9 @@ export type GuardedFailure =
   | "redirect-missing"
   | "redirect-limit"
   | "redirect-invalid"
+  /** Only raised when `refuseCrossOrigin` is set. */
+  | "redirect-other-host"
+  | "redirect-other-origin"
   | "too-large";
 
 /** How a caller turns a failure into its own error type. */
@@ -218,6 +221,14 @@ export interface GuardedFetchOptions extends GuardedFailureContext {
   headers?: Record<string, string>;
   /** Dropped when a redirect turns the request into a GET. */
   body?: string;
+  /**
+   * Do not follow a redirect to another origin; fail with
+   * "redirect-other-host" (a different hostname — typically an SSO login page)
+   * or "redirect-other-origin" (same host, other scheme or port) instead.
+   * Credentials never travel across origins either way; a keyed request that
+   * is redirected away cannot succeed, and the caller wants to say why.
+   */
+  refuseCrossOrigin?: boolean;
   blockPrivate: boolean;
   dispatcher: Agent;
   timeoutMs: number;
@@ -272,6 +283,14 @@ export async function guardedFetch(
         current = new URL(location, current);
       } catch {
         throw fail("redirect-invalid");
+      }
+      if (options.refuseCrossOrigin && current.origin !== origin) {
+        throw fail(
+          current.hostname === url.hostname
+            ? "redirect-other-origin"
+            : "redirect-other-host",
+          response.status,
+        );
       }
       // 301/302/303 turn a POST into a GET without a body, as browsers do;
       // 307/308 replay the request unchanged.

@@ -11,7 +11,18 @@ const LABEL_MAX = 100;
 const BASE_URL_MAX = 500;
 const SECRET_MAX = 512;
 
-export type SecretField = keyof ConnectionSecret;
+/** The secret fields a form can be missing (the bearer token is never required). */
+export type SecretField =
+  "apiKey" | "username" | "password" | "proxyUsername" | "proxyPassword";
+
+export const SECRET_FIELDS = [
+  "apiKey",
+  "username",
+  "password",
+  "proxyUsername",
+  "proxyPassword",
+  "proxyToken",
+] as const;
 
 /**
  * Canonical form of a base URL: an http(s) origin plus an optional path prefix
@@ -82,6 +93,18 @@ export function missingSecretField(
   app: AppIntegration,
   secret: ConnectionSecret,
 ): SecretField | null {
+  const own = missingOwnField(app, secret);
+  if (own) return own;
+  // A proxy username and password only make sense together.
+  if (secret.proxyUsername && !secret.proxyPassword) return "proxyPassword";
+  if (secret.proxyPassword && !secret.proxyUsername) return "proxyUsername";
+  return null;
+}
+
+function missingOwnField(
+  app: AppIntegration,
+  secret: ConnectionSecret,
+): SecretField | null {
   const meta = APP_META[app];
   if (meta.authOptional) return null;
   switch (meta.auth) {
@@ -99,6 +122,8 @@ const SECRET_MESSAGES: Record<SecretField, string> = {
   apiKey: VALIDATION_MESSAGES.appConnection.apiKeyRequired,
   username: VALIDATION_MESSAGES.appConnection.usernameRequired,
   password: VALIDATION_MESSAGES.appConnection.passwordRequired,
+  proxyUsername: VALIDATION_MESSAGES.appConnection.proxyUsernameRequired,
+  proxyPassword: VALIDATION_MESSAGES.appConnection.proxyPasswordRequired,
 };
 
 export function secretFieldMessage(field: SecretField): string {
@@ -114,6 +139,9 @@ export const createAppConnectionSchema = z
     apiKey: secretText.optional(),
     username: secretText.optional(),
     password: secretText.optional(),
+    proxyUsername: secretText.optional(),
+    proxyPassword: secretText.optional(),
+    proxyToken: secretText.optional(),
     allowInsecureTls: z.boolean().default(false),
   })
   .superRefine((input, ctx) => {
@@ -138,6 +166,9 @@ export const updateAppConnectionSchema = z.object({
   apiKey: secretText.optional(),
   username: secretText.optional(),
   password: secretText.optional(),
+  proxyUsername: secretText.optional(),
+  proxyPassword: secretText.optional(),
+  proxyToken: secretText.optional(),
   allowInsecureTls: z.boolean().optional(),
 });
 
@@ -149,14 +180,13 @@ export type UpdateAppConnectionInput = z.infer<
 >;
 
 /** The secret fields of an input, empty strings dropped. */
-export function secretOf(input: {
-  apiKey?: string;
-  username?: string;
-  password?: string;
-}): ConnectionSecret {
+export function secretOf(
+  input: Partial<Record<(typeof SECRET_FIELDS)[number], string>>,
+): ConnectionSecret {
   const secret: ConnectionSecret = {};
-  if (input.apiKey) secret.apiKey = input.apiKey;
-  if (input.username) secret.username = input.username;
-  if (input.password) secret.password = input.password;
+  for (const field of SECRET_FIELDS) {
+    const value = input[field];
+    if (value) secret[field] = value;
+  }
   return secret;
 }

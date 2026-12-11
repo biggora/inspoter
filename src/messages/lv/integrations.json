@@ -7,7 +7,8 @@
     "BAD_RESPONSE": "Lietotne atgrieza negaidītu atbildi. Pārbaudiet, vai adrese norāda uz pareizo lietotni.",
     "HOST_BLOCKED": "Šī adrese nav atļauta (link-local un mākoņa metadatu adreses ir bloķētas).",
     "TLS_ERROR": "TLS sertifikātu neizdevās pārbaudīt. Ja uzticaties lietotnei, savienojuma iestatījumos atļaujiet pašparakstītus sertifikātus.",
-    "CREDENTIALS_UNAVAILABLE": "Saglabātos akreditācijas datus nevar atšifrēt. Pārbaudiet CREDENTIAL_ENCRYPTION_KEY."
+    "CREDENTIALS_UNAVAILABLE": "Saglabātos akreditācijas datus nevar atšifrēt. Pārbaudiet CREDENTIAL_ENCRYPTION_KEY.",
+    "SSO_REDIRECT": "Lietotnes vietā atbildēja pieteikšanās lapa — tai priekšā ir starpniekserveris ar SSO (Authentik, Authelia). Atļaujiet šim serverim piekļuvi /api vai pievienojiet savienojumam starpniekservera akreditācijas datus."
   },
   "emptyState": {
     "notConfiguredTitle": "Savienojums nav izvēlēts",
@@ -75,6 +76,14 @@
       "baseUrlHint": "Kur lietotne atbild, piemēram, {example}. Ceļa prefikss ir pieļaujams, ja lietotne atrodas aiz reversā starpniekservera.",
       "publicUrlLabel": "Publiskā adrese (neobligāti)",
       "publicUrlHint": "Adrese, ko atverat pārlūkā, ja tā atšķiras no augstāk norādītās. Izmanto saitēm “atvērt lietotnē”.",
+      "proxyLegend": "Pieteikšanās caur reverso starpniekserveri (neobligāti)",
+      "proxyHint": "Ja lietotnes priekšā ir starpniekserveris ar SSO (Authentik, Authelia, Traefik) bez apiešanas API, norādiet tam servisa kontu. Tiek sūtīts galvenē Authorization.",
+      "proxyUsernameLabel": "Starpniekservera lietotājvārds",
+      "proxyPasswordLabel": "Starpniekservera parole",
+      "proxyTokenLabel": "Vai bearer žetons",
+      "proxyTokenHint": "Ja norādīts, tiek izmantots lietotājvārda un paroles vietā.",
+      "proxyKeepHint": "Saglabāts. Atstājiet tukšu, lai nemainītu.",
+      "proxyClearLabel": "Noņemt starpniekservera akreditācijas datus",
       "apiKeyLabel": "API atslēga",
       "usernameLabel": "Lietotājvārds",
       "passwordLabel": "Parole",

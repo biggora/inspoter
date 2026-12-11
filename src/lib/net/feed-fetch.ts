@@ -70,6 +70,8 @@ const MESSAGES = {
   unreachable: "Could not reach the feed host",
   "redirect-limit": "Feed redirected too many times",
   "redirect-invalid": "Feed redirected to an invalid URL",
+  "redirect-other-host": "Feed redirected to another host",
+  "redirect-other-origin": "Feed redirected to another origin",
   "too-large": "Feed is larger than 2 MB",
 } as const;
 

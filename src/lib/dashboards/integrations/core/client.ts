@@ -1,5 +1,6 @@
 import type { AppIntegration } from "@/generated/prisma/client";
 import { createTtlCache, type TtlOverride } from "@/lib/dashboards/ttl-cache";
+import { proxyAuthHeaders } from "@/lib/dashboards/integrations/core/auth";
 import {
   clearAllAuthLatches,
   clearAuthLatches,
@@ -88,6 +89,7 @@ export const ERROR_TTL_MS: Partial<Record<IntegrationErrorCode, number>> = {
   CREDENTIALS_UNAVAILABLE: 60_000,
   HOST_BLOCKED: 60_000,
   TLS_ERROR: 60_000,
+  SSO_REDIRECT: 60_000,
 };
 
 const cache = createTtlCache<unknown>({
@@ -106,6 +108,7 @@ export function createConnectionClient(
   const request = (req: ClientRequest) =>
     integrationFetch({
       ...req,
+      headers: { ...proxyAuthHeaders(connection.secret), ...req.headers },
       baseUrl: connection.baseUrl,
       allowInsecureTls: connection.allowInsecureTls,
     });

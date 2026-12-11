@@ -16,6 +16,8 @@ export interface AppConnectionDto {
   publicUrl: string | null;
   maskedHint: string;
   username: string | null;
+  proxyAuth: "basic" | "bearer" | null;
+  proxyUsername: string | null;
   allowInsecureTls: boolean;
   isValid: boolean | null;
   lastCheckedAt: string | null;
@@ -40,6 +42,9 @@ export interface CreateAppConnectionInput {
   apiKey?: string;
   username?: string;
   password?: string;
+  proxyUsername?: string;
+  proxyPassword?: string;
+  proxyToken?: string;
   allowInsecureTls: boolean;
 }
 

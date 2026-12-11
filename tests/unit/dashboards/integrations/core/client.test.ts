@@ -9,6 +9,7 @@ import {
 import { IntegrationError } from "@/lib/dashboards/integrations/core/errors";
 import { appLink } from "@/lib/dashboards/integrations/core/links";
 import {
+  proxyAuthHeaders,
   apiKeyHeaders,
   basicAuthHeaders,
   cookieHeaders,
@@ -231,6 +232,65 @@ describe("appLink", () => {
     expect(appLink({ baseUrl: "http://nas.lan/radarr", publicUrl: null })).toBe(
       "http://nas.lan/radarr",
     );
+  });
+});
+
+describe("proxy credential", () => {
+  it("builds Basic or Bearer, the token winning", () => {
+    expect(proxyAuthHeaders({})).toEqual({});
+    expect(
+      proxyAuthHeaders({ proxyUsername: "svc", proxyPassword: "pw" }),
+    ).toEqual({
+      Authorization: `Basic ${Buffer.from("svc:pw").toString("base64")}`,
+    });
+    expect(
+      proxyAuthHeaders({
+        proxyUsername: "svc",
+        proxyPassword: "pw",
+        proxyToken: "t",
+      }),
+    ).toEqual({ Authorization: "Bearer t" });
+  });
+
+  describe("on every request of the client", () => {
+    let fetchMock: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+      fetchMock = vi.fn(async () => new Response("{}"));
+      vi.stubGlobal("fetch", fetchMock);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const sent = () =>
+      (fetchMock.mock.calls[0][1] as { headers: Record<string, string> })
+        .headers;
+    const lan = { baseUrl: "http://192.168.1.5:7878" };
+
+    it("sends the proxy credential next to the app's own key", async () => {
+      const client = createConnectionClient(
+        connection({ ...lan, secret: { apiKey: "k", proxyToken: "tok" } }),
+      );
+      await client.request({ path: "/x", headers: { "X-Api-Key": "k" } });
+      expect(sent().Authorization).toBe("Bearer tok");
+      expect(sent()["X-Api-Key"]).toBe("k");
+    });
+
+    it("lets the app's own Authorization (AdGuard Basic) take its place", async () => {
+      const client = createConnectionClient(
+        connection({ ...lan, secret: { proxyToken: "tok" } }),
+      );
+      await client.request({
+        path: "/x",
+        headers: { Authorization: "Basic own" },
+      });
+      expect(sent().Authorization).toBe("Basic own");
+    });
+
+    it("sends nothing extra without a proxy credential", async () => {
+      await createConnectionClient(connection(lan)).request({ path: "/x" });
+      expect(sent().Authorization).toBeUndefined();
+    });
   });
 });
 

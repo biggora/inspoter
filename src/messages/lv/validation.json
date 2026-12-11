@@ -197,6 +197,8 @@
     "secretTooLong": "Vērtība ir pārāk gara.",
     "apiKeyRequired": "Ievadiet API atslēgu.",
     "usernameRequired": "Ievadiet lietotājvārdu.",
-    "passwordRequired": "Ievadiet paroli."
+    "passwordRequired": "Ievadiet paroli.",
+    "proxyUsernameRequired": "Ievadiet starpniekservera lietotājvārdu.",
+    "proxyPasswordRequired": "Ievadiet starpniekservera paroli."
   }
 }

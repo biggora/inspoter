@@ -33,6 +33,9 @@ export type CredentialData =
       apiKey?: string;
       username?: string;
       password?: string;
+      proxyUsername?: string;
+      proxyPassword?: string;
+      proxyToken?: string;
     }
   | { type: "WEBHOOK_SECRET"; secret: string }
   // Ed25519 private key (PKCS#8, base64) of a DISCORD_EVENTS outgoing webhook.

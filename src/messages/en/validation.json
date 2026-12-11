@@ -197,6 +197,8 @@
     "secretTooLong": "The value is too long.",
     "apiKeyRequired": "Enter the API key.",
     "usernameRequired": "Enter the username.",
-    "passwordRequired": "Enter the password."
+    "passwordRequired": "Enter the password.",
+    "proxyUsernameRequired": "Enter the proxy username.",
+    "proxyPasswordRequired": "Enter the proxy password."
   }
 }

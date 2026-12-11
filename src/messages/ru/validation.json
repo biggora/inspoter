@@ -197,6 +197,8 @@
     "secretTooLong": "Значение слишком длинное.",
     "apiKeyRequired": "Укажите API-ключ.",
     "usernameRequired": "Укажите имя пользователя.",
-    "passwordRequired": "Укажите пароль."
+    "passwordRequired": "Укажите пароль.",
+    "proxyUsernameRequired": "Укажите имя пользователя прокси.",
+    "proxyPasswordRequired": "Укажите пароль прокси."
   }
 }

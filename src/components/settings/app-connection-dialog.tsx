@@ -22,6 +22,8 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -72,6 +74,12 @@ export function AppConnectionDialog({
   const [apiKey, setApiKey] = useState("");
   const [username, setUsername] = useState(existing?.username ?? "");
   const [password, setPassword] = useState("");
+  const [proxyUsername, setProxyUsername] = useState(
+    existing?.proxyUsername ?? "",
+  );
+  const [proxyPassword, setProxyPassword] = useState("");
+  const [proxyToken, setProxyToken] = useState("");
+  const [clearProxy, setClearProxy] = useState(false);
   const [allowInsecureTls, setAllowInsecureTls] = useState(
     existing?.allowInsecureTls ?? false,
   );
@@ -100,6 +108,15 @@ export function AppConnectionDialog({
           allowInsecureTls,
           ...(apiKey ? { apiKey } : {}),
           ...(password ? { password } : {}),
+          ...(clearProxy
+            ? { proxyUsername: "", proxyPassword: "", proxyToken: "" }
+            : {
+                ...(proxyUsername !== (existing.proxyUsername ?? "")
+                  ? { proxyUsername }
+                  : {}),
+                ...(proxyPassword ? { proxyPassword } : {}),
+                ...(proxyToken ? { proxyToken } : {}),
+              }),
           ...(showUsername && username !== (existing.username ?? "")
             ? { username }
             : {}),
@@ -114,6 +131,9 @@ export function AppConnectionDialog({
           ...(showApiKey && apiKey ? { apiKey } : {}),
           ...(showUsername && username ? { username } : {}),
           ...(showPassword && password ? { password } : {}),
+          ...(proxyUsername ? { proxyUsername } : {}),
+          ...(proxyPassword ? { proxyPassword } : {}),
+          ...(proxyToken ? { proxyToken } : {}),
         });
       }
       toast.success(t("savedToast"));
@@ -292,6 +312,77 @@ export function AppConnectionDialog({
                 <FieldError>{errors.password}</FieldError>
               </Field>
             )}
+
+            <FieldSet>
+              <FieldLegend variant="label">
+                {tDialog("proxyLegend")}
+              </FieldLegend>
+              <FieldDescription>{tDialog("proxyHint")}</FieldDescription>
+              <Field data-invalid={!!errors.proxyUsername || undefined}>
+                <FieldLabel htmlFor={`${baseId}-proxy-user`}>
+                  {tDialog("proxyUsernameLabel")}
+                </FieldLabel>
+                <Input
+                  id={`${baseId}-proxy-user`}
+                  value={proxyUsername}
+                  onChange={(event) => setProxyUsername(event.target.value)}
+                  autoComplete="off"
+                  aria-invalid={!!errors.proxyUsername || undefined}
+                />
+                <FieldError>{errors.proxyUsername}</FieldError>
+              </Field>
+              <Field data-invalid={!!errors.proxyPassword || undefined}>
+                <FieldLabel htmlFor={`${baseId}-proxy-pass`}>
+                  {tDialog("proxyPasswordLabel")}
+                </FieldLabel>
+                <Input
+                  id={`${baseId}-proxy-pass`}
+                  type="password"
+                  value={proxyPassword}
+                  onChange={(event) => setProxyPassword(event.target.value)}
+                  autoComplete="off"
+                  aria-invalid={!!errors.proxyPassword || undefined}
+                />
+                {existing?.proxyAuth === "basic" && (
+                  <FieldDescription>
+                    {tDialog("proxyKeepHint")}
+                  </FieldDescription>
+                )}
+                <FieldError>{errors.proxyPassword}</FieldError>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${baseId}-proxy-token`}>
+                  {tDialog("proxyTokenLabel")}
+                </FieldLabel>
+                <Input
+                  id={`${baseId}-proxy-token`}
+                  type="password"
+                  value={proxyToken}
+                  onChange={(event) => setProxyToken(event.target.value)}
+                  autoComplete="off"
+                />
+                <FieldDescription>
+                  {existing?.proxyAuth === "bearer"
+                    ? tDialog("proxyKeepHint")
+                    : tDialog("proxyTokenHint")}
+                </FieldDescription>
+              </Field>
+              {existing?.proxyAuth && (
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id={`${baseId}-proxy-clear`}
+                    checked={clearProxy}
+                    onCheckedChange={(value) => setClearProxy(value === true)}
+                  />
+                  <FieldLabel
+                    htmlFor={`${baseId}-proxy-clear`}
+                    className="cursor-pointer font-normal"
+                  >
+                    {tDialog("proxyClearLabel")}
+                  </FieldLabel>
+                </Field>
+              )}
+            </FieldSet>
 
             <Field orientation="horizontal">
               <Checkbox
