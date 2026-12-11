@@ -199,6 +199,7 @@
     "usernameRequired": "Ievadiet lietotājvārdu.",
     "passwordRequired": "Ievadiet paroli.",
     "proxyUsernameRequired": "Ievadiet starpniekservera lietotājvārdu.",
-    "proxyPasswordRequired": "Ievadiet starpniekservera paroli."
+    "proxyPasswordRequired": "Ievadiet starpniekservera paroli.",
+    "proxyConflict": "Lietotnes pieteikšanās izmanto galveni Authorization, tāpēc to nevar apvienot ar starpniekservera akreditācijas datiem. Starpniekserverī iestatiet API apiešanu."
   }
 }

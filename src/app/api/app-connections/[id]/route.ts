@@ -56,7 +56,10 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       return jsonResponse(
         {
           error: [
-            { path: [error.field], message: secretFieldMessage(error.field) },
+            {
+              path: [error.field],
+              message: secretFieldMessage(error.field, error.reason),
+            },
           ],
         },
         { status: 400 },

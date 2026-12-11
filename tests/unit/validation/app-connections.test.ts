@@ -3,6 +3,7 @@ import {
   createAppConnectionSchema,
   missingSecretField,
   normalizeBaseUrl,
+  proxyConflictField,
   updateAppConnectionSchema,
 } from "@/lib/validation/app-connections";
 
@@ -62,6 +63,46 @@ describe("proxy credential validation", () => {
     expect(missingSecretField("MYSPEED", { proxyUsername: "s" })).toBe(
       "proxyPassword",
     );
+  });
+});
+
+describe("proxy credential vs an app that uses Authorization", () => {
+  it("rejects a proxy credential next to AdGuard's own sign-in", () => {
+    expect(
+      proxyConflictField("ADGUARD", {
+        username: "u",
+        password: "p",
+        proxyToken: "t",
+      }),
+    ).toBe("proxyToken");
+    expect(
+      proxyConflictField("ADGUARD", {
+        username: "u",
+        password: "p",
+        proxyUsername: "s",
+        proxyPassword: "x",
+      }),
+    ).toBe("proxyUsername");
+  });
+
+  it("allows it when the app sends nothing of its own, or does not use Authorization", () => {
+    expect(proxyConflictField("ADGUARD", { proxyToken: "t" })).toBeNull();
+    expect(
+      proxyConflictField("RADARR", { apiKey: "k", proxyToken: "t" }),
+    ).toBeNull();
+  });
+
+  it("fails the create schema on the proxy field", () => {
+    const result = createAppConnectionSchema.safeParse({
+      app: "ADGUARD",
+      label: "DNS",
+      baseUrl: "http://dns.lan",
+      username: "u",
+      password: "p",
+      proxyToken: "t",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].path).toEqual(["proxyToken"]);
   });
 });
 

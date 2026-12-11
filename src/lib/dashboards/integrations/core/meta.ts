@@ -26,6 +26,13 @@ export interface AppMeta {
   /** Remix icon class, used in the picker, the tile header and the list. */
   icon: string;
   auth: AppAuthKind;
+  /**
+   * True when the app's own credential is sent as the `Authorization` header
+   * (AdGuard Home's Basic auth). The optional proxy credential uses that header
+   * too, so such an app cannot have both: the connection form rejects the
+   * combination instead of letting one silently overwrite the other.
+   */
+  usesAuthorizationHeader?: boolean;
   /** True when the app can run unauthenticated (the credentials may be empty). */
   authOptional: boolean;
   /** Placeholder for the base URL field. */

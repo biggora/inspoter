@@ -10,6 +10,7 @@ export const adguardMeta: AppMeta = {
   icon: "ri-shield-check-line",
   auth: "usernamePassword",
   authOptional: true,
+  usesAuthorizationHeader: true,
   exampleUrl: "http://192.168.1.2:3000",
   implemented: false,
   defaultSize: { w: 4, h: 3 },

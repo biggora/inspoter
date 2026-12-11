@@ -199,6 +199,7 @@
     "usernameRequired": "Укажите имя пользователя.",
     "passwordRequired": "Укажите пароль.",
     "proxyUsernameRequired": "Укажите имя пользователя прокси.",
-    "proxyPasswordRequired": "Укажите пароль прокси."
+    "proxyPasswordRequired": "Укажите пароль прокси.",
+    "proxyConflict": "Собственный вход приложения использует заголовок Authorization, поэтому его нельзя сочетать с учётными данными прокси. Настройте в прокси обход для API."
   }
 }

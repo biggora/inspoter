@@ -20,6 +20,8 @@ import { INTEGRATION_MODULES } from "@/lib/dashboards/integrations/registry";
 import { EncryptionNotConfiguredError } from "@/lib/services/credentials";
 import {
   missingSecretField,
+  proxyConflictField,
+  type ProxyField,
   SECRET_FIELDS,
   secretOf,
   type CreateAppConnectionInput,
@@ -49,11 +51,20 @@ export class AppConnectionNotFoundError extends Error {
 /** The merged secret lacks something the app's auth kind requires. */
 export class AppConnectionSecretError extends Error {
   readonly code = "APP_CONNECTION_SECRET_REQUIRED" as const;
-  readonly field: SecretField;
-  constructor(field: SecretField) {
-    super(`The ${field} is required for this app.`);
+  readonly field: SecretField | ProxyField;
+  readonly reason: "required" | "conflict";
+  constructor(
+    field: SecretField | ProxyField,
+    reason: "required" | "conflict" = "required",
+  ) {
+    super(
+      reason === "conflict"
+        ? "This app's own sign-in uses the Authorization header, so it cannot be combined with a proxy credential."
+        : `The ${field} is required for this app.`,
+    );
     this.name = "AppConnectionSecretError";
     this.field = field;
+    this.reason = reason;
   }
 }
 
@@ -235,6 +246,8 @@ export async function update(
     }
     const missing = missingSecretField(existing.app, secret);
     if (missing) throw new AppConnectionSecretError(missing);
+    const clash = proxyConflictField(existing.app, secret);
+    if (clash) throw new AppConnectionSecretError(clash, "conflict");
   }
 
   const sealed = secret ? sealSecret(secret) : null;

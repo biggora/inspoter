@@ -15,6 +15,9 @@ const SECRET_MAX = 512;
 export type SecretField =
   "apiKey" | "username" | "password" | "proxyUsername" | "proxyPassword";
 
+/** The proxy fields a conflict is reported on. */
+export type ProxyField = "proxyUsername" | "proxyPassword" | "proxyToken";
+
 export const SECRET_FIELDS = [
   "apiKey",
   "username",
@@ -118,6 +121,22 @@ function missingOwnField(
   }
 }
 
+/**
+ * The first proxy field set, when the app already sends its own credential as
+ * `Authorization` — both cannot use the header. Null when there is no clash.
+ */
+export function proxyConflictField(
+  app: AppIntegration,
+  secret: ConnectionSecret,
+): ProxyField | null {
+  if (!APP_META[app].usesAuthorizationHeader) return null;
+  if (!(secret.apiKey || secret.username || secret.password)) return null;
+  if (secret.proxyUsername) return "proxyUsername";
+  if (secret.proxyPassword) return "proxyPassword";
+  if (secret.proxyToken) return "proxyToken";
+  return null;
+}
+
 const SECRET_MESSAGES: Record<SecretField, string> = {
   apiKey: VALIDATION_MESSAGES.appConnection.apiKeyRequired,
   username: VALIDATION_MESSAGES.appConnection.usernameRequired,
@@ -126,8 +145,14 @@ const SECRET_MESSAGES: Record<SecretField, string> = {
   proxyPassword: VALIDATION_MESSAGES.appConnection.proxyPasswordRequired,
 };
 
-export function secretFieldMessage(field: SecretField): string {
-  return SECRET_MESSAGES[field];
+export function secretFieldMessage(
+  field: SecretField | ProxyField,
+  reason: "required" | "conflict" = "required",
+): string {
+  if (reason === "conflict") {
+    return VALIDATION_MESSAGES.appConnection.proxyConflict;
+  }
+  return SECRET_MESSAGES[field as SecretField];
 }
 
 export const createAppConnectionSchema = z
@@ -151,6 +176,14 @@ export const createAppConnectionSchema = z
         code: "custom",
         path: [field],
         message: secretFieldMessage(field),
+      });
+    }
+    const clash = proxyConflictField(input.app, secretOf(input));
+    if (clash) {
+      ctx.addIssue({
+        code: "custom",
+        path: [clash],
+        message: secretFieldMessage(clash, "conflict"),
       });
     }
   });
