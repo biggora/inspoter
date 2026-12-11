@@ -151,19 +151,19 @@ All configuration comes from environment variables. Values are validated at
 startup; any invalid value logs `configuration error: ...` and exits with code 1
 before any network request is made.
 
-| Variable                 | Required | Default              | Description                                                                                                                               |
-| ------------------------ | -------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `METRICS_ENDPOINT`       | yes      | —                    | Full ingest URL. Must start with `https://`; plain HTTP is rejected.                                                                      |
-| `METRICS_TOKEN`          | yes      | —                    | Workspace API token, sent as `Authorization: Bearer <token>`.                                                                             |
-| `SERVER_IPS`             | yes      | —                    | Comma-separated IP literals of the host. See below.                                                                                       |
-| `METRICS_INTERVAL`       | no       | `60`                 | Seconds between snapshots.                                                                                                                |
-| `METRICS_TIMEOUT`        | no       | `10`                 | Request timeout (seconds) once the dashboard has confirmed the server.                                                                    |
-| `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side.                                           |
-| `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                                                                      |
-| `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                                                                    |
-| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).                                             |
-| `SERVER_HOSTNAME`        | no       | empty (host's name)  | Hostname to report instead of the host's own. 1–255 characters, no whitespace. See [below](#nat-only-hosts-are-deduplicated-by-hostname). |
-| `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                                                          |
+| Variable                 | Required | Default              | Description                                                                                                                                                                                            |
+| ------------------------ | -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `METRICS_ENDPOINT`       | yes      | —                    | Full ingest URL. Must start with `https://`; plain HTTP is rejected.                                                                                                                                   |
+| `METRICS_TOKEN`          | yes      | —                    | Workspace API token, sent as `Authorization: Bearer <token>`.                                                                                                                                          |
+| `SERVER_IPS`             | yes      | —                    | Comma-separated IP literals of the host. See below.                                                                                                                                                    |
+| `METRICS_INTERVAL`       | no       | `60`                 | Seconds between snapshots.                                                                                                                                                                             |
+| `METRICS_TIMEOUT`        | no       | `10`                 | Request timeout (seconds) once the dashboard has confirmed the server.                                                                                                                                 |
+| `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side.                                                                                                        |
+| `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                                                                                                                                   |
+| `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                                                                                                                                 |
+| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).                                                                                                          |
+| `SERVER_HOSTNAME`        | no       | empty (host's name)  | Hostname to report instead of the host's own. 1–255 characters, no whitespace. See [below](#nat-only-hosts-are-deduplicated-by-hostname). Requires agent image 0.3.0 or newer; older images ignore it. |
+| `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                                                                                                                       |
 
 The bundled `compose.yml` passes `METRICS_ENDPOINT`, `METRICS_TOKEN`,
 `SERVER_IPS`, `METRICS_INTERVAL` and `SERVER_HOSTNAME`. To use any of the others, add them to the
@@ -236,7 +236,8 @@ unique hostname, or list a global IPv4 in `SERVER_IPS`.
 
 `SERVER_HOSTNAME` is for exactly that case: set it when the host's own name is
 not unique (stock `ubuntu`/`debian`), or when the runtime cannot share the host
-UTS namespace. Leave it empty to report the host's own name.
+UTS namespace. Leave it empty to report the host's own name. It requires agent
+image 0.3.0 or newer; older images ignore it.
 
 #### Why the compose file uses `uts: host`
 
@@ -245,7 +246,10 @@ process that reads it, so inside a normal container the bind-mounted file shows
 the **container's** hostname — by default the container ID. A NAT-only host would
 then get a new server entry every time the container is recreated. The bundled
 `compose.yml` therefore sets `uts: host`, which makes the container share the
-host's UTS namespace and read the host's real name.
+host's UTS namespace and read the host's real name. `uts: host` works with any
+agent image version, because it only changes the container's namespace. If your
+container runtime refuses `uts: host`, remove it and set `SERVER_HOSTNAME`
+instead.
 
 `uts: host` cannot be combined with `hostname:` — Docker refuses with
 `conflicting options: hostname and the UTS mode`. If you previously worked around
@@ -256,6 +260,11 @@ the problem with `hostname: <host name>`, either keep that and do not add
 After the upgrade a NAT-only host reports its real name and gets one more (new)
 entry, once. The old container-ID entries stop updating and can be deleted from
 the Servers page (see [Renumbering](#renumbering-add-the-new-address-before-removing-the-old-one)).
+Agent-only servers take their name from the hostname reported at enrollment and
+keep it. A host matched by a global IPv4 that was enrolled while the agent
+reported its container ID therefore keeps the container ID as its title after
+the upgrade. Delete the entry while the agent is running and it re-enrolls under
+its real name (its metric history starts over).
 
 ### Renumbering: add the new address before removing the old one
 
