@@ -36,6 +36,7 @@ import type {
   OutgoingWebhook,
   ProviderResourceBinding,
   ProviderCredential,
+  AppConnection,
   ExecutiveBriefGeneration,
   ExecutiveBrief,
   Decision,
@@ -102,6 +103,7 @@ import {
   type BackupOutgoingWebhookRecord,
   type BackupProviderResourceBindingRecord,
   type BackupProviderCredentialRecord,
+  type BackupAppConnectionRecord,
   type BackupExecutiveBriefGenerationRecord,
   type BackupExecutiveBriefRecord,
   type BackupDecisionRecord,
@@ -865,7 +867,7 @@ function toProviderResourceBindingRecord(
 // GODADDY_DNS/HOSTINGER/CPANEL_WHM/CPANEL_UAPI/OPENAI_COMPATIBLE), matching
 // row.provider.
 function decryptProviderCredentialSecret(
-  row: ProviderCredential,
+  row: Pick<ProviderCredential, "encryptedData" | "iv" | "authTag">,
 ): Record<string, unknown> {
   try {
     const data = decrypt({
@@ -894,6 +896,37 @@ function toProviderCredentialRecord(
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
   };
+}
+
+function toAppConnectionRecord(row: AppConnection): BackupAppConnectionRecord {
+  return {
+    id: row.id,
+    app: row.app,
+    label: row.label,
+    baseUrl: row.baseUrl,
+    secretData: decryptProviderCredentialSecret(row),
+    maskedHint: row.maskedHint,
+    allowInsecureTls: row.allowInsecureTls,
+    isValid: row.isValid,
+    lastCheckedAt: isoOrNull(row.lastCheckedAt),
+    lastError: row.lastError,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+/** Points a widget config at the restored copy of its app connection. */
+function remapConnectionId(
+  config: unknown,
+  idMap: ReadonlyMap<string, string>,
+): unknown {
+  if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    return config;
+  }
+  const { connectionId } = config as { connectionId?: unknown };
+  if (typeof connectionId !== "string") return config;
+  const mapped = idMap.get(connectionId);
+  return mapped ? { ...config, connectionId: mapped } : config;
 }
 
 function requiredBackupValue<T>(value: T): NonNullable<T> {
@@ -1449,7 +1482,15 @@ export async function exportWorkspace(
           orderBy: orderByCreated(),
         });
 
-        if (providerCredentials.length > 0 && !isEncryptionConfigured()) {
+        const appConnections = await tx.appConnection.findMany({
+          where: { workspaceId },
+          orderBy: orderByCreated(),
+        });
+
+        if (
+          (providerCredentials.length > 0 || appConnections.length > 0) &&
+          !isEncryptionConfigured()
+        ) {
           throw new EncryptionNotConfiguredError();
         }
 
@@ -1461,6 +1502,8 @@ export async function exportWorkspace(
         );
         counts.providerResourceBindings = providerResourceBindings.length;
         counts.providerCredentials = providerCredentials.length;
+        data.appConnections = appConnections.map(toAppConnectionRecord);
+        counts.appConnections = appConnections.length;
       }
 
       if (sections.includes("management")) {
@@ -1807,7 +1850,8 @@ export async function importWorkspace(
   const hasSecrets =
     (payload.data.mailAccounts?.some((a) => a.secretData !== null) ?? false) ||
     (payload.data.outgoingWebhooks?.length ?? 0) > 0 ||
-    (payload.data.providerCredentials?.length ?? 0) > 0;
+    (payload.data.providerCredentials?.length ?? 0) > 0 ||
+    (payload.data.appConnections?.length ?? 0) > 0;
   if (hasSecrets && !isEncryptionConfigured()) {
     throw new EncryptionNotConfiguredError();
   }
@@ -1912,6 +1956,7 @@ export async function importWorkspace(
             where: { workspaceId },
           });
           await tx.providerCredential.deleteMany({ where: { workspaceId } });
+          await tx.appConnection.deleteMany({ where: { workspaceId } });
         }
         if (sections.has("logs")) {
           await tx.logEntry.deleteMany({ where: { workspaceId } });
@@ -2658,6 +2703,44 @@ export async function importWorkspace(
         imported.providerCredentials = inserts.length;
       }
 
+      // Widgets keep `config.connectionId`; connections get new ids on restore,
+      // so the dashboard widgets below rewrite it through this map. An id that
+      // is not in the archive is left alone (it may be a connection this
+      // workspace already has; otherwise the widget shows "connection missing").
+      const appConnectionIdMap = new Map<string, string>();
+      if (payload.data.appConnections) {
+        const inserts = payload.data.appConnections.map((row) => {
+          const newId = crypto.randomUUID();
+          appConnectionIdMap.set(row.id, newId);
+          const secret = encrypt(
+            row.secretData as Parameters<typeof encrypt>[0],
+          );
+          return {
+            id: newId,
+            workspaceId,
+            app: row.app,
+            label: row.label,
+            baseUrl: row.baseUrl,
+            encryptedData: secret.encryptedData,
+            iv: secret.iv,
+            authTag: secret.authTag,
+            maskedHint: row.maskedHint,
+            allowInsecureTls: row.allowInsecureTls,
+            isValid: row.isValid,
+            lastCheckedAt: row.lastCheckedAt,
+            lastError: row.lastError,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+          };
+        });
+        await createManyChunked(
+          (chunk) => tx.appConnection.createMany({ data: chunk }),
+          inserts,
+          500,
+        );
+        imported.appConnections = inserts.length;
+      }
+
       if (payload.data.providerResourceBindings) {
         const candidates = payload.data.providerResourceBindings;
         const existing =
@@ -2872,7 +2955,10 @@ export async function importWorkspace(
             // The column is non-nullable Json, so jsonInput()'s DbNull branch
             // does not apply here: an absent config restores as `{}`, which is
             // exactly what every widget schema defaults from.
-            config: (row.config ?? {}) as Prisma.InputJsonValue,
+            config: remapConnectionId(
+              row.config ?? {},
+              appConnectionIdMap,
+            ) as Prisma.InputJsonValue,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
           };
