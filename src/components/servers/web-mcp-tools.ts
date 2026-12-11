@@ -110,6 +110,7 @@ function projectServerDetail(server: ServerDto) {
         server.metrics.swapFreeBytes,
       ),
       uptimeSeconds: server.metrics.uptimeSeconds,
+      cpuTemperatureCelsius: server.metrics.cpuTemperatureCelsius,
     },
   };
   return server.origin === "provider"

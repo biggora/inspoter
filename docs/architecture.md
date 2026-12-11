@@ -844,6 +844,8 @@ Candidate selection is IPv4-only in v1. Multiple matching servers → `SERVER_MA
 
 The success body is `{ code, localServerId }` — there is no `tokenState` field. The Python agent switches to its steady-state loop on any 2xx response carrying `localServerId`. Proxy exemption in `src/proxy.ts`: exact pathname match `"/api/server-metrics"` only. Token management lives on the session-protected `/api/webhook-tokens/**` routes; the former `/api/server-metrics/tokens/**` routes no longer exist.
 
+The payload may carry an optional `temperature: { cpuCelsius }` (agent v0.2.0+; absent when the host has no readable sensor). It is stored as nullable `cpuTemperatureCelsius` on `ServerMetricSnapshot` and `ServerMetricSample` (migration `20261212120000_server_metric_cpu_temperature`); a push without it overwrites the snapshot value with NULL, and the UI shows the temperature only when it is present.
+
 ### 7C.3 Provider reconciliation (`src/lib/services/servers.ts`)
 
 `listServers()` now reconciles provider inventory with persistent `LocalServer` rows:

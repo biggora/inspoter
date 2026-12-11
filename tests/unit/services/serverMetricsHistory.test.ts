@@ -19,6 +19,8 @@ function row(
     bucket: new Date("2026-07-31T10:00:00.000Z"),
     cpu_avg: 12.34,
     cpu_max: 55.55,
+    cpu_temp_avg: null,
+    cpu_temp_max: null,
     load1: 0.456,
     load5: 0.321,
     load15: 0.222,
@@ -87,6 +89,23 @@ describe("buildHistoryPoints", () => {
     expect(points[0].cpuAvg).toBe(12.3);
     expect(points[0].cpuMax).toBe(55.6);
     expect(points[0].load1).toBe(0.46);
+  });
+
+  it("reports no temperature when the bucket has no readings", () => {
+    const { points } = buildHistoryPoints([row()]);
+    expect(points[0].cpuTempAvg).toBeNull();
+    expect(points[0].cpuTempMax).toBeNull();
+  });
+
+  it("rounds temperature to one decimal and keeps nulls per bucket", () => {
+    const { points } = buildHistoryPoints([
+      row({ cpu_temp_avg: 53.44, cpu_temp_max: 58.05 }),
+      row({ bucket: new Date("2026-07-31T11:00:00.000Z") }),
+    ]);
+    expect(points[0].cpuTempAvg).toBe(53.4);
+    expect(points[0].cpuTempMax).toBe(58.1);
+    expect(points[1].cpuTempAvg).toBeNull();
+    expect(points[1].cpuTempMax).toBeNull();
   });
 
   it("marks a bucket where uptime dropped as a reboot", () => {

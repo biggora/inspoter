@@ -22,6 +22,7 @@ export interface ServerMetricsDto {
   filesystemTotalBytes: string | null;
   filesystemAvailableBytes: string | null;
   uptimeSeconds: string | null;
+  cpuTemperatureCelsius: number | null;
 }
 
 export interface ProviderServerDto {
@@ -90,6 +91,8 @@ export interface MetricsHistoryPointDto {
   t: string;
   cpuAvg: number;
   cpuMax: number;
+  cpuTempAvg: number | null;
+  cpuTempMax: number | null;
   load1: number;
   load5: number;
   load15: number;

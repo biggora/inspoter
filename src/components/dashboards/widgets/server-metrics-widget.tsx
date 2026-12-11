@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { MetricRow, MetricRows } from "@/components/ui/metric-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { UsageMeter } from "@/components/ui/usage-meter";
+import { formatCelsius } from "@/components/servers/format";
 import { usageFromTotals } from "@/lib/format/bytes";
 import type { ServerMetricsPayload } from "@/lib/dashboards/widget-payloads";
 
@@ -77,6 +78,12 @@ export function ServerMetricsWidget({ data }: { data: ServerMetricsPayload }) {
                     )
                   }
                 />
+                {typeof metrics.cpuTemperatureCelsius === "number" && (
+                  <MetricRow
+                    label={t("serverMetrics.temperatureLabel")}
+                    value={formatCelsius(metrics.cpuTemperatureCelsius)}
+                  />
+                )}
                 <MetricRow
                   label={t("serverMetrics.memoryLabel")}
                   value={memory?.text ?? "—"}

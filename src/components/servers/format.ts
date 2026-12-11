@@ -17,6 +17,11 @@ export function formatUptime(seconds: bigint): string {
   return `${mins}m`;
 }
 
+// Units are not translated; one decimal matches how CPU percent is shown.
+export function formatCelsius(value: number): string {
+  return `${value.toFixed(1)} °C`;
+}
+
 export function formatRelativeTime(isoString: string): string {
   const diff = Date.now() - new Date(isoString).getTime();
   const seconds = Math.floor(diff / 1000);

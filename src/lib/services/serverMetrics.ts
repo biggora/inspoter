@@ -288,13 +288,15 @@ async function applySnapshot(
       "localServerId", "workspaceId", "schemaVersion", "agentVersion", "hostname",
       "capturedAt", "receivedAt", "cpuUsagePercent", "load1", "load5", "load15",
       "memoryTotalBytes", "memoryAvailableBytes", "swapTotalBytes", "swapFreeBytes",
-      "filesystemTotalBytes", "filesystemAvailableBytes", "uptimeSeconds"
+      "filesystemTotalBytes", "filesystemAvailableBytes", "uptimeSeconds",
+      "cpuTemperatureCelsius"
     )
     VALUES (
       ${serverId}, ${workspaceId}, ${payload.schemaVersion}, ${payload.agentVersion}, ${payload.hostname},
       ${payload.capturedAt}, ${receivedAt}, ${payload.cpu.usagePercent}, ${payload.cpu.load1}, ${payload.cpu.load5}, ${payload.cpu.load15},
       ${BigInt(payload.memory.totalBytes)}, ${BigInt(payload.memory.availableBytes)}, ${BigInt(payload.memory.swapTotalBytes)}, ${BigInt(payload.memory.swapFreeBytes)},
-      ${BigInt(payload.filesystem.totalBytes)}, ${BigInt(payload.filesystem.availableBytes)}, ${BigInt(payload.uptimeSeconds)}
+      ${BigInt(payload.filesystem.totalBytes)}, ${BigInt(payload.filesystem.availableBytes)}, ${BigInt(payload.uptimeSeconds)},
+      ${payload.temperature?.cpuCelsius ?? null}
     )
     ON CONFLICT ("localServerId") DO UPDATE SET
       "schemaVersion" = EXCLUDED."schemaVersion",
@@ -312,7 +314,8 @@ async function applySnapshot(
       "swapFreeBytes" = EXCLUDED."swapFreeBytes",
       "filesystemTotalBytes" = EXCLUDED."filesystemTotalBytes",
       "filesystemAvailableBytes" = EXCLUDED."filesystemAvailableBytes",
-      "uptimeSeconds" = EXCLUDED."uptimeSeconds"
+      "uptimeSeconds" = EXCLUDED."uptimeSeconds",
+      "cpuTemperatureCelsius" = EXCLUDED."cpuTemperatureCelsius"
     WHERE "ServerMetricSnapshot"."capturedAt" < EXCLUDED."capturedAt"
   `;
 
@@ -342,13 +345,15 @@ async function insertSample(
       "id", "localServerId", "workspaceId", "capturedAt",
       "cpuUsagePercent", "load1", "load5", "load15",
       "memoryTotalBytes", "memoryAvailableBytes", "swapTotalBytes", "swapFreeBytes",
-      "filesystemTotalBytes", "filesystemAvailableBytes", "uptimeSeconds"
+      "filesystemTotalBytes", "filesystemAvailableBytes", "uptimeSeconds",
+      "cpuTemperatureCelsius"
     )
     VALUES (
       ${crypto.randomUUID()}, ${serverId}, ${workspaceId}, ${payload.capturedAt},
       ${payload.cpu.usagePercent}, ${payload.cpu.load1}, ${payload.cpu.load5}, ${payload.cpu.load15},
       ${BigInt(payload.memory.totalBytes)}, ${BigInt(payload.memory.availableBytes)}, ${BigInt(payload.memory.swapTotalBytes)}, ${BigInt(payload.memory.swapFreeBytes)},
-      ${BigInt(payload.filesystem.totalBytes)}, ${BigInt(payload.filesystem.availableBytes)}, ${BigInt(payload.uptimeSeconds)}
+      ${BigInt(payload.filesystem.totalBytes)}, ${BigInt(payload.filesystem.availableBytes)}, ${BigInt(payload.uptimeSeconds)},
+      ${payload.temperature?.cpuCelsius ?? null}
     )
     ON CONFLICT ("localServerId", "capturedAt") DO NOTHING
   `;
@@ -807,5 +812,6 @@ function snapshotData(
     filesystemTotalBytes: BigInt(payload.filesystem.totalBytes),
     filesystemAvailableBytes: BigInt(payload.filesystem.availableBytes),
     uptimeSeconds: BigInt(payload.uptimeSeconds),
+    cpuTemperatureCelsius: payload.temperature?.cpuCelsius ?? null,
   };
 }

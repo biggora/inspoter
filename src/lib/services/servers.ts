@@ -52,6 +52,8 @@ export interface ServerMetricsDto {
   filesystemTotalBytes: string | null;
   filesystemAvailableBytes: string | null;
   uptimeSeconds: string | null;
+  /** Null when the agent reported no CPU temperature (no sensor / old agent). */
+  cpuTemperatureCelsius: number | null;
 }
 
 export interface ProviderServerDto {
@@ -121,6 +123,7 @@ function serializeSnapshot(
       filesystemTotalBytes: null,
       filesystemAvailableBytes: null,
       uptimeSeconds: null,
+      cpuTemperatureCelsius: null,
     };
   }
   return {
@@ -137,6 +140,7 @@ function serializeSnapshot(
     filesystemTotalBytes: snapshot.filesystemTotalBytes.toString(),
     filesystemAvailableBytes: snapshot.filesystemAvailableBytes.toString(),
     uptimeSeconds: snapshot.uptimeSeconds.toString(),
+    cpuTemperatureCelsius: snapshot.cpuTemperatureCelsius,
   };
 }
 

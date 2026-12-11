@@ -43,6 +43,7 @@ const defaultMetrics = {
   filesystemTotalBytes: null,
   filesystemAvailableBytes: null,
   uptimeSeconds: null,
+  cpuTemperatureCelsius: null,
 };
 
 const runningServer = {
@@ -293,6 +294,51 @@ describe("ServersView destructive actions", () => {
     expect(
       cpuCells.filter((cell) => cell.className.includes("bg-accent-500")),
     ).toHaveLength(16);
+  });
+
+  it("shows the CPU temperature only when the agent reported one", async () => {
+    const live = {
+      ...defaultMetrics,
+      state: "live" as const,
+      receivedAt: new Date(Date.now() - 19_000).toISOString(),
+      cpuUsagePercent: 21.1,
+    };
+    apiMocks.fetchServers.mockResolvedValueOnce({
+      servers: [
+        {
+          ...runningServer,
+          metrics: { ...live, cpuTemperatureCelsius: 54.34 },
+        },
+      ],
+      providerErrors: [],
+    });
+
+    const { unmount } = renderWithIntl(<ServersView />);
+    expect(await screen.findByText("54.3 °C")).toBeInTheDocument();
+    expect(screen.getByText("Temperature")).toBeInTheDocument();
+    unmount();
+
+    apiMocks.fetchServers.mockResolvedValueOnce({
+      servers: [{ ...runningServer, metrics: live }],
+      providerErrors: [],
+    });
+    const { unmount: unmount2 } = renderWithIntl(<ServersView />);
+    await screen.findByText("21.1% · 2 vCPU");
+    expect(screen.queryByText("Temperature")).not.toBeInTheDocument();
+    expect(screen.queryByText(/°C/)).not.toBeInTheDocument();
+    unmount2();
+
+    // A DTO from before the field existed (key absent, not null).
+    const legacy: Record<string, unknown> = { ...live };
+    delete legacy.cpuTemperatureCelsius;
+    apiMocks.fetchServers.mockResolvedValueOnce({
+      servers: [{ ...runningServer, metrics: legacy }],
+      providerErrors: [],
+    });
+    renderWithIntl(<ServersView />);
+    await screen.findAllByText("21.1% · 2 vCPU");
+    expect(screen.queryByText("Temperature")).not.toBeInTheDocument();
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
   });
 
   it("forces a live provider fetch when retrying an initial failure", async () => {

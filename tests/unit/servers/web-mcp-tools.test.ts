@@ -34,6 +34,7 @@ const server: ProviderServerDto = {
     filesystemTotalBytes: null,
     filesystemAvailableBytes: null,
     uptimeSeconds: null,
+    cpuTemperatureCelsius: null,
   },
   name: "web-prod-01",
   type: "cx22",
@@ -60,6 +61,7 @@ const liveMetrics: ServerMetricsDto = {
   filesystemTotalBytes: "40000000000",
   filesystemAvailableBytes: "10000000000",
   uptimeSeconds: "864000",
+  cpuTemperatureCelsius: 54.3,
 };
 
 function makeProviderServer(
@@ -338,6 +340,7 @@ describe("server_get", () => {
       load15: 0.25,
       swapPercent: 25,
       uptimeSeconds: "864000",
+      cpuTemperatureCelsius: 54.3,
     });
   });
 

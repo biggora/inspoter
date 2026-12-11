@@ -720,7 +720,10 @@
                   "totalBytes": 107374182400,
                   "availableBytes": 53687091200
                 },
-                "uptimeSeconds": 86400
+                "uptimeSeconds": 86400,
+                "temperature": {
+                  "cpuCelsius": 54.5
+                }
               }
             }
           }
@@ -8295,6 +8298,22 @@
           "uptimeSeconds": {
             "type": "integer",
             "minimum": 0
+          },
+          "temperature": {
+            "$ref": "#/components/schemas/MetricsTemperature"
+          }
+        }
+      },
+      "MetricsTemperature": {
+        "type": "object",
+        "description": "Optional. Omit the whole object when the host has no readable CPU temperature sensor.",
+        "additionalProperties": false,
+        "required": ["cpuCelsius"],
+        "properties": {
+          "cpuCelsius": {
+            "type": "number",
+            "minimum": -50,
+            "maximum": 200
           }
         }
       },
