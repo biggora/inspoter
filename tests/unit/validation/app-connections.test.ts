@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import {
+  createAppConnectionSchema,
+  missingSecretField,
+  normalizeBaseUrl,
+  updateAppConnectionSchema,
+} from "@/lib/validation/app-connections";
+
+describe("normalizeBaseUrl", () => {
+  it.each([
+    ["http://nas.lan:7878", "http://nas.lan:7878"],
+    ["  https://nas.lan/radarr/  ", "https://nas.lan/radarr"],
+    ["https://NAS.lan///", "https://nas.lan"],
+  ])("normalises %s", (raw, expected) => {
+    expect(normalizeBaseUrl(raw)).toBe(expected);
+  });
+
+  it.each([
+    "ftp://nas.lan",
+    "nas.lan",
+    "https://user:pass@nas.lan",
+    "https://nas.lan/?token=1",
+    "https://nas.lan/#x",
+    "",
+  ])("rejects %s", (raw) => {
+    expect(normalizeBaseUrl(raw)).toBeNull();
+  });
+});
+
+describe("missingSecretField", () => {
+  it("requires an API key for the *arr family", () => {
+    expect(missingSecretField("RADARR", {})).toBe("apiKey");
+    expect(missingSecretField("RADARR", { apiKey: "k" })).toBeNull();
+  });
+
+  it("does not require credentials where the app can run open", () => {
+    expect(missingSecretField("ADGUARD", {})).toBeNull();
+    expect(missingSecretField("QBITTORRENT", {})).toBeNull();
+    expect(missingSecretField("MYSPEED", {})).toBeNull();
+  });
+});
+
+describe("createAppConnectionSchema", () => {
+  const valid = {
+    app: "RADARR",
+    label: "  Movies ",
+    baseUrl: "http://nas.lan:7878/",
+    apiKey: "key",
+  };
+
+  it("trims, normalises and defaults", () => {
+    expect(createAppConnectionSchema.parse(valid)).toMatchObject({
+      label: "Movies",
+      baseUrl: "http://nas.lan:7878",
+      allowInsecureTls: false,
+    });
+  });
+
+  it("requires the app's secret", () => {
+    const result = createAppConnectionSchema.safeParse({
+      ...valid,
+      apiKey: undefined,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].path).toEqual(["apiKey"]);
+  });
+
+  it("rejects an unknown app, an empty label and a bad URL", () => {
+    for (const bad of [
+      { ...valid, app: "PLEX" },
+      { ...valid, label: " " },
+      { ...valid, baseUrl: "javascript:alert(1)" },
+    ]) {
+      expect(createAppConnectionSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+});
+
+describe("updateAppConnectionSchema", () => {
+  it("accepts a partial patch and leaves absent secret fields undefined", () => {
+    const parsed = updateAppConnectionSchema.parse({ label: "New" });
+    expect(parsed).toEqual({ label: "New" });
+  });
+
+  it("keeps an empty string so a field can be cleared", () => {
+    expect(updateAppConnectionSchema.parse({ password: "" })).toEqual({
+      password: "",
+    });
+  });
+
+  it("does not allow changing the app", () => {
+    expect(updateAppConnectionSchema.parse({ app: "SONARR" })).toEqual({});
+  });
+});
