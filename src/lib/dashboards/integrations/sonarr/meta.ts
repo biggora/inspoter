@@ -11,7 +11,7 @@ export const sonarrMeta: AppMeta = {
   auth: "apiKey",
   authOptional: false,
   exampleUrl: "http://192.168.1.10:8989",
-  implemented: false,
+  implemented: true,
   defaultSize: { w: 4, h: 3 },
   minSize: { w: 3, h: 2 },
 };

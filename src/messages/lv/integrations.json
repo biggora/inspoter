@@ -102,13 +102,210 @@
       "about": "DNS vaicājumi, bloķētie vaicājumi un aizsardzības statuss."
     },
     "radarr": {
-      "about": "filmu rinda, tuvākie izlaidumi un bibliotēkas apjoms."
+      "about": "filmu rinda, tuvākie izlaidumi un bibliotēkas apjoms.",
+      "open": "Atvērt Radarr",
+      "sectionFailed": "Šo daļu neizdevās ielādēt.",
+      "sections": {
+        "stats": "Skaitītāji",
+        "health": "Stāvoklis",
+        "queue": "Rinda",
+        "upcoming": "Gaidāmie",
+        "disk": "Diska vieta"
+      },
+      "stats": {
+        "missing": "Trūkst",
+        "queued": "Rindā",
+        "monitored": "Uzraudzīti",
+        "sizeOnDisk": "Diskā",
+        "library": "Filmas"
+      },
+      "hints": {
+        "missing": "Uzraudzītās filmas bez faila, ieskaitot vēl neizdotās.",
+        "queued": "Lejupielādējamās un gaidošās filmas",
+        "library": "Aprēķināts no visas bibliotēkas, atjaunojas ik pēc 30 minūtēm.",
+        "libraryPending": "Notiek ielāde…",
+        "attentionWarning": "Dažām lejupielādēm nepieciešama uzmanība",
+        "attentionError": "Dažās lejupielādēs ir kļūdas"
+      },
+      "health": {
+        "ok": "Visas pārbaudes izietas",
+        "errors": "{count, plural, zero {# kļūdu} one {# kļūda} other {# kļūdas}}",
+        "warnings": "{count, plural, zero {# brīdinājumu} one {# brīdinājums} other {# brīdinājumi}}",
+        "notices": "{count, plural, zero {# paziņojumu} one {# paziņojums} other {# paziņojumi}}",
+        "unknown": "Stāvoklis nav zināms"
+      },
+      "queue": {
+        "empty": "Nekas netiek lejupielādēts",
+        "records": "{count, plural, zero {# filmu} one {# filma} other {# filmas}}",
+        "more": "{count, plural, zero {vēl # filmu} one {vēl # filma} other {vēl # filmas}}",
+        "state": {
+          "downloading": "Lejupielādē",
+          "queued": "Rindā",
+          "paused": "Pauze",
+          "importing": "Imports",
+          "completed": "Pabeigts",
+          "failed": "Kļūda",
+          "other": "Cits"
+        }
+      },
+      "upcoming": {
+        "empty": "Nekā tuvākajās {days, plural, zero {# dienās} one {# dienā} other {# dienās}}",
+        "hasFile": "Jau lejupielādēts",
+        "kind": {
+          "inCinemas": "Kinoteātros",
+          "digitalRelease": "Digitāli",
+          "physicalRelease": "Fiziski"
+        }
+      },
+      "disk": {
+        "free": "brīvs {free} no {total}"
+      },
+      "config": {
+        "sections": "Sadaļas",
+        "sectionsHint": "Vismaz viena sadaļa paliek ieslēgta.",
+        "stats": "Skaitītāji",
+        "limit": "Rindas sarakstā",
+        "daysAhead": "Dienas uz priekšu (Gaidāmie)",
+        "showUnmonitored": "Rādīt neuzraudzītos sadaļā Gaidāmie",
+        "releaseTypes": "Izlaišanas datumi sadaļā Gaidāmie",
+        "libraryHint": "Filmas, Uzraudzīti un Diskā nolasa visu Radarr bibliotēku, atjaunojas ik pēc 30 minūtēm."
+      }
     },
     "sonarr": {
-      "about": "seriālu rinda, tuvākās sērijas un bibliotēkas apjoms."
+      "about": "seriālu rinda, tuvākās sērijas un bibliotēkas apjoms.",
+      "open": "Atvērt Sonarr",
+      "sectionFailed": "Šo daļu neizdevās ielādēt.",
+      "sections": {
+        "stats": "Skaitītāji",
+        "health": "Stāvoklis",
+        "queue": "Rinda",
+        "upcoming": "Gaidāmie",
+        "disk": "Diska vieta"
+      },
+      "stats": {
+        "missing": "Trūkst",
+        "queued": "Rindā",
+        "monitored": "Uzraudzīti",
+        "sizeOnDisk": "Diskā",
+        "library": "Seriāli"
+      },
+      "hints": {
+        "missing": "Iznākušās uzraudzītās sērijas bez faila, ieskaitot speciālās.",
+        "queued": "Lejupielādējamās un gaidošās sērijas",
+        "library": "Aprēķināts no visas bibliotēkas, atjaunojas ik pēc 30 minūtēm.",
+        "libraryPending": "Notiek ielāde…",
+        "attentionWarning": "Dažām lejupielādēm nepieciešama uzmanība",
+        "attentionError": "Dažās lejupielādēs ir kļūdas"
+      },
+      "health": {
+        "ok": "Visas pārbaudes izietas",
+        "errors": "{count, plural, zero {# kļūdu} one {# kļūda} other {# kļūdas}}",
+        "warnings": "{count, plural, zero {# brīdinājumu} one {# brīdinājums} other {# brīdinājumi}}",
+        "notices": "{count, plural, zero {# paziņojumu} one {# paziņojums} other {# paziņojumi}}",
+        "unknown": "Stāvoklis nav zināms"
+      },
+      "queue": {
+        "empty": "Nekas netiek lejupielādēts",
+        "records": "{count, plural, zero {# sēriju} one {# sērija} other {# sērijas}}",
+        "more": "{count, plural, zero {vēl # sēriju} one {vēl # sērija} other {vēl # sērijas}}",
+        "state": {
+          "downloading": "Lejupielādē",
+          "queued": "Rindā",
+          "paused": "Pauze",
+          "importing": "Imports",
+          "completed": "Pabeigts",
+          "failed": "Kļūda",
+          "other": "Cits"
+        }
+      },
+      "upcoming": {
+        "empty": "Nekā tuvākajās {days, plural, zero {# dienās} one {# dienā} other {# dienās}}",
+        "hasFile": "Jau lejupielādēts",
+        "kind": {
+          "airDate": "Ēterā"
+        }
+      },
+      "disk": {
+        "free": "brīvs {free} no {total}"
+      },
+      "config": {
+        "sections": "Sadaļas",
+        "sectionsHint": "Vismaz viena sadaļa paliek ieslēgta.",
+        "stats": "Skaitītāji",
+        "limit": "Rindas sarakstā",
+        "daysAhead": "Dienas uz priekšu (Gaidāmie)",
+        "showUnmonitored": "Rādīt neuzraudzītos sadaļā Gaidāmie",
+        "releaseTypes": "Izlaišanas datumi sadaļā Gaidāmie",
+        "libraryHint": "Seriāli, Uzraudzīti un Diskā nolasa visu Sonarr bibliotēku, atjaunojas ik pēc 30 minūtēm."
+      }
     },
     "lidarr": {
-      "about": "mūzikas rinda, tuvākie izlaidumi un bibliotēkas apjoms."
+      "about": "mūzikas rinda, tuvākie izlaidumi un bibliotēkas apjoms.",
+      "open": "Atvērt Lidarr",
+      "sectionFailed": "Šo daļu neizdevās ielādēt.",
+      "sections": {
+        "stats": "Skaitītāji",
+        "health": "Stāvoklis",
+        "queue": "Rinda",
+        "upcoming": "Gaidāmie",
+        "disk": "Diska vieta"
+      },
+      "stats": {
+        "missing": "Trūkst",
+        "queued": "Rindā",
+        "monitored": "Uzraudzīti",
+        "sizeOnDisk": "Diskā",
+        "library": "Izpildītāji"
+      },
+      "hints": {
+        "missing": "Izdoti albumi, kuros vismaz vienam celiņam nav faila.",
+        "queued": "Lejupielādējamie un gaidošie albumi",
+        "library": "Aprēķināts no visas bibliotēkas, atjaunojas ik pēc 30 minūtēm.",
+        "libraryPending": "Notiek ielāde…",
+        "attentionWarning": "Dažām lejupielādēm nepieciešama uzmanība",
+        "attentionError": "Dažās lejupielādēs ir kļūdas"
+      },
+      "health": {
+        "ok": "Visas pārbaudes izietas",
+        "errors": "{count, plural, zero {# kļūdu} one {# kļūda} other {# kļūdas}}",
+        "warnings": "{count, plural, zero {# brīdinājumu} one {# brīdinājums} other {# brīdinājumi}}",
+        "notices": "{count, plural, zero {# paziņojumu} one {# paziņojums} other {# paziņojumi}}",
+        "unknown": "Stāvoklis nav zināms"
+      },
+      "queue": {
+        "empty": "Nekas netiek lejupielādēts",
+        "records": "{count, plural, zero {# albumu} one {# albums} other {# albumi}}",
+        "more": "{count, plural, zero {vēl # albumu} one {vēl # albums} other {vēl # albumi}}",
+        "state": {
+          "downloading": "Lejupielādē",
+          "queued": "Rindā",
+          "paused": "Pauze",
+          "importing": "Imports",
+          "completed": "Pabeigts",
+          "failed": "Kļūda",
+          "other": "Cits"
+        }
+      },
+      "upcoming": {
+        "empty": "Nekā tuvākajās {days, plural, zero {# dienās} one {# dienā} other {# dienās}}",
+        "hasFile": "Jau lejupielādēts",
+        "kind": {
+          "releaseDate": "Izdots"
+        }
+      },
+      "disk": {
+        "free": "brīvs {free} no {total}"
+      },
+      "config": {
+        "sections": "Sadaļas",
+        "sectionsHint": "Vismaz viena sadaļa paliek ieslēgta.",
+        "stats": "Skaitītāji",
+        "limit": "Rindas sarakstā",
+        "daysAhead": "Dienas uz priekšu (Gaidāmie)",
+        "showUnmonitored": "Rādīt neuzraudzītos sadaļā Gaidāmie",
+        "releaseTypes": "Izlaišanas datumi sadaļā Gaidāmie",
+        "libraryHint": "Izpildītāji, Uzraudzīti un Diskā nolasa visu Lidarr bibliotēku, atjaunojas ik pēc 30 minūtēm."
+      }
     },
     "prowlarr": {
       "about": "indeksētāju stāvoklis un meklēšanas statistika."

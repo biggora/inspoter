@@ -1,27 +1,10 @@
 "use client";
 
-import { FieldGroup } from "@/components/ui/field";
-import { ConnectionField } from "@/components/dashboards/widgets/integrations/shared/connection-field";
+import { ServarrConfigFields } from "@/components/dashboards/widgets/integrations/servarr/servarr-config-fields";
 import type { IntegrationConfigFieldsProps } from "@/components/dashboards/widgets/integrations/shared/types";
 
-// The Lidarr widget's settings form. `title` is the shared heading field,
-// rendered by the caller; `config` is the stored config object and `onChange`
-// patches it. Add the app's own fields after the connection picker.
-export function LidarrConfigFields({
-  config,
-  onChange,
-  targets,
-  title,
-}: IntegrationConfigFieldsProps) {
-  return (
-    <FieldGroup>
-      {title}
-      <ConnectionField
-        app="LIDARR"
-        value={config.connectionId}
-        connections={targets.appConnections}
-        onChange={(connectionId) => onChange({ connectionId })}
-      />
-    </FieldGroup>
-  );
+// The Lidarr widget's settings form: the connection picker plus the shared
+// Servarr options (./servarr/servarr-config-fields.tsx).
+export function LidarrConfigFields(props: IntegrationConfigFieldsProps) {
+  return <ServarrConfigFields app="lidarr" {...props} />;
 }

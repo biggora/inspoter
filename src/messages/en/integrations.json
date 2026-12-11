@@ -102,13 +102,210 @@
       "about": "DNS queries, blocked requests and protection status."
     },
     "radarr": {
-      "about": "the movie queue, upcoming releases and library size."
+      "about": "the movie queue, upcoming releases and library size.",
+      "open": "Open Radarr",
+      "sectionFailed": "Could not load this part.",
+      "sections": {
+        "stats": "Counters",
+        "health": "Health",
+        "queue": "Queue",
+        "upcoming": "Upcoming",
+        "disk": "Disk space"
+      },
+      "stats": {
+        "missing": "Missing",
+        "queued": "Queued",
+        "monitored": "Monitored",
+        "sizeOnDisk": "On disk",
+        "library": "Movies"
+      },
+      "hints": {
+        "missing": "Monitored movies without a file, including ones not released yet.",
+        "queued": "Movies downloading or waiting",
+        "library": "Read from the whole library; refreshed every 30 minutes.",
+        "libraryPending": "Loading…",
+        "attentionWarning": "Some downloads need attention",
+        "attentionError": "Some downloads have errors"
+      },
+      "health": {
+        "ok": "All checks pass",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "notices": "{count, plural, one {# notice} other {# notices}}",
+        "unknown": "Health unknown"
+      },
+      "queue": {
+        "empty": "Nothing downloading",
+        "records": "{count, plural, one {# movie} other {# movies}}",
+        "more": "{count, plural, one {# more movie} other {# more movies}}",
+        "state": {
+          "downloading": "Downloading",
+          "queued": "Queued",
+          "paused": "Paused",
+          "importing": "Importing",
+          "completed": "Completed",
+          "failed": "Failed",
+          "other": "Other"
+        }
+      },
+      "upcoming": {
+        "empty": "Nothing in the next {days, plural, one {# day} other {# days}}",
+        "hasFile": "Downloaded",
+        "kind": {
+          "inCinemas": "In cinemas",
+          "digitalRelease": "Digital",
+          "physicalRelease": "Physical"
+        }
+      },
+      "disk": {
+        "free": "{free} free of {total}"
+      },
+      "config": {
+        "sections": "Sections",
+        "sectionsHint": "At least one section stays on.",
+        "stats": "Counters",
+        "limit": "Rows per list",
+        "daysAhead": "Days ahead (Upcoming)",
+        "showUnmonitored": "Include unmonitored in Upcoming",
+        "releaseTypes": "Release dates in Upcoming",
+        "libraryHint": "Movies, Monitored and On disk read the whole Radarr library; refreshed every 30 minutes."
+      }
     },
     "sonarr": {
-      "about": "the series queue, upcoming episodes and library size."
+      "about": "the series queue, upcoming episodes and library size.",
+      "open": "Open Sonarr",
+      "sectionFailed": "Could not load this part.",
+      "sections": {
+        "stats": "Counters",
+        "health": "Health",
+        "queue": "Queue",
+        "upcoming": "Upcoming",
+        "disk": "Disk space"
+      },
+      "stats": {
+        "missing": "Missing",
+        "queued": "Queued",
+        "monitored": "Monitored",
+        "sizeOnDisk": "On disk",
+        "library": "Series"
+      },
+      "hints": {
+        "missing": "Aired, monitored episodes without a file, specials included.",
+        "queued": "Episodes downloading or waiting",
+        "library": "Read from the whole library; refreshed every 30 minutes.",
+        "libraryPending": "Loading…",
+        "attentionWarning": "Some downloads need attention",
+        "attentionError": "Some downloads have errors"
+      },
+      "health": {
+        "ok": "All checks pass",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "notices": "{count, plural, one {# notice} other {# notices}}",
+        "unknown": "Health unknown"
+      },
+      "queue": {
+        "empty": "Nothing downloading",
+        "records": "{count, plural, one {# episode} other {# episodes}}",
+        "more": "{count, plural, one {# more episode} other {# more episodes}}",
+        "state": {
+          "downloading": "Downloading",
+          "queued": "Queued",
+          "paused": "Paused",
+          "importing": "Importing",
+          "completed": "Completed",
+          "failed": "Failed",
+          "other": "Other"
+        }
+      },
+      "upcoming": {
+        "empty": "Nothing in the next {days, plural, one {# day} other {# days}}",
+        "hasFile": "Downloaded",
+        "kind": {
+          "airDate": "Airs"
+        }
+      },
+      "disk": {
+        "free": "{free} free of {total}"
+      },
+      "config": {
+        "sections": "Sections",
+        "sectionsHint": "At least one section stays on.",
+        "stats": "Counters",
+        "limit": "Rows per list",
+        "daysAhead": "Days ahead (Upcoming)",
+        "showUnmonitored": "Include unmonitored in Upcoming",
+        "releaseTypes": "Release dates in Upcoming",
+        "libraryHint": "Series, Monitored and On disk read the whole Sonarr library; refreshed every 30 minutes."
+      }
     },
     "lidarr": {
-      "about": "the music queue, upcoming releases and library size."
+      "about": "the music queue, upcoming releases and library size.",
+      "open": "Open Lidarr",
+      "sectionFailed": "Could not load this part.",
+      "sections": {
+        "stats": "Counters",
+        "health": "Health",
+        "queue": "Queue",
+        "upcoming": "Upcoming",
+        "disk": "Disk space"
+      },
+      "stats": {
+        "missing": "Missing",
+        "queued": "Queued",
+        "monitored": "Monitored",
+        "sizeOnDisk": "On disk",
+        "library": "Artists"
+      },
+      "hints": {
+        "missing": "Released albums where at least one track has no file.",
+        "queued": "Albums downloading or waiting",
+        "library": "Read from the whole library; refreshed every 30 minutes.",
+        "libraryPending": "Loading…",
+        "attentionWarning": "Some downloads need attention",
+        "attentionError": "Some downloads have errors"
+      },
+      "health": {
+        "ok": "All checks pass",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "notices": "{count, plural, one {# notice} other {# notices}}",
+        "unknown": "Health unknown"
+      },
+      "queue": {
+        "empty": "Nothing downloading",
+        "records": "{count, plural, one {# album} other {# albums}}",
+        "more": "{count, plural, one {# more album} other {# more albums}}",
+        "state": {
+          "downloading": "Downloading",
+          "queued": "Queued",
+          "paused": "Paused",
+          "importing": "Importing",
+          "completed": "Completed",
+          "failed": "Failed",
+          "other": "Other"
+        }
+      },
+      "upcoming": {
+        "empty": "Nothing in the next {days, plural, one {# day} other {# days}}",
+        "hasFile": "Downloaded",
+        "kind": {
+          "releaseDate": "Release"
+        }
+      },
+      "disk": {
+        "free": "{free} free of {total}"
+      },
+      "config": {
+        "sections": "Sections",
+        "sectionsHint": "At least one section stays on.",
+        "stats": "Counters",
+        "limit": "Rows per list",
+        "daysAhead": "Days ahead (Upcoming)",
+        "showUnmonitored": "Include unmonitored in Upcoming",
+        "releaseTypes": "Release dates in Upcoming",
+        "libraryHint": "Artists, Monitored and On disk read the whole Lidarr library; refreshed every 30 minutes."
+      }
     },
     "prowlarr": {
       "about": "indexer health and search statistics."

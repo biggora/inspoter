@@ -1,17 +1,10 @@
 "use client";
 
-import { IntegrationEmptyState } from "@/components/dashboards/widgets/integrations/shared/integration-empty-state";
+import { ServarrWidget } from "@/components/dashboards/widgets/integrations/servarr/servarr-widget";
 import type { LidarrPayload } from "@/lib/dashboards/integrations/lidarr/types";
 
-// The Lidarr tile. `data` is null while the widget has no connection yet.
-//
-// PLACEHOLDER: renders the "coming soon" state. Replace the body with the real
-// tile, built from the blocks in ./shared.
+// The Lidarr tile: the shared Servarr tile (./servarr/servarr-widget.tsx).
+// `data` is null while the widget has no connection yet.
 export function LidarrWidget({ data }: { data: LidarrPayload | null }) {
-  return (
-    <IntegrationEmptyState
-      app="LIDARR"
-      reason={data === null ? "not_configured" : "not_implemented"}
-    />
-  );
+  return <ServarrWidget app="lidarr" data={data} />;
 }
