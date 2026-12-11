@@ -369,7 +369,83 @@
       }
     },
     "qbittorrent": {
-      "about": "pārsūtīšanas ātrumi un aktīvie torenti."
+      "about": "pārsūtīšanas ātrumi un aktīvie torenti.",
+      "download": "Lejupielāde",
+      "upload": "Augšupielāde",
+      "limit": "Ierobežojums {value}",
+      "altSpeed": "Alternatīvais ātrums",
+      "counts": {
+        "downloading": "{count} lejupielādē",
+        "seeding": "{count} dalās",
+        "paused": "{count} apturēti",
+        "errored": "{count} ar kļūdām"
+      },
+      "group": {
+        "downloading": "Lejupielādē",
+        "stalledDownload": "Stāv",
+        "queuedDownload": "Rindā",
+        "checkingDownload": "Pārbauda",
+        "seeding": "Dalās",
+        "stalledUpload": "Dalās, bez vienādrangiem",
+        "queuedUpload": "Rindā dalīšanai",
+        "checkingUpload": "Pārbauda",
+        "checking": "Pārbauda",
+        "paused": "Apturēts",
+        "error": "Kļūda",
+        "moving": "Pārvieto",
+        "unknown": "Nezināms"
+      },
+      "eta": {
+        "days": "{days} d. {hours} st.",
+        "hours": "{hours} st. {minutes} min",
+        "minutes": "{minutes} min",
+        "seconds": "{seconds} s"
+      },
+      "etaLabel": "atlicis {eta}",
+      "ratioLabel": "attiecība {ratio}",
+      "emptyFilter": "Filtram neatbilst neviens torents.",
+      "emptyLibrary": "qBittorrent vēl nav neviena torenta.",
+      "more": "vēl {count}",
+      "footer": {
+        "ratio": "Kopējā attiecība",
+        "freeSpace": "Brīvā vieta",
+        "session": "Šajā sesijā",
+        "allTime": "Visu laiku",
+        "connection": "Savienojums"
+      },
+      "connection": {
+        "connected": "Savienots",
+        "firewalled": "Aiz ugunsmūra",
+        "disconnected": "Atvienots"
+      },
+      "open": "Atvērt qBittorrent",
+      "config": {
+        "showTorrents": "Rādīt torentu sarakstu",
+        "filter": "Torenti sarakstā",
+        "filterOption": {
+          "all": "Visi",
+          "downloading": "Lejupielādē",
+          "seeding": "Dalās",
+          "paused": "Apturēti",
+          "errored": "Ar kļūdām",
+          "active": "Šobrīd pārsūta"
+        },
+        "sort": "Kārtot pēc",
+        "sortOption": {
+          "speed": "Ātrums",
+          "progress": "Progress",
+          "eta": "Atlikušais laiks",
+          "added": "Pievienošanas datums",
+          "ratio": "Attiecība",
+          "size": "Izmērs",
+          "name": "Nosaukums"
+        },
+        "descending": "Dilstošā secībā",
+        "hideCompleted": "Slēpt pabeigtos torentus",
+        "hideCompletedHint": "Skaitītāji virs saraksta tos joprojām ieskaita.",
+        "limit": "Rindas sarakstā",
+        "showFooter": "Rādīt attiecību, brīvo vietu un kopsummas"
+      }
     },
     "seerr": {
       "about": "gaidošie mediju pieprasījumi un to skaits.",

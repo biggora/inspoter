@@ -369,7 +369,83 @@
       }
     },
     "qbittorrent": {
-      "about": "transfer speeds and active torrents."
+      "about": "transfer speeds and active torrents.",
+      "download": "Download",
+      "upload": "Upload",
+      "limit": "Limit {value}",
+      "altSpeed": "Alternative speed",
+      "counts": {
+        "downloading": "{count} downloading",
+        "seeding": "{count} seeding",
+        "paused": "{count} stopped",
+        "errored": "{count, plural, one {# with errors} other {# with errors}}"
+      },
+      "group": {
+        "downloading": "Downloading",
+        "stalledDownload": "Stalled",
+        "queuedDownload": "Queued",
+        "checkingDownload": "Checking",
+        "seeding": "Seeding",
+        "stalledUpload": "Seeding, idle",
+        "queuedUpload": "Queued for seeding",
+        "checkingUpload": "Checking",
+        "checking": "Checking",
+        "paused": "Stopped",
+        "error": "Error",
+        "moving": "Moving",
+        "unknown": "Unknown"
+      },
+      "eta": {
+        "days": "{days}d {hours}h",
+        "hours": "{hours}h {minutes}m",
+        "minutes": "{minutes}m",
+        "seconds": "{seconds}s"
+      },
+      "etaLabel": "ETA {eta}",
+      "ratioLabel": "ratio {ratio}",
+      "emptyFilter": "No torrents match the filter.",
+      "emptyLibrary": "qBittorrent has no torrents yet.",
+      "more": "+{count} more",
+      "footer": {
+        "ratio": "Global ratio",
+        "freeSpace": "Free space",
+        "session": "This session",
+        "allTime": "All time",
+        "connection": "Connection"
+      },
+      "connection": {
+        "connected": "Connected",
+        "firewalled": "Firewalled",
+        "disconnected": "Disconnected"
+      },
+      "open": "Open qBittorrent",
+      "config": {
+        "showTorrents": "Show the torrent list",
+        "filter": "Torrents in the list",
+        "filterOption": {
+          "all": "All",
+          "downloading": "Downloading",
+          "seeding": "Seeding",
+          "paused": "Stopped",
+          "errored": "With errors",
+          "active": "Transferring now"
+        },
+        "sort": "Sort by",
+        "sortOption": {
+          "speed": "Speed",
+          "progress": "Progress",
+          "eta": "Time left",
+          "added": "Date added",
+          "ratio": "Ratio",
+          "size": "Size",
+          "name": "Name"
+        },
+        "descending": "Descending order",
+        "hideCompleted": "Hide completed torrents",
+        "hideCompletedHint": "The counts above the list still include them.",
+        "limit": "Rows in the list",
+        "showFooter": "Show ratio, free space and totals"
+      }
     },
     "seerr": {
       "about": "pending media requests and request counts.",

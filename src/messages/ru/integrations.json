@@ -369,7 +369,83 @@
       }
     },
     "qbittorrent": {
-      "about": "скорости передачи и активные торренты."
+      "about": "скорости передачи и активные торренты.",
+      "download": "Загрузка",
+      "upload": "Отдача",
+      "limit": "Лимит {value}",
+      "altSpeed": "Альтернативная скорость",
+      "counts": {
+        "downloading": "{count, plural, one {# загружается} few {# загружаются} many {# загружаются} other {# загружаются}}",
+        "seeding": "{count, plural, one {# раздаётся} few {# раздаются} many {# раздаются} other {# раздаются}}",
+        "paused": "{count, plural, one {# остановлен} few {# остановлено} many {# остановлено} other {# остановлено}}",
+        "errored": "{count, plural, one {# с ошибкой} few {# с ошибками} many {# с ошибками} other {# с ошибками}}"
+      },
+      "group": {
+        "downloading": "Загружается",
+        "stalledDownload": "Простаивает",
+        "queuedDownload": "В очереди",
+        "checkingDownload": "Проверка",
+        "seeding": "Раздаётся",
+        "stalledUpload": "Раздача, без пиров",
+        "queuedUpload": "В очереди на раздачу",
+        "checkingUpload": "Проверка",
+        "checking": "Проверка",
+        "paused": "Остановлен",
+        "error": "Ошибка",
+        "moving": "Перемещается",
+        "unknown": "Неизвестно"
+      },
+      "eta": {
+        "days": "{days} д {hours} ч",
+        "hours": "{hours} ч {minutes} мин",
+        "minutes": "{minutes} мин",
+        "seconds": "{seconds} с"
+      },
+      "etaLabel": "осталось {eta}",
+      "ratioLabel": "рейтинг {ratio}",
+      "emptyFilter": "Нет торрентов под этот фильтр.",
+      "emptyLibrary": "В qBittorrent пока нет торрентов.",
+      "more": "ещё {count}",
+      "footer": {
+        "ratio": "Общий рейтинг",
+        "freeSpace": "Свободно на диске",
+        "session": "За сеанс",
+        "allTime": "За всё время",
+        "connection": "Подключение"
+      },
+      "connection": {
+        "connected": "Подключено",
+        "firewalled": "За файрволом",
+        "disconnected": "Отключено"
+      },
+      "open": "Открыть qBittorrent",
+      "config": {
+        "showTorrents": "Показывать список торрентов",
+        "filter": "Торренты в списке",
+        "filterOption": {
+          "all": "Все",
+          "downloading": "Загружаются",
+          "seeding": "Раздаются",
+          "paused": "Остановлены",
+          "errored": "С ошибками",
+          "active": "Передают сейчас"
+        },
+        "sort": "Сортировка",
+        "sortOption": {
+          "speed": "Скорость",
+          "progress": "Прогресс",
+          "eta": "Оставшееся время",
+          "added": "Дата добавления",
+          "ratio": "Рейтинг",
+          "size": "Размер",
+          "name": "Название"
+        },
+        "descending": "По убыванию",
+        "hideCompleted": "Скрывать завершённые торренты",
+        "hideCompletedHint": "Счётчики над списком их всё равно учитывают.",
+        "limit": "Строк в списке",
+        "showFooter": "Показывать рейтинг, свободное место и итоги"
+      }
     },
     "seerr": {
       "about": "ожидающие запросы на медиа и их количество.",
