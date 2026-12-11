@@ -1,9 +1,11 @@
-import type { z } from "zod";
-import { integrationConfigSchema } from "@/lib/dashboards/integrations/core/config";
+import {
+  radarrServarrConfigSchema,
+  type RadarrServarrConfig,
+} from "@/lib/dashboards/integrations/servarr/schema";
 
-// Config of a Radarr widget: the shared `title` and `connectionId` plus
-// whatever options the tile offers. Add fields with defaults so every stored
-// config keeps parsing; never put a secret here.
-export const radarrConfigSchema = integrationConfigSchema({});
+// Config of a Radarr widget: the shared `title` and `connectionId` plus the
+// Servarr options (sections, counters, list size, upcoming window). Every
+// option has a default; never put a secret here.
+export const radarrConfigSchema = radarrServarrConfigSchema;
 
-export type RadarrConfig = z.infer<typeof radarrConfigSchema>;
+export type RadarrConfig = RadarrServarrConfig;
