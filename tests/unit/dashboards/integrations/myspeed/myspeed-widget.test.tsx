@@ -28,10 +28,10 @@ vi.mock("@/i18n/navigation", () => ({
 // The tile only knows its width (container queries); jsdom evaluates none, so
 // "min size" and "default size" are asserted structurally: what a 3×2 tile
 // shows must not sit inside a width-gated element, and what a 4×3 tile adds
-// must be gated on `@[20rem]/widget`. Pixel layout is not checked here.
+// must be gated on `@[16rem]/widget`. Pixel layout is not checked here.
 
 const NOW = new Date("2026-12-11T12:00:00.000Z");
-const GATE = "@[20rem]/widget:";
+const GATE = "@[16rem]/widget:";
 
 const average = (
   range: MyspeedAverage["range"],
@@ -74,8 +74,24 @@ const PAYLOAD: MyspeedPayload = {
   appUrl: "https://speed.example.com",
 };
 
+const escape = (text: string) => text.replace(/[[\]/@:]/g, "\\$&");
+
+/** An element hidden below the gate width: itself or an ancestor shown from it. */
 const isGated = (element: HTMLElement) =>
-  element.closest(`[class*="${GATE}"]`) !== null;
+  element.closest(`[class*="hidden"][class*="${GATE}"]`) !== null;
+
+const tileOf = (label: string) =>
+  screen
+    .getAllByText(label)
+    .map((node) => node.closest<HTMLElement>("[data-slot=stat-tile]"))
+    .find((node) => node !== null)!;
+
+/** [the unit line shown when narrow, the unit beside the value when wide] */
+const unitsOf = (tile: HTMLElement) =>
+  [
+    tile.querySelector<HTMLElement>(`[class="${GATE}hidden"]`)!,
+    tile.querySelector<HTMLElement>(`[class*="${GATE}inline"]`)!,
+  ] as const;
 
 describe("MyspeedWidget", () => {
   beforeEach(() => {
@@ -97,23 +113,26 @@ describe("MyspeedWidget", () => {
       ["Upload", "38.6", "Mbit/s"],
       ["Ping", "9", "ms"],
     ]) {
-      const tile = screen
-        .getAllByText(label)
-        .map((node) => node.closest<HTMLElement>("[data-slot=stat-tile]"))
-        .find((node) => node !== null)!;
-      expect(within(tile).getByText(value)).toBeInTheDocument();
-      expect(within(tile).getByText(unit)).toBeInTheDocument();
+      const tile = tileOf(label);
       expect(isGated(tile)).toBe(false);
+      // Narrow: the unit on a line of its own; wide: beside the value.
+      const [narrowUnit, wideUnit] = unitsOf(tile);
+      expect(narrowUnit.textContent).toBe(unit);
+      expect(narrowUnit.className).toContain(`${GATE}hidden`);
+      expect(wideUnit.textContent?.trim()).toBe(unit);
+      expect(wideUnit.className).toMatch(
+        new RegExp(`^hidden .*${escape(GATE)}inline`),
+      );
+      expect(wideUnit.parentElement?.textContent).toBe(`${value} ${unit}`);
     }
     const when = screen.getByText("Tested 12 min ago");
     expect(isGated(when)).toBe(false);
     // The failures of the month are named, ungated, by their smallest window.
     const failed = screen.getByText("24 failed tests in 7 d");
     expect(isGated(failed)).toBe(false);
-    expect(screen.getByRole("link", { name: /Open MySpeed/ })).toHaveAttribute(
-      "href",
-      "https://speed.example.com",
-    );
+    const link = screen.getByRole("link", { name: "Open MySpeed" });
+    expect(link).toHaveAttribute("href", "https://speed.example.com");
+    expect(isGated(link)).toBe(false);
   });
 
   it("at default size adds the averages table and the history, width-gated", () => {
@@ -125,9 +144,11 @@ describe("MyspeedWidget", () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       "AverageDownloadUploadPing",
       "24 h450 Mbit/s45.3 Mbit/s15 ms",
-      "7 dlast 4 d450 Mbit/s45.3 Mbit/s15 ms",
-      "30 dlast 4 d450 Mbit/s45.3 Mbit/s15 ms",
+      "7 d · 4 d, based on the tests of the last 4 d450 Mbit/s45.3 Mbit/s15 ms",
+      "30 d · 4 d, based on the tests of the last 4 d450 Mbit/s45.3 Mbit/s15 ms",
     ]);
+    // The column header repeats the tiles above: for screen readers only.
+    expect(rows[0].parentElement).toHaveClass("sr-only");
 
     const download = screen.getByRole("img", {
       name: "Download speed over 7 d",
@@ -160,7 +181,9 @@ describe("MyspeedWidget", () => {
     );
     expect(screen.getByText("Last test failed")).toBeInTheDocument();
     expect(screen.getByText("Tested 3 h ago")).toBeInTheDocument();
-    expect(screen.getAllByText("—")).toHaveLength(3);
+    for (const label of ["Download", "Upload", "Ping"]) {
+      expect(tileOf(label).textContent).toMatch(/^\D+—/);
+    }
     expect(screen.getByText("Paused")).toBeInTheDocument();
     expect(screen.getByText("Test running")).toBeInTheDocument();
   });
@@ -185,8 +208,8 @@ describe("MyspeedWidget", () => {
         }}
       />,
     );
-    expect(screen.getByText("1.23")).toBeInTheDocument();
-    expect(screen.getByText("Gbit/s")).toBeInTheDocument();
+    const [, wideUnit] = unitsOf(tileOf("Download"));
+    expect(wideUnit.parentElement?.textContent).toBe("1.23 Gbit/s");
     const dayRow = screen.getAllByRole("row", { hidden: true })[1];
     expect(dayRow.textContent).toBe("24 h———");
   });

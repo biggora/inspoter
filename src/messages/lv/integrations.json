@@ -137,15 +137,16 @@
       "range24h": "24 h",
       "range7d": "7 d.",
       "range30d": "30 d.",
-      "coverageDays": "pēdējās {count} d.",
-      "coverageHours": "pēdējās {count} h",
+      "coverageDays": "{count} d.",
+      "coverageHours": "{count} h",
+      "coverageNote": "pēc pēdējo {span} testiem",
       "failedIn": "{count, plural, zero {# neizdevušies testi} one {# neizdevies tests} other {# neizdevušies testi}} — {range}",
       "historyDownload": "Lejupielādes ātrums — {range}",
       "historyUpload": "Augšupielādes ātrums — {range}",
       "historyTooShort": "Grafikam vēl par maz testu.",
       "openApp": "Atvērt MySpeed",
       "showChartLabel": "Rādīt vēstures grafiku",
-      "showChartHint": "Lejupielāde un augšupielāde izvēlētajā periodā, uz flīzes, kas ir vismaz četras kolonnas plata.",
+      "showChartHint": "Lejupielāde un augšupielāde izvēlētajā periodā, ja flīze ir pietiekami plata.",
       "rangeLabel": "Grafika periods"
     }
   }

@@ -209,6 +209,10 @@ describe("MySpeed widget: connection -> fetch -> cache -> payload", () => {
       expect(payload.paused).toBeNull();
       expect(payload.running).toBeNull();
       expect(payload.latest).not.toBeNull();
+      // A latched connection would fail every later read, cached or not.
+      const second = await resolveWidgetData("ws-1", [widget("w2")]);
+      expect(second.w2).toMatchObject({ kind: "MYSPEED" });
+      expect(second.w2).not.toHaveProperty("code");
     },
   );
 

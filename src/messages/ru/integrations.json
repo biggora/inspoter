@@ -137,15 +137,16 @@
       "range24h": "24 ч",
       "range7d": "7 дн.",
       "range30d": "30 дн.",
-      "coverageDays": "за {count} дн.",
-      "coverageHours": "за {count} ч",
+      "coverageDays": "{count} дн.",
+      "coverageHours": "{count} ч",
+      "coverageNote": "по измерениям за последние {span}",
       "failedIn": "{count, plural, one {# неудачное измерение} few {# неудачных измерения} many {# неудачных измерений} other {# неудачного измерения}} за {range}",
       "historyDownload": "Скорость загрузки за {range}",
       "historyUpload": "Скорость отдачи за {range}",
       "historyTooShort": "Для графика пока мало измерений.",
       "openApp": "Открыть MySpeed",
       "showChartLabel": "Показывать график истории",
-      "showChartHint": "Загрузка и отдача за выбранный период, на плитке шириной от четырёх колонок.",
+      "showChartHint": "Загрузка и отдача за выбранный период, если плитка достаточно широкая.",
       "rangeLabel": "Период графика"
     }
   }
