@@ -188,5 +188,17 @@
     "minuteOfDayRange": "Time of day must be between 00:00 and 23:59",
     "daysOfWeekInvalid": "The same weekday is listed twice",
     "scheduleFieldsRequired": "Fill in the fields this schedule kind needs"
+  },
+  "appConnection": {
+    "labelRequired": "Enter a name for the connection.",
+    "labelTooLong": "The name is too long (100 characters at most).",
+    "baseUrlInvalid": "Enter the app address as an http:// or https:// URL, without a username, password or query.",
+    "appInvalid": "Choose a supported app.",
+    "secretTooLong": "The value is too long.",
+    "apiKeyRequired": "Enter the API key.",
+    "usernameRequired": "Enter the username.",
+    "passwordRequired": "Enter the password.",
+    "proxyUsernameRequired": "Enter the proxy username.",
+    "proxyPasswordRequired": "Enter the proxy password."
   }
 }

@@ -14,6 +14,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { DashboardWidgetKind } from "@/generated/prisma/client";
+import type { IntegrationErrorCode } from "@/lib/dashboards/integrations/core/errors";
 import { catalogEntry, WIDGET_SECTION_HREF } from "./widget-catalog";
 
 // The chrome around every tile: a header with the title, the drag handle and the
@@ -120,15 +121,25 @@ export function DashboardWidgetFrame({
  * A widget whose server-side resolution failed. Rendered in place of the
  * widget's own body so one unreachable provider costs one tile, not the board.
  */
-export function DashboardWidgetError({ message }: { message: string }) {
+export function DashboardWidgetError({
+  message,
+  code,
+}: {
+  message: string;
+  /** A stable integration error code: shown localised instead of `message`. */
+  code?: IntegrationErrorCode;
+}) {
   const t = useTranslations("dashboards");
+  const tIntegrations = useTranslations("integrations");
   return (
     <div className="flex h-full flex-col items-start justify-center gap-1 text-xs">
       <p className="flex items-center gap-1.5 font-medium text-foreground-700">
         <Icon name="ri-error-warning-line" aria-hidden />
         {t("widgetErrorTitle")}
       </p>
-      <p className="break-words text-muted-foreground">{message}</p>
+      <p className="break-words text-muted-foreground">
+        {code ? tIntegrations(`errors.${code}`) : message}
+      </p>
     </div>
   );
 }

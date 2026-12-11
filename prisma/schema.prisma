@@ -125,6 +125,7 @@ model Workspace {
   idempotencyKeys           IdempotencyKey[]
   providerBindings          ProviderResourceBinding[]
   credentials               ProviderCredential[]
+  appConnections            AppConnection[]
   services                  Service[]
   serviceChecks             ServiceCheck[]
   serviceLabels             ServiceLabel[]
@@ -248,6 +249,18 @@ enum DashboardWidgetKind {
   KANBAN
   RSS
   YOUTUBE
+  // Self-hosted app widgets. Each reads one AppConnection (config.connectionId)
+  // and its value is deliberately identical to the AppIntegration it belongs to,
+  // so a widget kind maps to its app without a lookup table. See
+  // docs/plans/widgets/foundation.md.
+  ADGUARD
+  RADARR
+  SONARR
+  LIDARR
+  PROWLARR
+  QBITTORRENT
+  SEERR
+  MYSPEED
 }
 
 model Dashboard {
@@ -1555,6 +1568,61 @@ model ProviderCredential {
   @@unique([id, workspaceId])
   @@index([workspaceId, provider])
   @@index([workspaceId])
+}
+
+// --- App connections (self-hosted app widgets) ---
+//
+// A workspace-scoped link to one self-hosted application (AdGuard Home, Radarr,
+// qBittorrent, ...): where it lives and how to authenticate. Dashboard widgets
+// store only `connectionId` in their config — never a secret — so the same
+// connection can feed any number of widgets and a rotated key is changed once.
+//
+// Deliberately not a ProviderCredential: that model is driven by
+// PROVIDER_REGISTRY (DNS / hosting / LLM categories, auto-refresh scheduler,
+// snapshots, LocalServer links) and its settings list would fill with rows that
+// belong to none of it. The secret blob does reuse the same AES-256-GCM helpers
+// (src/lib/crypto/credentials.ts).
+enum AppIntegration {
+  ADGUARD
+  RADARR
+  SONARR
+  LIDARR
+  PROWLARR
+  QBITTORRENT
+  SEERR
+  MYSPEED
+}
+
+model AppConnection {
+  id               String         @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  app              AppIntegration
+  label            String
+  // Origin plus an optional path prefix (reverse-proxy sub-path), no query.
+  baseUrl          String
+  // The address a person's browser uses, when it differs from `baseUrl` (which
+  // is where the server reaches the app, often an internal hostname). Tiles
+  // use it for "open in app" links; null means "same as baseUrl".
+  publicUrl        String?
+  // AES-256-GCM payload of { apiKey? | username? + password? }.
+  encryptedData    String
+  iv               String
+  authTag          String
+  // "****abcd" of the API key / password, so the list can tell two
+  // connections apart without ever returning a secret.
+  maskedHint       String
+  // Trust a self-signed or otherwise unverifiable TLS certificate (LAN apps).
+  allowInsecureTls Boolean        @default(false)
+  isValid          Boolean?
+  lastCheckedAt    DateTime?
+  // Stable IntegrationErrorCode of the last failed probe, never a message.
+  lastError        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, app])
 }
 
 // --- Provider listing cache (ADR-004 amendment) ---

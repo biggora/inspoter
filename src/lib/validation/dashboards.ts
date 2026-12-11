@@ -3,6 +3,14 @@ import type { DashboardWidgetKind } from "@/generated/prisma/client";
 import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 import { parseYoutubeChannelInput } from "@/lib/dashboards/feeds/youtube-input";
 import { GRID_COLUMNS } from "@/lib/dashboards/grid";
+import { adguardConfigSchema } from "@/lib/dashboards/integrations/adguard/schema";
+import { lidarrConfigSchema } from "@/lib/dashboards/integrations/lidarr/schema";
+import { myspeedConfigSchema } from "@/lib/dashboards/integrations/myspeed/schema";
+import { prowlarrConfigSchema } from "@/lib/dashboards/integrations/prowlarr/schema";
+import { qbittorrentConfigSchema } from "@/lib/dashboards/integrations/qbittorrent/schema";
+import { radarrConfigSchema } from "@/lib/dashboards/integrations/radarr/schema";
+import { seerrConfigSchema } from "@/lib/dashboards/integrations/seerr/schema";
+import { sonarrConfigSchema } from "@/lib/dashboards/integrations/sonarr/schema";
 import {
   GRID_MAX_WIDGET_ROWS,
   WIDGET_KIND_ORDER,
@@ -356,6 +364,15 @@ export const WIDGET_CONFIG_SCHEMAS = {
   LOGS: logsConfigSchema,
   RSS: rssConfigSchema,
   YOUTUBE: youtubeConfigSchema,
+  // Self-hosted apps: each schema lives in integrations/<app>/schema.ts.
+  ADGUARD: adguardConfigSchema,
+  RADARR: radarrConfigSchema,
+  SONARR: sonarrConfigSchema,
+  LIDARR: lidarrConfigSchema,
+  PROWLARR: prowlarrConfigSchema,
+  QBITTORRENT: qbittorrentConfigSchema,
+  SEERR: seerrConfigSchema,
+  MYSPEED: myspeedConfigSchema,
 } as const satisfies Record<DashboardWidgetKind, z.ZodType>;
 
 export type WidgetConfig = {

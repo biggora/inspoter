@@ -15,6 +15,8 @@ import {
   parseYoutubeChannelInput,
 } from "@/lib/dashboards/feeds/youtube";
 import { getWeather } from "@/lib/dashboards/weather";
+import { IntegrationError } from "@/lib/dashboards/integrations/core/errors";
+import { resolveIntegrationWidget } from "@/lib/dashboards/integrations/resolve";
 import {
   parseWidgetConfigOrDefaults,
   type MessagesConfig,
@@ -67,6 +69,9 @@ export async function resolveWidgetData(
           widget.id,
           {
             error: error instanceof Error ? error.message : "Unknown error",
+            // The self-hosted app widgets fail with a stable code the error
+            // card localises; every other kind keeps showing its message.
+            ...(error instanceof IntegrationError ? { code: error.code } : {}),
           } satisfies WidgetError,
         ] as const;
       }
@@ -134,6 +139,20 @@ async function resolveOne(
         },
       };
     }
+    // The self-hosted apps share one resolver, which parses the config, loads
+    // the connection and delegates to integrations/<app>/resolver.ts.
+    case "ADGUARD":
+    case "RADARR":
+    case "SONARR":
+    case "LIDARR":
+    case "PROWLARR":
+    case "QBITTORRENT":
+    case "SEERR":
+    case "MYSPEED":
+      return resolveIntegrationWidget(workspaceId, {
+        kind: widget.kind,
+        config: widget.config,
+      });
     case "CALENDAR": {
       const config = parseWidgetConfigOrDefaults("CALENDAR", widget.config);
       if (!config) return { error: "CALENDAR_CONFIG_INVALID" };

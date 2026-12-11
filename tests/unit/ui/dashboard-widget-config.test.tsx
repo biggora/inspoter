@@ -25,6 +25,7 @@ const targets: WidgetTargets = {
   mailAccounts: [],
   kanbanBoards: [],
   kanbanColumns: [],
+  appConnections: [],
   messageCategories: [
     { id: "cat-1", name: "Incidents" },
     { id: "cat-2", name: "Releases" },

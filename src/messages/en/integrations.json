@@ -1,0 +1,126 @@
+{
+  "errors": {
+    "CONNECTION_NOT_FOUND": "The connection this widget used no longer exists. Choose another one in the widget settings.",
+    "UNREACHABLE": "Can't reach the app. Check the address and that the app is running.",
+    "TIMEOUT": "The app did not answer in time.",
+    "AUTH_FAILED": "The app rejected the credentials. Check the API key or password.",
+    "BAD_RESPONSE": "The app returned an unexpected response. Check that the address points at the right app.",
+    "HOST_BLOCKED": "This address is not allowed (link-local and cloud metadata addresses are blocked).",
+    "TLS_ERROR": "The TLS certificate could not be verified. Allow self-signed certificates in the connection settings if you trust this app.",
+    "CREDENTIALS_UNAVAILABLE": "The saved credentials cannot be decrypted. Check CREDENTIAL_ENCRYPTION_KEY.",
+    "SSO_REDIRECT": "A login page answered instead of the app — a proxy with SSO (Authentik, Authelia) is in front of it. Let this server through for /api, or add the proxy credentials to the connection."
+  },
+  "emptyState": {
+    "notConfiguredTitle": "No connection chosen",
+    "notConfiguredDescription": "Choose a {app} connection in the widget settings.",
+    "notImplementedTitle": "Coming soon",
+    "notImplementedDescription": "The {app} widget is not available yet. It will show {about}",
+    "errorTitle": "{app} is unavailable",
+    "manageConnections": "Manage connections"
+  },
+  "connectionField": {
+    "label": "Connection",
+    "placeholder": "Choose a connection",
+    "empty": "No {app} connection yet",
+    "manage": "Manage connections"
+  },
+  "connections": {
+    "title": "App connections",
+    "description": "Where your self-hosted apps live and how Inspoter signs in to them. Dashboard widgets use these connections; the credentials are stored encrypted and never shown again.",
+    "addButton": "Add connection",
+    "emptyTitle": "No app connections",
+    "emptyDescription": "Add AdGuard Home, Radarr, qBittorrent or another app to show it on a dashboard.",
+    "backToSettings": "Back to settings",
+    "loadError": "Failed to load app connections.",
+    "headers": {
+      "app": "App",
+      "name": "Name",
+      "address": "Address",
+      "key": "Credentials",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "ok": "Connected",
+      "failed": "Failed",
+      "unchecked": "Not tested"
+    },
+    "statusFailedWithReason": "Failed: {reason}",
+    "testButton": "Test",
+    "testingLabel": "Testing…",
+    "editAria": "Edit connection",
+    "deleteAria": "Delete connection",
+    "testAria": "Test the connection {label}",
+    "testOkToast": "{label}: connection works.",
+    "testOkVersionToast": "{label}: connection works (version {version}).",
+    "testReachedToast": "{label}: the address answers. The credentials are checked by the widget.",
+    "testFailedToast": "{label}: {reason}",
+    "testError": "Failed to test the connection.",
+    "savedToast": "Connection saved",
+    "deletedToast": "Connection deleted",
+    "saveError": "Failed to save the connection.",
+    "deleteError": "Failed to delete the connection.",
+    "encryptionMissing": "Credentials cannot be stored: CREDENTIAL_ENCRYPTION_KEY is not configured on the server.",
+    "deleteConfirmTitle": "Delete {label}?",
+    "deleteConfirmDescription": "Widgets that use this connection will stop showing data until you choose another one.",
+    "deleteButton": "Delete",
+    "deletingLabel": "Deleting…",
+    "cancelButton": "Cancel",
+    "dialog": {
+      "createTitle": "Add connection",
+      "editTitle": "Edit connection",
+      "appLabel": "App",
+      "labelLabel": "Name",
+      "labelPlaceholder": "Living-room NAS",
+      "baseUrlLabel": "Address",
+      "baseUrlHint": "Where the app answers, e.g. {example}. A path prefix is fine if it sits behind a reverse proxy.",
+      "publicUrlLabel": "Public address (optional)",
+      "publicUrlHint": "The address you open in a browser, if it differs from the one above. Used for “open in app” links.",
+      "proxyLegend": "Reverse proxy sign-in (optional)",
+      "proxyHint": "If a proxy with SSO (Authentik, Authelia, Traefik) sits in front of the app and has no bypass for the API, give it a service account. Sent as the Authorization header.",
+      "proxyUsernameLabel": "Proxy username",
+      "proxyPasswordLabel": "Proxy password",
+      "proxyTokenLabel": "Or a bearer token",
+      "proxyTokenHint": "Used instead of the username and password when set.",
+      "proxyKeepHint": "Saved. Leave empty to keep it.",
+      "proxyClearLabel": "Remove the proxy credentials",
+      "apiKeyLabel": "API key",
+      "usernameLabel": "Username",
+      "passwordLabel": "Password",
+      "secretKeepHint": "Saved ({hint}). Leave empty to keep it.",
+      "secretKeepHintNoValue": "Leave empty to keep the saved value.",
+      "optionalHint": "Optional — leave empty if the app runs without a sign-in.",
+      "allowInsecureTlsLabel": "Trust a self-signed certificate",
+      "allowInsecureTlsHint": "For apps on your network with their own certificate. The certificate is not verified.",
+      "saveButton": "Save",
+      "savingLabel": "Saving…",
+      "cancelButton": "Cancel"
+    }
+  },
+  "apps": {
+    "adguard": {
+      "about": "DNS queries, blocked requests and protection status."
+    },
+    "radarr": {
+      "about": "the movie queue, upcoming releases and library size."
+    },
+    "sonarr": {
+      "about": "the series queue, upcoming episodes and library size."
+    },
+    "lidarr": {
+      "about": "the music queue, upcoming releases and library size."
+    },
+    "prowlarr": {
+      "about": "indexer health and search statistics."
+    },
+    "qbittorrent": {
+      "about": "transfer speeds and active torrents."
+    },
+    "seerr": {
+      "about": "pending media requests and request counts."
+    },
+    "myspeed": {
+      "about": "the latest internet speed tests and averages."
+    }
+  }
+}

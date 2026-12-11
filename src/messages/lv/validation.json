@@ -188,5 +188,17 @@
     "minuteOfDayRange": "Diennakts laikam jābūt no 00:00 līdz 23:59",
     "daysOfWeekInvalid": "Tā pati nedēļas diena norādīta divreiz",
     "scheduleFieldsRequired": "Aizpildiet laukus, kas nepieciešami šim grafika veidam"
+  },
+  "appConnection": {
+    "labelRequired": "Ievadiet savienojuma nosaukumu.",
+    "labelTooLong": "Nosaukums ir pārāk garš (ne vairāk kā 100 rakstzīmes).",
+    "baseUrlInvalid": "Ievadiet lietotnes adresi kā http:// vai https:// URL bez lietotājvārda, paroles vai vaicājuma.",
+    "appInvalid": "Izvēlieties atbalstītu lietotni.",
+    "secretTooLong": "Vērtība ir pārāk gara.",
+    "apiKeyRequired": "Ievadiet API atslēgu.",
+    "usernameRequired": "Ievadiet lietotājvārdu.",
+    "passwordRequired": "Ievadiet paroli.",
+    "proxyUsernameRequired": "Ievadiet starpniekservera lietotājvārdu.",
+    "proxyPasswordRequired": "Ievadiet starpniekservera paroli."
   }
 }

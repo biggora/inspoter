@@ -151,6 +151,15 @@ const envSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    // --- Self-hosted app widgets (src/lib/net/integration-fetch.ts) ---
+    // Their own switch, independent of the feeds one: these apps live on the
+    // operator's LAN (or behind a reverse proxy that resolves to a LAN address),
+    // so private addresses are allowed by default. Link-local and cloud-metadata
+    // addresses are always refused.
+    INTEGRATIONS_BLOCK_PRIVATE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     // --- Provider listing cache (provider-snapshots.ts) ---
     // How long a cached listing is served without a refresh. The scheduler
     // ticks more often than the TTL so a snapshot is never much older than

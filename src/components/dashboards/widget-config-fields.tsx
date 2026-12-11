@@ -25,6 +25,7 @@ import {
   type CalendarEventSource,
 } from "@/lib/validation/dashboards";
 import type { WidgetTargets } from "@/lib/services/dashboard-widget-targets";
+import { IntegrationConfigFields } from "./widgets/integrations/integration-config-fields";
 
 // One settings form per widget kind. Every form edits a plain object that is
 // posted verbatim to PATCH …/widgets/:id, where the kind's Zod schema is the
@@ -712,6 +713,26 @@ export function WidgetConfigFields({
             </FieldLabel>
           </Field>
         </FieldGroup>
+      );
+
+    // The self-hosted apps: each has its own form in
+    // ./widgets/integrations/<app>-config-fields.tsx.
+    case "ADGUARD":
+    case "RADARR":
+    case "SONARR":
+    case "LIDARR":
+    case "PROWLARR":
+    case "QBITTORRENT":
+    case "SEERR":
+    case "MYSPEED":
+      return (
+        <IntegrationConfigFields
+          kind={kind}
+          config={config}
+          onChange={onChange}
+          targets={targets}
+          title={title}
+        />
       );
 
     case "YOUTUBE":
