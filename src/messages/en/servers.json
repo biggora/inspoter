@@ -90,5 +90,13 @@
   "noHistoryTitle": "No history yet",
   "noHistoryDescription": "The agent sent no metrics in this range. Pick another range, or wait for data to accumulate.",
   "noHistoryNoAgentDescription": "Connect a metrics agent — history appears within minutes of its first push.",
-  "historyLoadError": "Failed to load metric history"
+  "historyLoadError": "Failed to load metric history",
+  "deleteServerButton": "Delete",
+  "deleteServerTitle": "Delete {name}?",
+  "deleteServerDescription": "The server will be removed together with its current metrics, metric history and recorded addresses. This cannot be undone.",
+  "deleteServerLiveWarning": "The agent on this host is still sending metrics. Unless you stop it first, it will register again as a new server on its next push (within about a minute).",
+  "deleteServerConfirm": "Delete server",
+  "deletingServer": "Deleting…",
+  "serverDeletedToast": "{name} deleted",
+  "deleteServerError": "Failed to delete the server"
 }

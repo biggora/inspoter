@@ -651,3 +651,50 @@ export async function power(
   }
   return result;
 }
+
+export class ServerNotFoundError extends Error {
+  constructor() {
+    super("Server not found");
+    this.name = "ServerNotFoundError";
+  }
+}
+
+export class ServerNotDeletableError extends Error {
+  readonly code = "SERVER_NOT_AGENT_ONLY";
+  constructor() {
+    super("Only agent-only servers can be deleted");
+    this.name = "ServerNotDeletableError";
+  }
+}
+
+/**
+ * Deletes an agent-only server; its addresses, metric snapshot and samples go
+ * with it (onDelete: Cascade). Provider-origin rows are reconciled from the
+ * provider inventory and would only reappear, so they are refused. There is no
+ * tombstone: an agent that keeps pushing enrolls again as a new entry.
+ */
+export async function deleteAgentServer(
+  workspaceId: string,
+  localServerId: string,
+): Promise<{ name: string }> {
+  const where = { id: localServerId, workspaceId };
+  const server = await db.localServer.findFirst({
+    where,
+    select: { displayName: true, origin: true },
+  });
+  if (!server) throw new ServerNotFoundError();
+  if (server.origin !== "AGENT") throw new ServerNotDeletableError();
+
+  const { count } = await db.localServer.deleteMany({
+    where: { ...where, origin: "AGENT" },
+  });
+  if (count === 0) {
+    // Lost a race: the row was deleted, or its origin changed, since the read.
+    const current = await db.localServer.findFirst({
+      where,
+      select: { id: true },
+    });
+    throw current ? new ServerNotDeletableError() : new ServerNotFoundError();
+  }
+  return { name: server.displayName };
+}

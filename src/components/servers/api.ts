@@ -140,6 +140,15 @@ export async function getServerByLocalId(
   return res.json();
 }
 
+export async function deleteLocalServer(localServerId: string): Promise<void> {
+  const res = await fetch(`/api/servers/local/${localServerId}`, {
+    method: "DELETE",
+    headers: { [WORKSPACE_HEADER_NAME]: getActiveWorkspaceId() ?? "" },
+  });
+  if (res.status === 404) throw new ServerNotFoundError();
+  if (!res.ok) throw new Error("Failed to delete server");
+}
+
 export async function getServerMetricsHistory(
   localServerId: string,
   range: HistoryRangeKey,

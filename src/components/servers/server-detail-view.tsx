@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/time-series-chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { UsageMeter } from "@/components/ui/usage-meter";
+import { useRouter } from "@/i18n/navigation";
 import { usageFromTotals } from "@/lib/format/bytes";
 import type { ServerStatus } from "@/lib/providers/servers/types";
 import {
@@ -41,6 +42,7 @@ import {
   metricsState,
   statusState,
 } from "./format";
+import { DeleteServerDialog } from "./delete-server-dialog";
 import { MetricsAgentDialog } from "./metrics-agent-dialog";
 import { ServerPowerActions } from "./server-power-actions";
 import {
@@ -91,6 +93,7 @@ export function ServerDetailView({
 }) {
   const t = useTranslations("servers");
   const format = useFormatter();
+  const router = useRouter();
 
   const [server, setServer] = useState<ServerDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,6 +101,7 @@ export function ServerDetailView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const [range, setRange] = useState<HistoryRangeKey>(
     isRange(initialRange ?? null)
@@ -472,6 +476,20 @@ export function ServerDetailView({
                 {t("setupMonitoring")}
               </Button>
             )}
+            {!isProvider && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Icon
+                  name="ri-delete-bin-line"
+                  aria-hidden
+                  data-icon="inline-start"
+                />
+                {t("deleteServerButton")}
+              </Button>
+            )}
           </>
         }
       />
@@ -703,6 +721,14 @@ export function ServerDetailView({
           open={enrollmentOpen}
           onOpenChange={setEnrollmentOpen}
           serverName={server.name}
+        />
+      )}
+
+      {!isProvider && (
+        <DeleteServerDialog
+          server={deleteOpen ? server : null}
+          onOpenChange={setDeleteOpen}
+          onDeleted={() => router.push("/servers")}
         />
       )}
     </PageBody>
