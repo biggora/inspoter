@@ -160,13 +160,13 @@ describe("WorkspaceSwitcher create", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
   }
 
-  it("opens the new workspace's management page", async () => {
+  it("opens the new workspace's dashboards page", async () => {
     mocks.create.mockResolvedValue(workspace("ws-gamma", "Gamma", "gamma"));
 
     await submitNewWorkspace("Gamma");
 
     await waitFor(() =>
-      expect(mocks.push).toHaveBeenCalledWith("/w/gamma/management"),
+      expect(mocks.push).toHaveBeenCalledWith("/w/gamma/dashboards"),
     );
     expect(mocks.create).toHaveBeenCalledWith("Gamma");
     expect(mocks.push).toHaveBeenCalledTimes(1);

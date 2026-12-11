@@ -4,12 +4,12 @@
 // through a cookie an attacker could tamper with) and reusable by the
 // password-login form.
 //
-// The fallback is Management, the authenticated workspace home.
+// The fallback is Dashboards, the authenticated workspace home.
 
 const DUMMY_ORIGIN = "http://dummy.invalid";
 
 /** Where a sign-in lands when no explicit `next` target was supplied. */
-export const POST_LOGIN_PATH = "/management";
+export const POST_LOGIN_PATH = "/dashboards";
 
 export function sanitizeNextPath(
   next: string | null | undefined,

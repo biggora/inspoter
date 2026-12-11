@@ -30,9 +30,13 @@ import {
 } from "./nav-items";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
-// Additive nav items rendered below the main sections, in a separate group —
-// always visible, never part of Workspace.hiddenSections.
-const ADDITIVE_NAV_ITEMS = [SETTINGS_NAV_ITEM, HELP_NAV_ITEM];
+// Nav items rendered below the main sections, in a separate group — always
+// visible, never part of Workspace.hiddenSections.
+const ADDITIVE_NAV_ITEMS = [
+  MANAGEMENT_NAV_ITEM,
+  SETTINGS_NAV_ITEM,
+  HELP_NAV_ITEM,
+];
 const NAV_ITEM_CLASS_NAME = cn(
   "shell-nav-item",
   "group-data-[collapsible=icon]:mx-auto",
@@ -122,18 +126,6 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label={t("mainNavigationLabel")}>
-          {/* Management is the workspace home — unclustered and always
-              visible, even when an owner hides every configurable section. */}
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <NavMenuList
-                items={[MANAGEMENT_NAV_ITEM]}
-                hiddenSections={hiddenSections}
-                isSectionActive={isSectionActive}
-              />
-            </SidebarGroupContent>
-          </SidebarGroup>
-
           {NAV_GROUPS.map((group) => (
             <SidebarGroup key={group.labelKey}>
               <SidebarGroupLabel className="text-2xs font-medium uppercase tracking-wide text-foreground-400 group-data-[collapsible=icon]:pointer-events-none">

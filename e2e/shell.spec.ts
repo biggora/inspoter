@@ -21,13 +21,13 @@ const SECTIONS = [
 // once a workspace has more than one dashboard.
 const MAIN_NAV = { name: "Main navigation" } as const;
 
-test("AC-SHELL-001: navigation starts with Management and lists core sections", async ({
+test("AC-SHELL-001: navigation starts with Dashboards and lists core sections", async ({
   page,
 }) => {
   await login(page);
   const nav = page.getByRole("navigation", MAIN_NAV);
   await expect(nav.getByRole("link").first()).toHaveAccessibleName(
-    "Management",
+    "Dashboards",
   );
   for (const section of SECTIONS) {
     await expect(

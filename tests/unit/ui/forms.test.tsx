@@ -205,7 +205,7 @@ describe("standardized form contracts", { timeout: 15_000 }, () => {
 
     // An unsafe `next` falls back to the post-login landing path, not to the
     // attacker's target.
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/management"));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/dashboards"));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
