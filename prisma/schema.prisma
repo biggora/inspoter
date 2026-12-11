@@ -149,6 +149,7 @@ model Workspace {
   noteTagLinks              NoteTagLink[]
   noteAssets                NoteAsset[]
   noteImages                NoteImage[]
+  workspaceImages           WorkspaceImage[]
   noteChunks                NoteChunk[]
   noteIndexJobs             NoteIndexJob[]
   embeddingProfile          WorkspaceEmbeddingProfile?
@@ -1892,6 +1893,25 @@ model NoteImage {
   @@unique([id, workspaceId])
   @@index([workspaceId, sha256])
   @@index([noteId, createdAt])
+}
+
+// Images uploaded for entities that reference them by the relative path
+// /api/images/<id> (e.g. Bookmark.icon). Rows carry no back-reference;
+// unreferenced ones past a grace period are swept by
+// workspace-image-retention-scheduler.
+model WorkspaceImage {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Detected from magic bytes, never the declared upload type.
+  contentType String
+  bytes       Bytes
+  byteSize    Int
+  sha256      String
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, sha256])
+  @@index([createdAt])
 }
 
 // --- AI Assistant (agents, skills, scheduled runs) ---

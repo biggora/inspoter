@@ -18,11 +18,18 @@ import {
 
 export class ApiError extends Error {
   fieldErrors?: Record<string, string>;
+  /** Machine-readable code from `{ error: "CODE" }` bodies ("IMAGE_TOO_LARGE"…). */
+  code?: string;
 
-  constructor(message: string, fieldErrors?: Record<string, string>) {
+  constructor(
+    message: string,
+    fieldErrors?: Record<string, string>,
+    code?: string,
+  ) {
     super(message);
     this.name = "ApiError";
     this.fieldErrors = fieldErrors;
+    this.code = code;
   }
 }
 
@@ -32,10 +39,12 @@ interface ZodIssueLike {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  // A multipart body needs the browser's own Content-Type (with boundary).
+  const isMultipart = init?.body instanceof FormData;
   const res = await fetch(url, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(isMultipart ? {} : { "Content-Type": "application/json" }),
       [WORKSPACE_HEADER_NAME]: getActiveWorkspaceId() ?? "",
       ...(init?.headers ?? {}),
     },
@@ -44,10 +53,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let message = "Something went wrong. Try again.";
     let fieldErrors: Record<string, string> | undefined;
+    let code: string | undefined;
     try {
       const body = await res.json();
       if (typeof body?.error === "string") {
         message = body.error;
+        code = body.error;
       } else if (Array.isArray(body?.error)) {
         // src/app/api/{categories,bookmarks}/**/route.ts 400 shape:
         // { error: ZodIssue[] } (plan.md §5.1).
@@ -63,7 +74,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // Non-JSON error body — fall back to the generic message above.
     }
-    throw new ApiError(message, fieldErrors);
+    throw new ApiError(message, fieldErrors, code);
   }
 
   if (res.status === 204) return undefined as T;
@@ -149,6 +160,18 @@ export const bookmarksApi = {
       method: "PATCH",
       body: JSON.stringify({ categories }),
     }),
+};
+
+/** POST /api/images answers 201 `{ id, url }`; errors carry `ApiError.code`. */
+export const bookmarkIconApi = {
+  upload: (file: File) => {
+    const body = new FormData();
+    body.set("file", file);
+    return request<{ id: string; url: string }>("/api/images", {
+      method: "POST",
+      body,
+    });
+  },
 };
 
 export const bookmarkFaviconApi = {

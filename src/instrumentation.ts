@@ -65,5 +65,9 @@ export async function register() {
     const { startNoteImageRetentionScheduler } =
       await import("@/lib/services/note-image-retention-scheduler");
     startNoteImageRetentionScheduler();
+
+    const { startWorkspaceImageRetentionScheduler } =
+      await import("@/lib/services/workspace-image-retention-scheduler");
+    startWorkspaceImageRetentionScheduler();
   }
 }

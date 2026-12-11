@@ -1,6 +1,12 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -33,7 +39,16 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { Bookmark } from "@/generated/prisma/client";
-import { ApiError, bookmarkFaviconApi, bookmarksApi } from "./api";
+import {
+  isWorkspaceImageUrl,
+  WORKSPACE_IMAGE_MAX_BYTES,
+} from "@/lib/images/workspace-image";
+import {
+  ApiError,
+  bookmarkFaviconApi,
+  bookmarkIconApi,
+  bookmarksApi,
+} from "./api";
 import { ColorPicker } from "./color-picker";
 import { isValidHttpUrl } from "./validation";
 
@@ -92,6 +107,8 @@ export function BookmarkDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEdit = state?.mode === "edit";
 
@@ -184,6 +201,34 @@ export function BookmarkDialog({
     }
   }
 
+  async function handleIconFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const file = input.files?.[0];
+    // Reset so picking the same file again still fires onChange.
+    input.value = "";
+    if (!file) return;
+    if (file.size > WORKSPACE_IMAGE_MAX_BYTES) {
+      toast.error(t("iconTooLargeError"));
+      return;
+    }
+    setUploading(true);
+    try {
+      const result = await bookmarkIconApi.upload(file);
+      setIcon(result.url);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      toast.error(
+        code === "IMAGE_TOO_LARGE"
+          ? t("iconTooLargeError")
+          : code === "IMAGE_UNSUPPORTED_TYPE"
+            ? t("iconUnsupportedTypeError")
+            : t("uploadIconError"),
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <Dialog open={state !== null} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -229,6 +274,18 @@ export function BookmarkDialog({
             <Field>
               <FieldLabel htmlFor={iconId}>{t("iconLabel")}</FieldLabel>
               <InputGroup>
+                {isWorkspaceImageUrl(icon) ? (
+                  <InputGroupAddon align="inline-start">
+                    {/* Session-authenticated same-origin upload; next/image
+                        adds nothing for a 40px preview. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={icon}
+                      alt=""
+                      className="size-10 shrink-0 rounded-md object-cover"
+                    />
+                  </InputGroupAddon>
+                ) : null}
                 <InputGroupInput
                   id={iconId}
                   value={icon}
@@ -236,6 +293,31 @@ export function BookmarkDialog({
                   placeholder={t("iconPlaceholder")}
                 />
                 <InputGroupAddon align="inline-end">
+                  {isWorkspaceImageUrl(icon) ? (
+                    <InputGroupButton
+                      variant="outline"
+                      size="sm"
+                      disabled={uploading}
+                      onClick={() => setIcon("")}
+                    >
+                      {t("removeIconButton")}
+                    </InputGroupButton>
+                  ) : null}
+                  <InputGroupButton
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {uploading ? (
+                      <>
+                        <Spinner data-icon="inline-start" aria-hidden />
+                        {t("uploadingButton")}
+                      </>
+                    ) : (
+                      t("uploadButton")
+                    )}
+                  </InputGroupButton>
                   <InputGroupButton
                     variant="outline"
                     size="sm"
@@ -246,6 +328,15 @@ export function BookmarkDialog({
                   </InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
+              <Input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                aria-label={t("uploadIconInputLabel")}
+                hidden
+                className="hidden"
+                onChange={handleIconFile}
+              />
             </Field>
 
             <ColorPicker value={color} onChange={setColor} />
