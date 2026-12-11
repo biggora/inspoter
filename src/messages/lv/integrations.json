@@ -99,7 +99,56 @@
   },
   "apps": {
     "adguard": {
-      "about": "DNS vaicājumi, bloķētie vaicājumi un aizsardzības statuss."
+      "about": "DNS vaicājumi, bloķētie vaicājumi un aizsardzības statuss.",
+      "config": {
+        "rangeLabel": "Periods",
+        "rangeHint": "Īsāki periodi prasa AdGuard Home 0.107.72 vai jaunāku un nevar pārsniegt statistikas glabāšanas laiku.",
+        "range": {
+          "instance": "Kā iestatīts AdGuard Home",
+          "24h": "Pēdējās 24 stundas",
+          "7d": "Pēdējās 7 dienas",
+          "30d": "Pēdējās 30 dienas"
+        },
+        "showGraph": "Rādīt vaicājumu grafiku",
+        "showTopBlocked": "Rādīt visvairāk bloķētos domēnus",
+        "showTopClients": "Rādīt aktīvākos klientus",
+        "showTopQueried": "Rādīt visbiežāk pieprasītos domēnus",
+        "limitLabel": "Rindas sarakstā"
+      },
+      "stat": {
+        "queries": "Vaicājumi",
+        "blocked": "Bloķēti",
+        "blockedPercent": "Bloķēto īpatsvars",
+        "avgTime": "Vid. atbildes laiks"
+      },
+      "blockedOf": "Bloķēti {blocked} no {queries} vaicājumiem",
+      "breakdown": "Filtri {filters} · Droša pārlūkošana {safeBrowsing} · Vecāku kontrole {parental} · Droša meklēšana piemērota {safeSearch}",
+      "avgTimeValue": "{ms} ms",
+      "window": {
+        "hours": "{count, plural, zero {Pēdējās # stundas} one {Pēdējā # stunda} other {Pēdējās # stundas}}",
+        "days": "{count, plural, zero {Pēdējās # dienas} one {Pēdējā # diena} other {Pēdējās # dienas}}"
+      },
+      "windowFallback": "Izvēlētais periods nav pieejams; rādīts paša AdGuard Home periods.",
+      "protection": {
+        "on": "Aizsardzība ieslēgta",
+        "off": "Aizsardzība izslēgta",
+        "paused": "Apturēta · atsāksies pēc {minutes} min"
+      },
+      "top": {
+        "blocked": "Visbiežāk bloķētie",
+        "queried": "Visbiežāk pieprasītie",
+        "clients": "Aktīvākie klienti",
+        "empty": "Pagaidām nekā nav."
+      },
+      "graph": {
+        "label": "Vaicājumi laikā. Maksimums: {queries} vaicājumi, bloķēti {percent}.",
+        "allowed": "Atļauti",
+        "blocked": "Bloķēti"
+      },
+      "statsDisabled": "Statistika AdGuard Home ir izslēgta.",
+      "noQueries": "Šajā periodā vaicājumu vēl nav.",
+      "version": "AdGuard Home {version}",
+      "open": "Atvērt AdGuard Home"
     },
     "radarr": {
       "about": "filmu rinda, tuvākie izlaidumi un bibliotēkas apjoms."
