@@ -26,9 +26,11 @@ import {
 
 // The Seerr tile: the chosen request counts on top, the newest requests below
 // (poster, title and year, who asked and when, one combined state). Width is
-// read with the frame's @container/widget queries; a short tile scrolls its
-// list, like the other list widgets. `data` is null while no connection is
-// chosen.
+// read with the frame's @container/widget queries. The content keeps its
+// natural height and the frame's body scrolls it as a whole: at the minimum
+// 3×2 the counts alone fill the body, and a list squeezed into the leftover
+// height would be an unreachable nested scroll area. `data` is null while no
+// connection is chosen.
 
 const BADGE_TONES: Record<SeerrBadge, StatusPillTone> = {
   pending: "warning",
@@ -130,6 +132,10 @@ function RequestRow({
   );
 }
 
+function isCounts(value: SeerrPayload["counts"]): value is SeerrCounts {
+  return value !== null && value !== "unavailable";
+}
+
 function Notice({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground">{children}</p>;
 }
@@ -150,13 +156,11 @@ export function SeerrWidget({ data }: { data: SeerrPayload | null }) {
     data.requestsTotal !== null ? Math.max(0, data.requestsTotal - shown) : 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      {(counts !== null || openIssues !== null) && (
+    <div className="flex flex-col gap-2">
+      {counts === "unavailable" && <Notice>{t("countsUnavailable")}</Notice>}
+      {(isCounts(counts) || openIssues !== null) && (
         <StatTileGrid>
-          {counts === "unavailable" ? (
-            <Notice>{t("countsUnavailable")}</Notice>
-          ) : (
-            counts !== null &&
+          {isCounts(counts) &&
             data.countFields.map((field) => {
               const cell = countCell(field, counts);
               return (
@@ -166,8 +170,7 @@ export function SeerrWidget({ data }: { data: SeerrPayload | null }) {
                   value={cell.value}
                 />
               );
-            })
-          )}
+            })}
           {openIssues !== null && (
             <StatTile
               label={t("issuesOpen")}
@@ -184,7 +187,7 @@ export function SeerrWidget({ data }: { data: SeerrPayload | null }) {
         <Notice>{t("empty")}</Notice>
       )}
       {Array.isArray(requests) && requests.length > 0 && (
-        <ListRows className="@2xl/widget:grid @2xl/widget:auto-rows-min @2xl/widget:grid-cols-2">
+        <ListRows className="flex-none overflow-visible @2xl/widget:grid @2xl/widget:auto-rows-min @2xl/widget:grid-cols-2">
           {requests.map((item) => (
             <RequestRow
               key={item.id}

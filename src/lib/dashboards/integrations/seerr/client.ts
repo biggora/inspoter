@@ -26,6 +26,9 @@ import {
 // credits and related titles — nothing but the fields below leaves this file.
 
 const LIVE_TTL = { successTtlMs: 30_000 };
+/** The list, counts and issues answer in well under a second; 5 s plus the
+ *  title budget (resolver.ts) stays inside the 12 s widget deadline. */
+const LIVE_TIMEOUT_MS = 5_000;
 /** Titles and posters do not change; a failed lookup is retried after 10 min
  *  (an unknown TMDB id answers 500, which must not cost a call every poll). */
 const META_TTL = { successTtlMs: 24 * 60 * 60_000, errorTtlMs: 10 * 60_000 };
@@ -108,7 +111,10 @@ export function loadOpenIssues(client: ConnectionClient): Promise<number> {
   return client.cached(
     "issue-count",
     async () => {
-      const raw = await get<unknown>(client, { path: "/api/v1/issue/count" });
+      const raw = await get<unknown>(client, {
+        path: "/api/v1/issue/count",
+        timeoutMs: LIVE_TIMEOUT_MS,
+      });
       if (!isRecord(raw)) throw badResponse("issue counts");
       return count(raw.open, "issue counts");
     },
@@ -202,6 +208,7 @@ export function loadRequests(
         await get<unknown>(client, {
           path: "/api/v1/request",
           query: { take: REQUEST_PAGE_SIZE, skip: 0, sort, filter },
+          timeoutMs: LIVE_TIMEOUT_MS,
         }),
       ),
     LIVE_TTL,

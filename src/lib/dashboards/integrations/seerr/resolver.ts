@@ -25,7 +25,8 @@ import type {
  * How long the tile waits for titles it has not seen before. A cold /movie/{id}
  * takes about a second, so ten new titles fit; anything slower shows as
  * "Movie #id" this time and the lookup keeps filling the cache for the next
- * poll. Kept well under the 12 s widget deadline together with /request.
+ * poll. With the 5 s timeout of /request (client.ts) it stays inside the
+ * 12 s widget deadline.
  */
 export const META_BUDGET_MS = 5_000;
 export const META_CONCURRENCY = 4;
