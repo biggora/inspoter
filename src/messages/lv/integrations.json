@@ -111,7 +111,65 @@
       "about": "mūzikas rinda, tuvākie izlaidumi un bibliotēkas apjoms."
     },
     "prowlarr": {
-      "about": "indeksētāju stāvoklis un meklēšanas statistika."
+      "about": "indeksētāju stāvoklis un meklēšanas statistika.",
+      "enabledLabel": "iespējoti",
+      "failing": "{count, plural, zero {# kļūmju} one {# kļūme} other {# kļūmes}}",
+      "allHealthy": "Visi darbojas",
+      "queries": "Meklējumi",
+      "grabs": "Lejupielādes",
+      "failedQueries": "Neveiksmīgi meklējumi",
+      "window": {
+        "24h": "24 h",
+        "7d": "7 dienas",
+        "30d": "30 dienas",
+        "all": "visu laiku"
+      },
+      "statsUnavailable": "Meklēšanas statistika nav pieejama",
+      "healthUnavailable": "Stāvokļa pārbaudes nav pieejamas",
+      "healthIssues": "{count, plural, zero {# problēmu} one {# problēma} other {# problēmas}}",
+      "empty": "Prowlarr nav konfigurēts neviens indeksētājs.",
+      "more": "{count, plural, zero {un vēl #} one {un vēl #} other {un vēl #}}",
+      "state": {
+        "healthy": "Darbojas",
+        "failing": "Kļūme",
+        "disabled": "Atspējots"
+      },
+      "privacy": {
+        "public": "Publisks",
+        "semiPrivate": "Daļēji privāts",
+        "private": "Privāts",
+        "unknown": "Piekļuve nav zināma"
+      },
+      "protocol": {
+        "torrent": "Torrent",
+        "usenet": "Usenet",
+        "unknown": "Nezināms"
+      },
+      "blockedUntil": "Bloķēts līdz {time}",
+      "responseTime": "{ms} ms",
+      "failureRate": "{rate} neveiksmīgi",
+      "rowStats": "{queries} / {grabs}",
+      "rowStatsTitle": "Meklējumi / lejupielādes",
+      "openApp": "Atvērt Prowlarr",
+      "version": "v{version}",
+      "config": {
+        "indexerList": "Indeksētāju saraksts",
+        "indexerListOption": {
+          "none": "Paslēpt",
+          "attention": "Tikai ar kļūmēm un atspējotie",
+          "all": "Visi indeksētāji"
+        },
+        "limit": "Rādāmo indeksētāju skaits",
+        "showStats": "Rādīt meklēšanas statistiku",
+        "statsWindow": "Statistikas periods",
+        "statsWindowOption": {
+          "24h": "Pēdējās 24 stundas",
+          "7d": "Pēdējās 7 dienas",
+          "30d": "Pēdējās 30 dienas",
+          "all": "Visu laiku"
+        },
+        "showHealth": "Rādīt stāvokļa brīdinājumus"
+      }
     },
     "qbittorrent": {
       "about": "pārsūtīšanas ātrumi un aktīvie torenti."
