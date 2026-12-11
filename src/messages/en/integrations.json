@@ -99,7 +99,56 @@
   },
   "apps": {
     "adguard": {
-      "about": "DNS queries, blocked requests and protection status."
+      "about": "DNS queries, blocked requests and protection status.",
+      "config": {
+        "rangeLabel": "Time range",
+        "rangeHint": "Shorter ranges need AdGuard Home 0.107.72 or newer and cannot exceed its statistics retention.",
+        "range": {
+          "instance": "As configured in AdGuard Home",
+          "24h": "Last 24 hours",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days"
+        },
+        "showGraph": "Show the query graph",
+        "showTopBlocked": "Show top blocked domains",
+        "showTopClients": "Show top clients",
+        "showTopQueried": "Show top queried domains",
+        "limitLabel": "Rows per list"
+      },
+      "stat": {
+        "queries": "Queries",
+        "blocked": "Blocked",
+        "blockedPercent": "Blocked share",
+        "avgTime": "Avg. response"
+      },
+      "blockedOf": "{blocked} of {queries} queries blocked",
+      "breakdown": "Filters {filters} · Safe Browsing {safeBrowsing} · Parental {parental} · Safe Search enforced {safeSearch}",
+      "avgTimeValue": "{ms} ms",
+      "window": {
+        "hours": "{count, plural, one {Last # hour} other {Last # hours}}",
+        "days": "{count, plural, one {Last # day} other {Last # days}}"
+      },
+      "windowFallback": "The chosen range is not available; showing AdGuard Home's own window.",
+      "protection": {
+        "on": "Protection on",
+        "off": "Protection off",
+        "paused": "Paused · resumes in {minutes} min"
+      },
+      "top": {
+        "blocked": "Top blocked",
+        "queried": "Top queried",
+        "clients": "Top clients",
+        "empty": "Nothing yet."
+      },
+      "graph": {
+        "label": "Queries over time. Peak: {queries} queries, {percent} blocked.",
+        "allowed": "Allowed",
+        "blocked": "Blocked"
+      },
+      "statsDisabled": "Statistics are turned off in AdGuard Home.",
+      "noQueries": "No queries in this period yet.",
+      "version": "AdGuard Home {version}",
+      "open": "Open AdGuard Home"
     },
     "radarr": {
       "about": "the movie queue, upcoming releases and library size.",

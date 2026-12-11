@@ -12,7 +12,7 @@ export const adguardMeta: AppMeta = {
   authOptional: true,
   usesAuthorizationHeader: true,
   exampleUrl: "http://192.168.1.2:3000",
-  implemented: false,
+  implemented: true,
   defaultSize: { w: 4, h: 3 },
-  minSize: { w: 3, h: 2 },
+  minSize: { w: 2, h: 2 },
 };
