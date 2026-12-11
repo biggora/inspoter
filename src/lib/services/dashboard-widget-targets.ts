@@ -1,3 +1,5 @@
+import type { AppIntegration } from "@/generated/prisma/client";
+import * as appConnectionsService from "@/lib/services/app-connections";
 import * as bookmarksService from "@/lib/services/bookmarks";
 import * as kanbanService from "@/lib/services/kanban";
 import * as mailAccountsService from "@/lib/services/mail-accounts";
@@ -29,6 +31,11 @@ export interface WidgetKanbanColumnOption extends WidgetTargetOption {
   boardId: string;
 }
 
+/** A saved app connection, offered by the app widgets' connection picker. */
+export interface WidgetAppConnectionOption extends WidgetTargetOption {
+  app: AppIntegration;
+}
+
 export interface WidgetTargets {
   bookmarkCategories: WidgetTargetOption[];
   services: WidgetTargetOption[];
@@ -38,6 +45,7 @@ export interface WidgetTargets {
   messageChannels: WidgetChannelOption[];
   kanbanBoards: WidgetTargetOption[];
   kanbanColumns: WidgetKanbanColumnOption[];
+  appConnections: WidgetAppConnectionOption[];
 }
 
 export async function listConfigurableTargets(
@@ -50,6 +58,7 @@ export async function listConfigurableTargets(
     mailAccounts,
     messageCategories,
     kanbanBoards,
+    appConnections,
   ] = await Promise.all([
     bookmarksService.list(workspaceId),
     servicesService.list(workspaceId),
@@ -57,6 +66,7 @@ export async function listConfigurableTargets(
     mailAccountsService.listAccounts(workspaceId),
     messagesService.listCategories(workspaceId),
     kanbanService.listBoards(workspaceId),
+    appConnectionsService.listOptions(workspaceId),
   ]);
 
   // Boards are listed with their columns so the config dialog can narrow the
@@ -116,5 +126,10 @@ export async function listConfigurableTargets(
       name: board.name,
     })),
     kanbanColumns,
+    appConnections: appConnections.map((connection) => ({
+      id: connection.id,
+      name: connection.label,
+      app: connection.app,
+    })),
   };
 }

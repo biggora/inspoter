@@ -78,6 +78,7 @@
     "outgoingWebhooks": "Outgoing webhooks",
     "providerResourceBindings": "Provider resource bindings",
     "providerCredentials": "Provider credentials",
+    "appConnections": "App connections",
     "contactLabels": "Contact labels",
     "contacts": "Contacts",
     "contactFields": "Contact details",

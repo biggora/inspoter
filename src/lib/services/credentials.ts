@@ -97,6 +97,11 @@ function toSummary(credential: CredentialRecord): CredentialSummary {
 function computeMaskedHint(data: CredentialData): string {
   if (data.type === "GODADDY_DNS") return maskSecret(data.apiKey);
   if (data.type === "MAIL_PASSWORD") return maskSecret(data.imapPassword);
+  // App connections are stored by services/app-connections.ts, never as a
+  // ProviderCredential; kept only to satisfy the union.
+  if (data.type === "APP_CONNECTION") {
+    return maskSecret(data.apiKey ?? data.password ?? "");
+  }
   // The WEBHOOK_* payloads are stored on OutgoingWebhook, never as a
   // ProviderCredential, so these branches are unreachable here — kept only to
   // satisfy the union.

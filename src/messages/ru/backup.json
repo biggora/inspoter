@@ -78,6 +78,7 @@
     "outgoingWebhooks": "Исходящие вебхуки",
     "providerResourceBindings": "Привязки ресурсов провайдеров",
     "providerCredentials": "Учётные данные провайдеров",
+    "appConnections": "Подключения к приложениям",
     "contactLabels": "Метки контактов",
     "contacts": "Контакты",
     "contactFields": "Контактные данные",

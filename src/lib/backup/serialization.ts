@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AlertCategorySource,
+  AppIntegration,
   CalendarLinkTargetType,
   DecisionActionType,
   DecisionActorKind,
@@ -98,7 +99,11 @@ export const SECTION_MODELS: Record<BackupSection, readonly string[]> = {
   alerts: ["alertCategories", "alerts"],
   services: ["services", "serviceChecks"],
   webhooks: ["webhookTokens", "outgoingWebhooks"],
-  providers: ["providerResourceBindings", "providerCredentials"],
+  providers: [
+    "providerResourceBindings",
+    "providerCredentials",
+    "appConnections",
+  ],
   management: [
     "executiveBriefGenerations",
     "executiveBriefs",
@@ -672,6 +677,24 @@ const providerCredentialSchema = z.object({
   updatedAt: isoDate,
 });
 
+// Like ProviderCredential, exported decrypted (re-encrypted on restore with the
+// target installation's key). The id is only used to remap widget configs.
+const appConnectionSchema = z.object({
+  id: z.string(),
+  app: z.enum(AppIntegration),
+  label: z.string(),
+  baseUrl: z.string(),
+  publicUrl: z.string().nullable().optional(),
+  secretData: z.record(z.string(), z.unknown()),
+  maskedHint: z.string(),
+  allowInsecureTls: z.boolean(),
+  isValid: z.boolean().nullable(),
+  lastCheckedAt: isoDate.nullable(),
+  lastError: z.string().nullable(),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+
 // Management archives intentionally contain published history only. Agent
 // configuration and runs are operational state, not restoreable history.
 const executiveBriefGenerationSchema = z.object({
@@ -843,6 +866,7 @@ const dataSchema = z.object({
   outgoingWebhooks: z.array(outgoingWebhookSchema).optional(),
   providerResourceBindings: z.array(providerResourceBindingSchema).optional(),
   providerCredentials: z.array(providerCredentialSchema).optional(),
+  appConnections: z.array(appConnectionSchema).optional(),
   executiveBriefGenerations: z.array(executiveBriefGenerationSchema).optional(),
   executiveBriefs: z.array(executiveBriefSchema).optional(),
   decisions: z.array(decisionSchema).optional(),
@@ -1013,6 +1037,7 @@ export type BackupProviderResourceBindingRecord = z.infer<
 export type BackupProviderCredentialRecord = z.infer<
   typeof providerCredentialSchema
 >;
+export type BackupAppConnectionRecord = z.infer<typeof appConnectionSchema>;
 export type BackupExecutiveBriefGenerationRecord = z.infer<
   typeof executiveBriefGenerationSchema
 >;

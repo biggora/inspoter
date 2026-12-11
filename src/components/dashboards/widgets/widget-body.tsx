@@ -7,6 +7,7 @@ import {
 } from "@/lib/dashboards/widget-payloads";
 import { parseWidgetConfigOrDefaults } from "@/lib/validation/dashboards";
 import { DashboardWidgetError } from "../dashboard-widget-frame";
+import { IntegrationWidgetBody } from "./integrations/integration-widget-body";
 import { AlertsWidget } from "./alerts-widget";
 import { BookmarksWidget } from "./bookmarks-widget";
 import { KanbanWidget } from "./kanban-widget";
@@ -36,7 +37,7 @@ export function WidgetBody({
   payload: WidgetPayload | undefined;
 }) {
   if (payload && isWidgetError(payload)) {
-    return <DashboardWidgetError message={payload.error} />;
+    return <DashboardWidgetError message={payload.error} code={payload.code} />;
   }
 
   switch (widget.kind) {
@@ -94,5 +95,16 @@ export function WidgetBody({
       return payload?.kind === "YOUTUBE" ? (
         <YoutubeWidget data={payload.data} />
       ) : null;
+    // The self-hosted apps: ./integrations/integration-widget-body.tsx hands
+    // the payload to each app's own tile.
+    case "ADGUARD":
+    case "RADARR":
+    case "SONARR":
+    case "LIDARR":
+    case "PROWLARR":
+    case "QBITTORRENT":
+    case "SEERR":
+    case "MYSPEED":
+      return <IntegrationWidgetBody kind={widget.kind} payload={payload} />;
   }
 }

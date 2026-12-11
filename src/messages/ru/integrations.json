@@ -1,0 +1,589 @@
+{
+  "errors": {
+    "CONNECTION_NOT_FOUND": "Подключение, которое использовал этот виджет, больше не существует. Выберите другое в настройках виджета.",
+    "UNREACHABLE": "Не удаётся связаться с приложением. Проверьте адрес и что приложение запущено.",
+    "TIMEOUT": "Приложение не ответило вовремя.",
+    "AUTH_FAILED": "Приложение отклонило учётные данные. Проверьте API-ключ или пароль.",
+    "BAD_RESPONSE": "Приложение вернуло неожиданный ответ. Проверьте, что адрес указывает на нужное приложение.",
+    "HOST_BLOCKED": "Этот адрес запрещён (link-local и адреса метаданных облака заблокированы).",
+    "TLS_ERROR": "Не удалось проверить TLS-сертификат. Если вы доверяете приложению, разрешите самоподписанные сертификаты в настройках подключения.",
+    "CREDENTIALS_UNAVAILABLE": "Сохранённые учётные данные не удаётся расшифровать. Проверьте CREDENTIAL_ENCRYPTION_KEY.",
+    "SSO_REDIRECT": "Вместо приложения ответила страница входа — перед ним стоит прокси с SSO (Authentik, Authelia). Разрешите этому серверу доступ к /api или добавьте в подключение учётные данные прокси."
+  },
+  "emptyState": {
+    "notConfiguredTitle": "Подключение не выбрано",
+    "notConfiguredDescription": "Выберите подключение к {app} в настройках виджета.",
+    "notImplementedTitle": "Скоро",
+    "notImplementedDescription": "Виджет {app} пока недоступен. Он будет показывать: {about}",
+    "errorTitle": "{app} недоступно",
+    "manageConnections": "Управление подключениями"
+  },
+  "connectionField": {
+    "label": "Подключение",
+    "placeholder": "Выберите подключение",
+    "empty": "Подключений к {app} пока нет",
+    "manage": "Управление подключениями"
+  },
+  "connections": {
+    "title": "Подключения приложений",
+    "description": "Где находятся ваши self-hosted приложения и как Inspoter входит в них. Эти подключения используют виджеты дашбордов; учётные данные хранятся в зашифрованном виде и больше не показываются.",
+    "addButton": "Добавить подключение",
+    "emptyTitle": "Подключений нет",
+    "emptyDescription": "Добавьте AdGuard Home, Radarr, qBittorrent или другое приложение, чтобы показать его на дашборде.",
+    "backToSettings": "Назад к настройкам",
+    "loadError": "Не удалось загрузить подключения приложений.",
+    "headers": {
+      "app": "Приложение",
+      "name": "Название",
+      "address": "Адрес",
+      "key": "Учётные данные",
+      "status": "Статус",
+      "actions": "Действия"
+    },
+    "status": {
+      "ok": "Подключено",
+      "failed": "Ошибка",
+      "unchecked": "Не проверялось"
+    },
+    "statusFailedWithReason": "Ошибка: {reason}",
+    "testButton": "Проверить",
+    "testingLabel": "Проверка…",
+    "editAria": "Изменить подключение",
+    "deleteAria": "Удалить подключение",
+    "testAria": "Проверить подключение {label}",
+    "testOkToast": "{label}: подключение работает.",
+    "testOkVersionToast": "{label}: подключение работает (версия {version}).",
+    "testReachedToast": "{label}: адрес отвечает. Учётные данные проверит сам виджет.",
+    "testFailedToast": "{label}: {reason}",
+    "testError": "Не удалось проверить подключение.",
+    "savedToast": "Подключение сохранено",
+    "deletedToast": "Подключение удалено",
+    "saveError": "Не удалось сохранить подключение.",
+    "deleteError": "Не удалось удалить подключение.",
+    "encryptionMissing": "Невозможно сохранить учётные данные: на сервере не настроен CREDENTIAL_ENCRYPTION_KEY.",
+    "deleteConfirmTitle": "Удалить «{label}»?",
+    "deleteConfirmDescription": "Виджеты, которые используют это подключение, перестанут показывать данные, пока вы не выберете другое.",
+    "deleteButton": "Удалить",
+    "deletingLabel": "Удаление…",
+    "cancelButton": "Отмена",
+    "dialog": {
+      "createTitle": "Добавить подключение",
+      "editTitle": "Изменить подключение",
+      "appLabel": "Приложение",
+      "labelLabel": "Название",
+      "labelPlaceholder": "NAS в гостиной",
+      "baseUrlLabel": "Адрес",
+      "baseUrlHint": "Где отвечает приложение, например {example}. Префикс пути допустим, если приложение стоит за обратным прокси.",
+      "publicUrlLabel": "Публичный адрес (необязательно)",
+      "publicUrlHint": "Адрес, который вы открываете в браузере, если он отличается от указанного выше. Используется для ссылок «открыть в приложении».",
+      "proxyLegend": "Вход через обратный прокси (необязательно)",
+      "proxyHint": "Если перед приложением стоит прокси с SSO (Authentik, Authelia, Traefik) без обхода для API, укажите для него служебный аккаунт. Передаётся в заголовке Authorization.",
+      "proxyUsernameLabel": "Имя пользователя прокси",
+      "proxyPasswordLabel": "Пароль прокси",
+      "proxyTokenLabel": "Или bearer-токен",
+      "proxyTokenHint": "Если указан, используется вместо имени и пароля.",
+      "proxyKeepHint": "Сохранено. Оставьте пустым, чтобы не менять.",
+      "proxyClearLabel": "Удалить учётные данные прокси",
+      "apiKeyLabel": "API-ключ",
+      "usernameLabel": "Имя пользователя",
+      "passwordLabel": "Пароль",
+      "secretKeepHint": "Сохранено ({hint}). Оставьте пустым, чтобы не менять.",
+      "secretKeepHintNoValue": "Оставьте пустым, чтобы сохранить текущее значение.",
+      "optionalHint": "Необязательно — оставьте пустым, если приложение работает без входа.",
+      "allowInsecureTlsLabel": "Доверять самоподписанному сертификату",
+      "allowInsecureTlsHint": "Для приложений в вашей сети со своим сертификатом. Сертификат не проверяется.",
+      "saveButton": "Сохранить",
+      "savingLabel": "Сохранение…",
+      "cancelButton": "Отмена"
+    }
+  },
+  "apps": {
+    "adguard": {
+      "about": "DNS-запросы, заблокированные запросы и статус защиты.",
+      "config": {
+        "rangeLabel": "Период",
+        "rangeHint": "Более короткие периоды требуют AdGuard Home 0.107.72 или новее и не могут превышать срок хранения статистики.",
+        "range": {
+          "instance": "Как настроено в AdGuard Home",
+          "24h": "Последние 24 часа",
+          "7d": "Последние 7 дней",
+          "30d": "Последние 30 дней"
+        },
+        "showGraph": "Показывать график запросов",
+        "showTopBlocked": "Показывать самые блокируемые домены",
+        "showTopClients": "Показывать самых активных клиентов",
+        "showTopQueried": "Показывать самые запрашиваемые домены",
+        "limitLabel": "Строк в списке"
+      },
+      "stat": {
+        "queries": "Запросы",
+        "blocked": "Заблокировано",
+        "blockedPercent": "Доля блокировок",
+        "avgTime": "Ср. время ответа"
+      },
+      "blockedOf": "Заблокировано {blocked} из {queries} запросов",
+      "breakdown": "Фильтры {filters} · Безопасный просмотр {safeBrowsing} · Родительский контроль {parental} · Безопасный поиск применён {safeSearch}",
+      "avgTimeValue": "{ms} мс",
+      "window": {
+        "hours": "{count, plural, one {Последний # час} few {Последние # часа} many {Последние # часов} other {Последние # часа}}",
+        "days": "{count, plural, one {Последний # день} few {Последние # дня} many {Последние # дней} other {Последние # дня}}"
+      },
+      "windowFallback": "Выбранный период недоступен; показан период, заданный в AdGuard Home.",
+      "protection": {
+        "on": "Защита включена",
+        "off": "Защита выключена",
+        "paused": "Приостановлена · возобновится через {minutes} мин"
+      },
+      "top": {
+        "blocked": "Чаще всего блокируются",
+        "queried": "Чаще всего запрашиваются",
+        "clients": "Самые активные клиенты",
+        "empty": "Пока пусто."
+      },
+      "graph": {
+        "label": "Запросы по времени. Пик: {queries} запросов, заблокировано {percent}.",
+        "allowed": "Разрешено",
+        "blocked": "Заблокировано"
+      },
+      "statsDisabled": "Статистика отключена в AdGuard Home.",
+      "noQueries": "В этом периоде запросов ещё не было.",
+      "version": "AdGuard Home {version}",
+      "open": "Открыть AdGuard Home"
+    },
+    "radarr": {
+      "about": "очередь фильмов, ближайшие релизы и размер библиотеки.",
+      "open": "Открыть Radarr",
+      "sectionFailed": "Не удалось загрузить эту часть.",
+      "sections": {
+        "stats": "Счётчики",
+        "health": "Состояние",
+        "queue": "Очередь",
+        "upcoming": "Ближайшие",
+        "disk": "Место на диске"
+      },
+      "stats": {
+        "missing": "Не хватает",
+        "queued": "В очереди",
+        "monitored": "Отслеживаются",
+        "sizeOnDisk": "На диске",
+        "library": "Фильмы"
+      },
+      "hints": {
+        "missing": "Отслеживаемые фильмы без файла, включая ещё не вышедшие.",
+        "queued": "Загружаемые и ожидающие фильмы",
+        "library": "Считается по всей библиотеке, обновляется раз в 30 минут.",
+        "libraryPending": "Загрузка…",
+        "attentionWarning": "Некоторым загрузкам нужно внимание",
+        "attentionError": "В некоторых загрузках ошибки"
+      },
+      "health": {
+        "ok": "Все проверки пройдены",
+        "errors": "{count, plural, one {# ошибка} few {# ошибки} many {# ошибок} other {# ошибки}}",
+        "warnings": "{count, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}",
+        "notices": "{count, plural, one {# уведомление} few {# уведомления} many {# уведомлений} other {# уведомления}}",
+        "unknown": "Состояние неизвестно"
+      },
+      "queue": {
+        "empty": "Ничего не загружается",
+        "records": "{count, plural, one {# фильм} few {# фильма} many {# фильмов} other {# фильма}}",
+        "more": "{count, plural, one {ещё # фильм} few {ещё # фильма} many {ещё # фильмов} other {ещё # фильма}}",
+        "state": {
+          "downloading": "Загружается",
+          "queued": "В очереди",
+          "paused": "Пауза",
+          "importing": "Импорт",
+          "completed": "Завершено",
+          "failed": "Ошибка",
+          "other": "Другое"
+        }
+      },
+      "upcoming": {
+        "empty": "Ничего в ближайшие {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+        "hasFile": "Уже загружено",
+        "kind": {
+          "inCinemas": "В кино",
+          "digitalRelease": "Цифровой релиз",
+          "physicalRelease": "На дисках"
+        }
+      },
+      "disk": {
+        "free": "свободно {free} из {total}"
+      },
+      "config": {
+        "sections": "Разделы",
+        "sectionsHint": "Хотя бы один раздел остаётся включённым.",
+        "stats": "Счётчики",
+        "limit": "Строк в списке",
+        "daysAhead": "Дней вперёд (Ближайшие)",
+        "showUnmonitored": "Показывать неотслеживаемые в «Ближайших»",
+        "releaseTypes": "Даты релиза в «Ближайших»",
+        "libraryHint": "«Фильмы», «Отслеживаются» и «На диске» читают всю библиотеку Radarr, обновляются раз в 30 минут."
+      }
+    },
+    "sonarr": {
+      "about": "очередь сериалов, ближайшие эпизоды и размер библиотеки.",
+      "open": "Открыть Sonarr",
+      "sectionFailed": "Не удалось загрузить эту часть.",
+      "sections": {
+        "stats": "Счётчики",
+        "health": "Состояние",
+        "queue": "Очередь",
+        "upcoming": "Ближайшие",
+        "disk": "Место на диске"
+      },
+      "stats": {
+        "missing": "Не хватает",
+        "queued": "В очереди",
+        "monitored": "Отслеживаются",
+        "sizeOnDisk": "На диске",
+        "library": "Сериалы"
+      },
+      "hints": {
+        "missing": "Вышедшие отслеживаемые серии без файла, включая спецвыпуски.",
+        "queued": "Загружаемые и ожидающие серии",
+        "library": "Считается по всей библиотеке, обновляется раз в 30 минут.",
+        "libraryPending": "Загрузка…",
+        "attentionWarning": "Некоторым загрузкам нужно внимание",
+        "attentionError": "В некоторых загрузках ошибки"
+      },
+      "health": {
+        "ok": "Все проверки пройдены",
+        "errors": "{count, plural, one {# ошибка} few {# ошибки} many {# ошибок} other {# ошибки}}",
+        "warnings": "{count, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}",
+        "notices": "{count, plural, one {# уведомление} few {# уведомления} many {# уведомлений} other {# уведомления}}",
+        "unknown": "Состояние неизвестно"
+      },
+      "queue": {
+        "empty": "Ничего не загружается",
+        "records": "{count, plural, one {# серия} few {# серии} many {# серий} other {# серии}}",
+        "more": "{count, plural, one {ещё # серия} few {ещё # серии} many {ещё # серий} other {ещё # серии}}",
+        "state": {
+          "downloading": "Загружается",
+          "queued": "В очереди",
+          "paused": "Пауза",
+          "importing": "Импорт",
+          "completed": "Завершено",
+          "failed": "Ошибка",
+          "other": "Другое"
+        }
+      },
+      "upcoming": {
+        "empty": "Ничего в ближайшие {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+        "hasFile": "Уже загружено",
+        "kind": {
+          "airDate": "Эфир"
+        }
+      },
+      "disk": {
+        "free": "свободно {free} из {total}"
+      },
+      "config": {
+        "sections": "Разделы",
+        "sectionsHint": "Хотя бы один раздел остаётся включённым.",
+        "stats": "Счётчики",
+        "limit": "Строк в списке",
+        "daysAhead": "Дней вперёд (Ближайшие)",
+        "showUnmonitored": "Показывать неотслеживаемые в «Ближайших»",
+        "releaseTypes": "Даты релиза в «Ближайших»",
+        "libraryHint": "«Сериалы», «Отслеживаются» и «На диске» читают всю библиотеку Sonarr, обновляются раз в 30 минут."
+      }
+    },
+    "lidarr": {
+      "about": "очередь музыки, ближайшие релизы и размер библиотеки.",
+      "open": "Открыть Lidarr",
+      "sectionFailed": "Не удалось загрузить эту часть.",
+      "sections": {
+        "stats": "Счётчики",
+        "health": "Состояние",
+        "queue": "Очередь",
+        "upcoming": "Ближайшие",
+        "disk": "Место на диске"
+      },
+      "stats": {
+        "missing": "Не хватает",
+        "queued": "В очереди",
+        "monitored": "Отслеживаются",
+        "sizeOnDisk": "На диске",
+        "library": "Исполнители"
+      },
+      "hints": {
+        "missing": "Вышедшие альбомы, у которых хотя бы одна дорожка без файла.",
+        "queued": "Загружаемые и ожидающие альбомы",
+        "library": "Считается по всей библиотеке, обновляется раз в 30 минут.",
+        "libraryPending": "Загрузка…",
+        "attentionWarning": "Некоторым загрузкам нужно внимание",
+        "attentionError": "В некоторых загрузках ошибки"
+      },
+      "health": {
+        "ok": "Все проверки пройдены",
+        "errors": "{count, plural, one {# ошибка} few {# ошибки} many {# ошибок} other {# ошибки}}",
+        "warnings": "{count, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}",
+        "notices": "{count, plural, one {# уведомление} few {# уведомления} many {# уведомлений} other {# уведомления}}",
+        "unknown": "Состояние неизвестно"
+      },
+      "queue": {
+        "empty": "Ничего не загружается",
+        "records": "{count, plural, one {# альбом} few {# альбома} many {# альбомов} other {# альбома}}",
+        "more": "{count, plural, one {ещё # альбом} few {ещё # альбома} many {ещё # альбомов} other {ещё # альбома}}",
+        "state": {
+          "downloading": "Загружается",
+          "queued": "В очереди",
+          "paused": "Пауза",
+          "importing": "Импорт",
+          "completed": "Завершено",
+          "failed": "Ошибка",
+          "other": "Другое"
+        }
+      },
+      "upcoming": {
+        "empty": "Ничего в ближайшие {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+        "hasFile": "Уже загружено",
+        "kind": {
+          "releaseDate": "Релиз"
+        }
+      },
+      "disk": {
+        "free": "свободно {free} из {total}"
+      },
+      "config": {
+        "sections": "Разделы",
+        "sectionsHint": "Хотя бы один раздел остаётся включённым.",
+        "stats": "Счётчики",
+        "limit": "Строк в списке",
+        "daysAhead": "Дней вперёд (Ближайшие)",
+        "showUnmonitored": "Показывать неотслеживаемые в «Ближайших»",
+        "releaseTypes": "Даты релиза в «Ближайших»",
+        "libraryHint": "«Исполнители», «Отслеживаются» и «На диске» читают всю библиотеку Lidarr, обновляются раз в 30 минут."
+      }
+    },
+    "prowlarr": {
+      "about": "состояние индексаторов и статистика поиска.",
+      "enabledLabel": "включено",
+      "failing": "{count, plural, one {# сбой} few {# сбоя} many {# сбоев} other {# сбоя}}",
+      "allHealthy": "Все работают",
+      "queries": "Поиски",
+      "grabs": "Захваты",
+      "failedQueries": "Неудачные поиски",
+      "window": {
+        "24h": "24 ч",
+        "7d": "7 дней",
+        "30d": "30 дней",
+        "all": "за всё время"
+      },
+      "statsUnavailable": "Статистика поиска недоступна",
+      "healthUnavailable": "Проверки состояния недоступны",
+      "healthIssues": "{count, plural, one {# проблема} few {# проблемы} many {# проблем} other {# проблемы}}",
+      "empty": "В Prowlarr не настроены индексаторы.",
+      "more": "{count, plural, one {и ещё #} few {и ещё #} many {и ещё #} other {и ещё #}}",
+      "state": {
+        "healthy": "Работает",
+        "failing": "Сбой",
+        "disabled": "Отключён"
+      },
+      "privacy": {
+        "public": "Публичный",
+        "semiPrivate": "Полузакрытый",
+        "private": "Закрытый",
+        "unknown": "Доступ неизвестен"
+      },
+      "protocol": {
+        "torrent": "Торрент",
+        "usenet": "Usenet",
+        "unknown": "Неизвестно"
+      },
+      "blockedUntil": "Заблокирован до {time}",
+      "responseTime": "{ms} мс",
+      "failureRate": "{rate} неудач",
+      "rowStats": "{queries} / {grabs}",
+      "rowStatsTitle": "Поиски / захваты",
+      "openApp": "Открыть Prowlarr",
+      "version": "v{version}",
+      "config": {
+        "indexerList": "Список индексаторов",
+        "indexerListOption": {
+          "none": "Скрыть",
+          "attention": "Только сбойные и отключённые",
+          "all": "Все индексаторы"
+        },
+        "limit": "Сколько индексаторов показывать",
+        "showStats": "Показывать статистику поиска",
+        "statsWindow": "Период статистики",
+        "statsWindowOption": {
+          "24h": "Последние 24 часа",
+          "7d": "Последние 7 дней",
+          "30d": "Последние 30 дней",
+          "all": "За всё время"
+        },
+        "showHealth": "Показывать предупреждения о состоянии"
+      }
+    },
+    "qbittorrent": {
+      "about": "скорости передачи и активные торренты.",
+      "download": "Загрузка",
+      "upload": "Отдача",
+      "limit": "Лимит {value}",
+      "altSpeed": "Альтернативная скорость",
+      "counts": {
+        "downloading": "{count, plural, one {# загружается} few {# загружаются} many {# загружаются} other {# загружаются}}",
+        "seeding": "{count, plural, one {# раздаётся} few {# раздаются} many {# раздаются} other {# раздаются}}",
+        "paused": "{count, plural, one {# остановлен} few {# остановлено} many {# остановлено} other {# остановлено}}",
+        "errored": "{count, plural, one {# с ошибкой} few {# с ошибками} many {# с ошибками} other {# с ошибками}}"
+      },
+      "group": {
+        "downloading": "Загружается",
+        "stalledDownload": "Простаивает",
+        "queuedDownload": "В очереди",
+        "checkingDownload": "Проверка",
+        "seeding": "Раздаётся",
+        "stalledUpload": "Раздача, без пиров",
+        "queuedUpload": "В очереди на раздачу",
+        "checkingUpload": "Проверка",
+        "checking": "Проверка",
+        "paused": "Остановлен",
+        "error": "Ошибка",
+        "moving": "Перемещается",
+        "unknown": "Неизвестно"
+      },
+      "eta": {
+        "days": "{days} д {hours} ч",
+        "hours": "{hours} ч {minutes} мин",
+        "minutes": "{minutes} мин",
+        "seconds": "{seconds} с"
+      },
+      "etaLabel": "осталось {eta}",
+      "ratioLabel": "рейтинг {ratio}",
+      "emptyFilter": "Нет торрентов под этот фильтр.",
+      "emptyLibrary": "В qBittorrent пока нет торрентов.",
+      "more": "ещё {count}",
+      "footer": {
+        "ratio": "Общий рейтинг",
+        "freeSpace": "Свободно на диске",
+        "session": "За сеанс",
+        "allTime": "За всё время",
+        "connection": "Подключение"
+      },
+      "connection": {
+        "connected": "Подключено",
+        "firewalled": "За файрволом",
+        "disconnected": "Отключено"
+      },
+      "open": "Открыть qBittorrent",
+      "config": {
+        "showTorrents": "Показывать список торрентов",
+        "filter": "Торренты в списке",
+        "filterOption": {
+          "all": "Все",
+          "downloading": "Загружаются",
+          "seeding": "Раздаются",
+          "paused": "Остановлены",
+          "errored": "С ошибками",
+          "active": "Передают сейчас"
+        },
+        "sort": "Сортировка",
+        "sortOption": {
+          "speed": "Скорость",
+          "progress": "Прогресс",
+          "eta": "Оставшееся время",
+          "added": "Дата добавления",
+          "ratio": "Рейтинг",
+          "size": "Размер",
+          "name": "Название"
+        },
+        "descending": "По убыванию",
+        "hideCompleted": "Скрывать завершённые торренты",
+        "hideCompletedHint": "Счётчики над списком их всё равно учитывают.",
+        "limit": "Строк в списке",
+        "showFooter": "Показывать рейтинг, свободное место и итоги"
+      }
+    },
+    "seerr": {
+      "about": "ожидающие запросы на медиа и их количество.",
+      "count": {
+        "pending": "Ожидают",
+        "approved": "Одобрено",
+        "processing": "В обработке",
+        "available": "Доступно",
+        "completed": "Завершено",
+        "declined": "Отклонено",
+        "total": "Всего",
+        "movie": "Фильмы",
+        "tv": "Сериалы"
+      },
+      "issuesOpen": "Открытые проблемы",
+      "badge": {
+        "pending": "Ожидает",
+        "declined": "Отклонён",
+        "failed": "Ошибка",
+        "downloading": "Загружается",
+        "processing": "В обработке",
+        "partial": "Частично доступен",
+        "available": "Доступен",
+        "approved": "Одобрен",
+        "removed": "Удалён",
+        "unknown": "Неизвестно"
+      },
+      "is4k": "4K",
+      "requestedBy": "от {name}",
+      "untitledMovie": "Фильм №{id}",
+      "untitledSeries": "Сериал №{id}",
+      "empty": "Нет запросов, подходящих под фильтр.",
+      "requestsUnavailable": "Запросы недоступны.",
+      "countsUnavailable": "Счётчики недоступны.",
+      "nothingSelected": "Нечего показать. Выберите счётчики или последние запросы в настройках виджета.",
+      "moreCount": "{count, plural, one {и ещё #} few {и ещё #} many {и ещё #} other {и ещё #}}",
+      "adminKeyNotice": "Ключ API Seerr — ключ администратора: все, кто видит этот дашборд, увидят запросы всех пользователей.",
+      "countsLabel": "Какие счётчики показывать",
+      "showIssuesLabel": "Показывать открытые проблемы",
+      "showRequestsLabel": "Показывать последние запросы",
+      "statusFilterLabel": "Фильтр по статусу",
+      "sortLabel": "Сортировка",
+      "limitLabel": "Сколько запросов показывать",
+      "limitHint": "До {max}; каждое новое название — один запрос к Seerr.",
+      "showPostersLabel": "Показывать постеры",
+      "showRequesterLabel": "Показывать автора запроса",
+      "filter": {
+        "all": "Все",
+        "pending": "Ожидают",
+        "unavailable": "Ещё недоступны",
+        "approved": "Одобрены",
+        "processing": "В обработке",
+        "available": "Доступны",
+        "failed": "С ошибкой"
+      },
+      "sort": {
+        "added": "Дата запроса",
+        "modified": "Последнее изменение"
+      }
+    },
+    "myspeed": {
+      "about": "последние измерения скорости интернета и средние значения.",
+      "download": "Загрузка",
+      "upload": "Отдача",
+      "ping": "Пинг",
+      "unitMbit": "Мбит/с",
+      "unitGbit": "Гбит/с",
+      "unitMs": "мс",
+      "noTests": "Измерений скорости ещё не было.",
+      "lastTest": "Измерено {time}",
+      "lastFailed": "Последнее измерение не удалось",
+      "running": "Идёт измерение",
+      "paused": "Приостановлено",
+      "average": "Среднее",
+      "averagesCaption": "Средняя скорость за последние 24 часа, 7 и 30 дней",
+      "range24h": "24 ч",
+      "range7d": "7 дн.",
+      "range30d": "30 дн.",
+      "coverageDays": "{count} дн.",
+      "coverageHours": "{count} ч",
+      "coverageNote": "по измерениям за последние {span}",
+      "failedIn": "{count, plural, one {# неудачное измерение} few {# неудачных измерения} many {# неудачных измерений} other {# неудачного измерения}} за {range}",
+      "historyDownload": "Скорость загрузки за {range}",
+      "historyUpload": "Скорость отдачи за {range}",
+      "historyTooShort": "Для графика пока мало измерений.",
+      "openApp": "Открыть MySpeed",
+      "showChartLabel": "Показывать график истории",
+      "showChartHint": "Загрузка и отдача за выбранный период, если плитка достаточно широкая.",
+      "rangeLabel": "Период графика"
+    }
+  }
+}

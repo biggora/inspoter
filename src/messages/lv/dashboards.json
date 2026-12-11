@@ -110,6 +110,38 @@
     "YOUTUBE": {
       "title": "YouTube kanāls",
       "description": "Jaunākie video no YouTube kanāla."
+    },
+    "ADGUARD": {
+      "title": "AdGuard Home",
+      "description": "DNS vaicājumi, bloķētie vaicājumi un aizsardzības statuss no AdGuard Home."
+    },
+    "RADARR": {
+      "title": "Radarr",
+      "description": "Filmu rinda, tuvākie izlaidumi un bibliotēkas apjoms no Radarr."
+    },
+    "SONARR": {
+      "title": "Sonarr",
+      "description": "Seriālu rinda, tuvākās sērijas un bibliotēkas apjoms no Sonarr."
+    },
+    "LIDARR": {
+      "title": "Lidarr",
+      "description": "Mūzikas rinda, tuvākie izlaidumi un bibliotēkas apjoms no Lidarr."
+    },
+    "PROWLARR": {
+      "title": "Prowlarr",
+      "description": "Indeksētāju stāvoklis un meklēšanas statistika no Prowlarr."
+    },
+    "QBITTORRENT": {
+      "title": "qBittorrent",
+      "description": "Pārsūtīšanas ātrumi un aktīvie torenti no qBittorrent."
+    },
+    "SEERR": {
+      "title": "Seerr",
+      "description": "Gaidošie mediju pieprasījumi un to skaits no Seerr."
+    },
+    "MYSPEED": {
+      "title": "MySpeed",
+      "description": "Jaunākie interneta ātruma testi un vidējie rādītāji no MySpeed."
     }
   },
 

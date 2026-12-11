@@ -1,0 +1,589 @@
+{
+  "errors": {
+    "CONNECTION_NOT_FOUND": "Savienojums, ko izmantoja šis logrīks, vairs neeksistē. Izvēlieties citu logrīka iestatījumos.",
+    "UNREACHABLE": "Nevar sazināties ar lietotni. Pārbaudiet adresi un to, vai lietotne darbojas.",
+    "TIMEOUT": "Lietotne neatbildēja laikus.",
+    "AUTH_FAILED": "Lietotne noraidīja akreditācijas datus. Pārbaudiet API atslēgu vai paroli.",
+    "BAD_RESPONSE": "Lietotne atgrieza negaidītu atbildi. Pārbaudiet, vai adrese norāda uz pareizo lietotni.",
+    "HOST_BLOCKED": "Šī adrese nav atļauta (link-local un mākoņa metadatu adreses ir bloķētas).",
+    "TLS_ERROR": "TLS sertifikātu neizdevās pārbaudīt. Ja uzticaties lietotnei, savienojuma iestatījumos atļaujiet pašparakstītus sertifikātus.",
+    "CREDENTIALS_UNAVAILABLE": "Saglabātos akreditācijas datus nevar atšifrēt. Pārbaudiet CREDENTIAL_ENCRYPTION_KEY.",
+    "SSO_REDIRECT": "Lietotnes vietā atbildēja pieteikšanās lapa — tai priekšā ir starpniekserveris ar SSO (Authentik, Authelia). Atļaujiet šim serverim piekļuvi /api vai pievienojiet savienojumam starpniekservera akreditācijas datus."
+  },
+  "emptyState": {
+    "notConfiguredTitle": "Savienojums nav izvēlēts",
+    "notConfiguredDescription": "Izvēlieties {app} savienojumu logrīka iestatījumos.",
+    "notImplementedTitle": "Drīzumā",
+    "notImplementedDescription": "{app} logrīks vēl nav pieejams. Tas rādīs: {about}",
+    "errorTitle": "{app} nav pieejams",
+    "manageConnections": "Pārvaldīt savienojumus"
+  },
+  "connectionField": {
+    "label": "Savienojums",
+    "placeholder": "Izvēlieties savienojumu",
+    "empty": "Vēl nav {app} savienojuma",
+    "manage": "Pārvaldīt savienojumus"
+  },
+  "connections": {
+    "title": "Lietotņu savienojumi",
+    "description": "Kur atrodas jūsu pašmitinātās lietotnes un kā Inspoter tajās pierakstās. Šos savienojumus izmanto paneļu logrīki; akreditācijas dati tiek glabāti šifrēti un vairs netiek rādīti.",
+    "addButton": "Pievienot savienojumu",
+    "emptyTitle": "Nav lietotņu savienojumu",
+    "emptyDescription": "Pievienojiet AdGuard Home, Radarr, qBittorrent vai citu lietotni, lai to parādītu panelī.",
+    "backToSettings": "Atpakaļ uz iestatījumiem",
+    "loadError": "Neizdevās ielādēt lietotņu savienojumus.",
+    "headers": {
+      "app": "Lietotne",
+      "name": "Nosaukums",
+      "address": "Adrese",
+      "key": "Akreditācijas dati",
+      "status": "Statuss",
+      "actions": "Darbības"
+    },
+    "status": {
+      "ok": "Savienots",
+      "failed": "Kļūda",
+      "unchecked": "Nav pārbaudīts"
+    },
+    "statusFailedWithReason": "Kļūda: {reason}",
+    "testButton": "Pārbaudīt",
+    "testingLabel": "Pārbauda…",
+    "editAria": "Rediģēt savienojumu",
+    "deleteAria": "Dzēst savienojumu",
+    "testAria": "Pārbaudīt savienojumu {label}",
+    "testOkToast": "{label}: savienojums darbojas.",
+    "testOkVersionToast": "{label}: savienojums darbojas (versija {version}).",
+    "testReachedToast": "{label}: adrese atbild. Akreditācijas datus pārbaudīs pats logrīks.",
+    "testFailedToast": "{label}: {reason}",
+    "testError": "Neizdevās pārbaudīt savienojumu.",
+    "savedToast": "Savienojums saglabāts",
+    "deletedToast": "Savienojums dzēsts",
+    "saveError": "Neizdevās saglabāt savienojumu.",
+    "deleteError": "Neizdevās dzēst savienojumu.",
+    "encryptionMissing": "Akreditācijas datus nevar saglabāt: serverī nav konfigurēts CREDENTIAL_ENCRYPTION_KEY.",
+    "deleteConfirmTitle": "Dzēst “{label}”?",
+    "deleteConfirmDescription": "Logrīki, kas izmanto šo savienojumu, pārstās rādīt datus, līdz izvēlēsieties citu.",
+    "deleteButton": "Dzēst",
+    "deletingLabel": "Dzēš…",
+    "cancelButton": "Atcelt",
+    "dialog": {
+      "createTitle": "Pievienot savienojumu",
+      "editTitle": "Rediģēt savienojumu",
+      "appLabel": "Lietotne",
+      "labelLabel": "Nosaukums",
+      "labelPlaceholder": "NAS viesistabā",
+      "baseUrlLabel": "Adrese",
+      "baseUrlHint": "Kur lietotne atbild, piemēram, {example}. Ceļa prefikss ir pieļaujams, ja lietotne atrodas aiz reversā starpniekservera.",
+      "publicUrlLabel": "Publiskā adrese (neobligāti)",
+      "publicUrlHint": "Adrese, ko atverat pārlūkā, ja tā atšķiras no augstāk norādītās. Izmanto saitēm “atvērt lietotnē”.",
+      "proxyLegend": "Pieteikšanās caur reverso starpniekserveri (neobligāti)",
+      "proxyHint": "Ja lietotnes priekšā ir starpniekserveris ar SSO (Authentik, Authelia, Traefik) bez apiešanas API, norādiet tam servisa kontu. Tiek sūtīts galvenē Authorization.",
+      "proxyUsernameLabel": "Starpniekservera lietotājvārds",
+      "proxyPasswordLabel": "Starpniekservera parole",
+      "proxyTokenLabel": "Vai bearer žetons",
+      "proxyTokenHint": "Ja norādīts, tiek izmantots lietotājvārda un paroles vietā.",
+      "proxyKeepHint": "Saglabāts. Atstājiet tukšu, lai nemainītu.",
+      "proxyClearLabel": "Noņemt starpniekservera akreditācijas datus",
+      "apiKeyLabel": "API atslēga",
+      "usernameLabel": "Lietotājvārds",
+      "passwordLabel": "Parole",
+      "secretKeepHint": "Saglabāts ({hint}). Atstājiet tukšu, lai paturētu.",
+      "secretKeepHintNoValue": "Atstājiet tukšu, lai paturētu saglabāto vērtību.",
+      "optionalHint": "Neobligāti — atstājiet tukšu, ja lietotne darbojas bez pierakstīšanās.",
+      "allowInsecureTlsLabel": "Uzticēties pašparakstītam sertifikātam",
+      "allowInsecureTlsHint": "Lietotnēm jūsu tīklā ar savu sertifikātu. Sertifikāts netiek pārbaudīts.",
+      "saveButton": "Saglabāt",
+      "savingLabel": "Saglabā…",
+      "cancelButton": "Atcelt"
+    }
+  },
+  "apps": {
+    "adguard": {
+      "about": "DNS vaicājumi, bloķētie vaicājumi un aizsardzības statuss.",
+      "config": {
+        "rangeLabel": "Periods",
+        "rangeHint": "Īsāki periodi prasa AdGuard Home 0.107.72 vai jaunāku un nevar pārsniegt statistikas glabāšanas laiku.",
+        "range": {
+          "instance": "Kā iestatīts AdGuard Home",
+          "24h": "Pēdējās 24 stundas",
+          "7d": "Pēdējās 7 dienas",
+          "30d": "Pēdējās 30 dienas"
+        },
+        "showGraph": "Rādīt vaicājumu grafiku",
+        "showTopBlocked": "Rādīt visvairāk bloķētos domēnus",
+        "showTopClients": "Rādīt aktīvākos klientus",
+        "showTopQueried": "Rādīt visbiežāk pieprasītos domēnus",
+        "limitLabel": "Rindas sarakstā"
+      },
+      "stat": {
+        "queries": "Vaicājumi",
+        "blocked": "Bloķēti",
+        "blockedPercent": "Bloķēto īpatsvars",
+        "avgTime": "Vid. atbildes laiks"
+      },
+      "blockedOf": "Bloķēti {blocked} no {queries} vaicājumiem",
+      "breakdown": "Filtri {filters} · Droša pārlūkošana {safeBrowsing} · Vecāku kontrole {parental} · Droša meklēšana piemērota {safeSearch}",
+      "avgTimeValue": "{ms} ms",
+      "window": {
+        "hours": "{count, plural, zero {Pēdējās # stundas} one {Pēdējā # stunda} other {Pēdējās # stundas}}",
+        "days": "{count, plural, zero {Pēdējās # dienas} one {Pēdējā # diena} other {Pēdējās # dienas}}"
+      },
+      "windowFallback": "Izvēlētais periods nav pieejams; rādīts paša AdGuard Home periods.",
+      "protection": {
+        "on": "Aizsardzība ieslēgta",
+        "off": "Aizsardzība izslēgta",
+        "paused": "Apturēta · atsāksies pēc {minutes} min"
+      },
+      "top": {
+        "blocked": "Visbiežāk bloķētie",
+        "queried": "Visbiežāk pieprasītie",
+        "clients": "Aktīvākie klienti",
+        "empty": "Pagaidām nekā nav."
+      },
+      "graph": {
+        "label": "Vaicājumi laikā. Maksimums: {queries} vaicājumi, bloķēti {percent}.",
+        "allowed": "Atļauti",
+        "blocked": "Bloķēti"
+      },
+      "statsDisabled": "Statistika AdGuard Home ir izslēgta.",
+      "noQueries": "Šajā periodā vaicājumu vēl nav.",
+      "version": "AdGuard Home {version}",
+      "open": "Atvērt AdGuard Home"
+    },
+    "radarr": {
+      "about": "filmu rinda, tuvākie izlaidumi un bibliotēkas apjoms.",
+      "open": "Atvērt Radarr",
+      "sectionFailed": "Šo daļu neizdevās ielādēt.",
+      "sections": {
+        "stats": "Skaitītāji",
+        "health": "Stāvoklis",
+        "queue": "Rinda",
+        "upcoming": "Gaidāmie",
+        "disk": "Diska vieta"
+      },
+      "stats": {
+        "missing": "Trūkst",
+        "queued": "Rindā",
+        "monitored": "Uzraudzīti",
+        "sizeOnDisk": "Diskā",
+        "library": "Filmas"
+      },
+      "hints": {
+        "missing": "Uzraudzītās filmas bez faila, ieskaitot vēl neizdotās.",
+        "queued": "Lejupielādējamās un gaidošās filmas",
+        "library": "Aprēķināts no visas bibliotēkas, atjaunojas ik pēc 30 minūtēm.",
+        "libraryPending": "Notiek ielāde…",
+        "attentionWarning": "Dažām lejupielādēm nepieciešama uzmanība",
+        "attentionError": "Dažās lejupielādēs ir kļūdas"
+      },
+      "health": {
+        "ok": "Visas pārbaudes izietas",
+        "errors": "{count, plural, zero {# kļūdu} one {# kļūda} other {# kļūdas}}",
+        "warnings": "{count, plural, zero {# brīdinājumu} one {# brīdinājums} other {# brīdinājumi}}",
+        "notices": "{count, plural, zero {# paziņojumu} one {# paziņojums} other {# paziņojumi}}",
+        "unknown": "Stāvoklis nav zināms"
+      },
+      "queue": {
+        "empty": "Nekas netiek lejupielādēts",
+        "records": "{count, plural, zero {# filmu} one {# filma} other {# filmas}}",
+        "more": "{count, plural, zero {vēl # filmu} one {vēl # filma} other {vēl # filmas}}",
+        "state": {
+          "downloading": "Lejupielādē",
+          "queued": "Rindā",
+          "paused": "Pauze",
+          "importing": "Imports",
+          "completed": "Pabeigts",
+          "failed": "Kļūda",
+          "other": "Cits"
+        }
+      },
+      "upcoming": {
+        "empty": "Nekā tuvākajās {days, plural, zero {# dienās} one {# dienā} other {# dienās}}",
+        "hasFile": "Jau lejupielādēts",
+        "kind": {
+          "inCinemas": "Kinoteātros",
+          "digitalRelease": "Digitāli",
+          "physicalRelease": "Fiziski"
+        }
+      },
+      "disk": {
+        "free": "brīvs {free} no {total}"
+      },
+      "config": {
+        "sections": "Sadaļas",
+        "sectionsHint": "Vismaz viena sadaļa paliek ieslēgta.",
+        "stats": "Skaitītāji",
+        "limit": "Rindas sarakstā",
+        "daysAhead": "Dienas uz priekšu (Gaidāmie)",
+        "showUnmonitored": "Rādīt neuzraudzītos sadaļā Gaidāmie",
+        "releaseTypes": "Izlaišanas datumi sadaļā Gaidāmie",
+        "libraryHint": "Filmas, Uzraudzīti un Diskā nolasa visu Radarr bibliotēku, atjaunojas ik pēc 30 minūtēm."
+      }
+    },
+    "sonarr": {
+      "about": "seriālu rinda, tuvākās sērijas un bibliotēkas apjoms.",
+      "open": "Atvērt Sonarr",
+      "sectionFailed": "Šo daļu neizdevās ielādēt.",
+      "sections": {
+        "stats": "Skaitītāji",
+        "health": "Stāvoklis",
+        "queue": "Rinda",
+        "upcoming": "Gaidāmie",
+        "disk": "Diska vieta"
+      },
+      "stats": {
+        "missing": "Trūkst",
+        "queued": "Rindā",
+        "monitored": "Uzraudzīti",
+        "sizeOnDisk": "Diskā",
+        "library": "Seriāli"
+      },
+      "hints": {
+        "missing": "Iznākušās uzraudzītās sērijas bez faila, ieskaitot speciālās.",
+        "queued": "Lejupielādējamās un gaidošās sērijas",
+        "library": "Aprēķināts no visas bibliotēkas, atjaunojas ik pēc 30 minūtēm.",
+        "libraryPending": "Notiek ielāde…",
+        "attentionWarning": "Dažām lejupielādēm nepieciešama uzmanība",
+        "attentionError": "Dažās lejupielādēs ir kļūdas"
+      },
+      "health": {
+        "ok": "Visas pārbaudes izietas",
+        "errors": "{count, plural, zero {# kļūdu} one {# kļūda} other {# kļūdas}}",
+        "warnings": "{count, plural, zero {# brīdinājumu} one {# brīdinājums} other {# brīdinājumi}}",
+        "notices": "{count, plural, zero {# paziņojumu} one {# paziņojums} other {# paziņojumi}}",
+        "unknown": "Stāvoklis nav zināms"
+      },
+      "queue": {
+        "empty": "Nekas netiek lejupielādēts",
+        "records": "{count, plural, zero {# sēriju} one {# sērija} other {# sērijas}}",
+        "more": "{count, plural, zero {vēl # sēriju} one {vēl # sērija} other {vēl # sērijas}}",
+        "state": {
+          "downloading": "Lejupielādē",
+          "queued": "Rindā",
+          "paused": "Pauze",
+          "importing": "Imports",
+          "completed": "Pabeigts",
+          "failed": "Kļūda",
+          "other": "Cits"
+        }
+      },
+      "upcoming": {
+        "empty": "Nekā tuvākajās {days, plural, zero {# dienās} one {# dienā} other {# dienās}}",
+        "hasFile": "Jau lejupielādēts",
+        "kind": {
+          "airDate": "Ēterā"
+        }
+      },
+      "disk": {
+        "free": "brīvs {free} no {total}"
+      },
+      "config": {
+        "sections": "Sadaļas",
+        "sectionsHint": "Vismaz viena sadaļa paliek ieslēgta.",
+        "stats": "Skaitītāji",
+        "limit": "Rindas sarakstā",
+        "daysAhead": "Dienas uz priekšu (Gaidāmie)",
+        "showUnmonitored": "Rādīt neuzraudzītos sadaļā Gaidāmie",
+        "releaseTypes": "Izlaišanas datumi sadaļā Gaidāmie",
+        "libraryHint": "Seriāli, Uzraudzīti un Diskā nolasa visu Sonarr bibliotēku, atjaunojas ik pēc 30 minūtēm."
+      }
+    },
+    "lidarr": {
+      "about": "mūzikas rinda, tuvākie izlaidumi un bibliotēkas apjoms.",
+      "open": "Atvērt Lidarr",
+      "sectionFailed": "Šo daļu neizdevās ielādēt.",
+      "sections": {
+        "stats": "Skaitītāji",
+        "health": "Stāvoklis",
+        "queue": "Rinda",
+        "upcoming": "Gaidāmie",
+        "disk": "Diska vieta"
+      },
+      "stats": {
+        "missing": "Trūkst",
+        "queued": "Rindā",
+        "monitored": "Uzraudzīti",
+        "sizeOnDisk": "Diskā",
+        "library": "Izpildītāji"
+      },
+      "hints": {
+        "missing": "Izdoti albumi, kuros vismaz vienam celiņam nav faila.",
+        "queued": "Lejupielādējamie un gaidošie albumi",
+        "library": "Aprēķināts no visas bibliotēkas, atjaunojas ik pēc 30 minūtēm.",
+        "libraryPending": "Notiek ielāde…",
+        "attentionWarning": "Dažām lejupielādēm nepieciešama uzmanība",
+        "attentionError": "Dažās lejupielādēs ir kļūdas"
+      },
+      "health": {
+        "ok": "Visas pārbaudes izietas",
+        "errors": "{count, plural, zero {# kļūdu} one {# kļūda} other {# kļūdas}}",
+        "warnings": "{count, plural, zero {# brīdinājumu} one {# brīdinājums} other {# brīdinājumi}}",
+        "notices": "{count, plural, zero {# paziņojumu} one {# paziņojums} other {# paziņojumi}}",
+        "unknown": "Stāvoklis nav zināms"
+      },
+      "queue": {
+        "empty": "Nekas netiek lejupielādēts",
+        "records": "{count, plural, zero {# albumu} one {# albums} other {# albumi}}",
+        "more": "{count, plural, zero {vēl # albumu} one {vēl # albums} other {vēl # albumi}}",
+        "state": {
+          "downloading": "Lejupielādē",
+          "queued": "Rindā",
+          "paused": "Pauze",
+          "importing": "Imports",
+          "completed": "Pabeigts",
+          "failed": "Kļūda",
+          "other": "Cits"
+        }
+      },
+      "upcoming": {
+        "empty": "Nekā tuvākajās {days, plural, zero {# dienās} one {# dienā} other {# dienās}}",
+        "hasFile": "Jau lejupielādēts",
+        "kind": {
+          "releaseDate": "Izdots"
+        }
+      },
+      "disk": {
+        "free": "brīvs {free} no {total}"
+      },
+      "config": {
+        "sections": "Sadaļas",
+        "sectionsHint": "Vismaz viena sadaļa paliek ieslēgta.",
+        "stats": "Skaitītāji",
+        "limit": "Rindas sarakstā",
+        "daysAhead": "Dienas uz priekšu (Gaidāmie)",
+        "showUnmonitored": "Rādīt neuzraudzītos sadaļā Gaidāmie",
+        "releaseTypes": "Izlaišanas datumi sadaļā Gaidāmie",
+        "libraryHint": "Izpildītāji, Uzraudzīti un Diskā nolasa visu Lidarr bibliotēku, atjaunojas ik pēc 30 minūtēm."
+      }
+    },
+    "prowlarr": {
+      "about": "indeksētāju stāvoklis un meklēšanas statistika.",
+      "enabledLabel": "iespējoti",
+      "failing": "{count, plural, zero {# kļūmju} one {# kļūme} other {# kļūmes}}",
+      "allHealthy": "Visi darbojas",
+      "queries": "Meklējumi",
+      "grabs": "Lejupielādes",
+      "failedQueries": "Neveiksmīgi meklējumi",
+      "window": {
+        "24h": "24 h",
+        "7d": "7 dienas",
+        "30d": "30 dienas",
+        "all": "visu laiku"
+      },
+      "statsUnavailable": "Meklēšanas statistika nav pieejama",
+      "healthUnavailable": "Stāvokļa pārbaudes nav pieejamas",
+      "healthIssues": "{count, plural, zero {# problēmu} one {# problēma} other {# problēmas}}",
+      "empty": "Prowlarr nav konfigurēts neviens indeksētājs.",
+      "more": "{count, plural, zero {un vēl #} one {un vēl #} other {un vēl #}}",
+      "state": {
+        "healthy": "Darbojas",
+        "failing": "Kļūme",
+        "disabled": "Atspējots"
+      },
+      "privacy": {
+        "public": "Publisks",
+        "semiPrivate": "Daļēji privāts",
+        "private": "Privāts",
+        "unknown": "Piekļuve nav zināma"
+      },
+      "protocol": {
+        "torrent": "Torrent",
+        "usenet": "Usenet",
+        "unknown": "Nezināms"
+      },
+      "blockedUntil": "Bloķēts līdz {time}",
+      "responseTime": "{ms} ms",
+      "failureRate": "{rate} neveiksmīgi",
+      "rowStats": "{queries} / {grabs}",
+      "rowStatsTitle": "Meklējumi / lejupielādes",
+      "openApp": "Atvērt Prowlarr",
+      "version": "v{version}",
+      "config": {
+        "indexerList": "Indeksētāju saraksts",
+        "indexerListOption": {
+          "none": "Paslēpt",
+          "attention": "Tikai ar kļūmēm un atspējotie",
+          "all": "Visi indeksētāji"
+        },
+        "limit": "Rādāmo indeksētāju skaits",
+        "showStats": "Rādīt meklēšanas statistiku",
+        "statsWindow": "Statistikas periods",
+        "statsWindowOption": {
+          "24h": "Pēdējās 24 stundas",
+          "7d": "Pēdējās 7 dienas",
+          "30d": "Pēdējās 30 dienas",
+          "all": "Visu laiku"
+        },
+        "showHealth": "Rādīt stāvokļa brīdinājumus"
+      }
+    },
+    "qbittorrent": {
+      "about": "pārsūtīšanas ātrumi un aktīvie torenti.",
+      "download": "Lejupielāde",
+      "upload": "Augšupielāde",
+      "limit": "Ierobežojums {value}",
+      "altSpeed": "Alternatīvais ātrums",
+      "counts": {
+        "downloading": "{count} lejupielādē",
+        "seeding": "{count} dalās",
+        "paused": "{count} apturēti",
+        "errored": "{count} ar kļūdām"
+      },
+      "group": {
+        "downloading": "Lejupielādē",
+        "stalledDownload": "Stāv",
+        "queuedDownload": "Rindā",
+        "checkingDownload": "Pārbauda",
+        "seeding": "Dalās",
+        "stalledUpload": "Dalās, bez vienādrangiem",
+        "queuedUpload": "Rindā dalīšanai",
+        "checkingUpload": "Pārbauda",
+        "checking": "Pārbauda",
+        "paused": "Apturēts",
+        "error": "Kļūda",
+        "moving": "Pārvieto",
+        "unknown": "Nezināms"
+      },
+      "eta": {
+        "days": "{days} d. {hours} st.",
+        "hours": "{hours} st. {minutes} min",
+        "minutes": "{minutes} min",
+        "seconds": "{seconds} s"
+      },
+      "etaLabel": "atlicis {eta}",
+      "ratioLabel": "attiecība {ratio}",
+      "emptyFilter": "Filtram neatbilst neviens torents.",
+      "emptyLibrary": "qBittorrent vēl nav neviena torenta.",
+      "more": "vēl {count}",
+      "footer": {
+        "ratio": "Kopējā attiecība",
+        "freeSpace": "Brīvā vieta",
+        "session": "Šajā sesijā",
+        "allTime": "Visu laiku",
+        "connection": "Savienojums"
+      },
+      "connection": {
+        "connected": "Savienots",
+        "firewalled": "Aiz ugunsmūra",
+        "disconnected": "Atvienots"
+      },
+      "open": "Atvērt qBittorrent",
+      "config": {
+        "showTorrents": "Rādīt torentu sarakstu",
+        "filter": "Torenti sarakstā",
+        "filterOption": {
+          "all": "Visi",
+          "downloading": "Lejupielādē",
+          "seeding": "Dalās",
+          "paused": "Apturēti",
+          "errored": "Ar kļūdām",
+          "active": "Šobrīd pārsūta"
+        },
+        "sort": "Kārtot pēc",
+        "sortOption": {
+          "speed": "Ātrums",
+          "progress": "Progress",
+          "eta": "Atlikušais laiks",
+          "added": "Pievienošanas datums",
+          "ratio": "Attiecība",
+          "size": "Izmērs",
+          "name": "Nosaukums"
+        },
+        "descending": "Dilstošā secībā",
+        "hideCompleted": "Slēpt pabeigtos torentus",
+        "hideCompletedHint": "Skaitītāji virs saraksta tos joprojām ieskaita.",
+        "limit": "Rindas sarakstā",
+        "showFooter": "Rādīt attiecību, brīvo vietu un kopsummas"
+      }
+    },
+    "seerr": {
+      "about": "gaidošie mediju pieprasījumi un to skaits.",
+      "count": {
+        "pending": "Gaida",
+        "approved": "Apstiprināti",
+        "processing": "Apstrādē",
+        "available": "Pieejami",
+        "completed": "Pabeigti",
+        "declined": "Noraidīti",
+        "total": "Kopā",
+        "movie": "Filmas",
+        "tv": "Seriāli"
+      },
+      "issuesOpen": "Atvērtās problēmas",
+      "badge": {
+        "pending": "Gaida",
+        "declined": "Noraidīts",
+        "failed": "Kļūda",
+        "downloading": "Lejupielādē",
+        "processing": "Apstrādē",
+        "partial": "Daļēji pieejams",
+        "available": "Pieejams",
+        "approved": "Apstiprināts",
+        "removed": "Noņemts",
+        "unknown": "Nezināms"
+      },
+      "is4k": "4K",
+      "requestedBy": "no {name}",
+      "untitledMovie": "Filma Nr. {id}",
+      "untitledSeries": "Seriāls Nr. {id}",
+      "empty": "Nav pieprasījumu, kas atbilst filtram.",
+      "requestsUnavailable": "Pieprasījumi nav pieejami.",
+      "countsUnavailable": "Skaitītāji nav pieejami.",
+      "nothingSelected": "Nav ko rādīt. Logrīka iestatījumos izvēlieties skaitītājus vai jaunākos pieprasījumus.",
+      "moreCount": "{count, plural, zero {un vēl #} one {un vēl #} other {un vēl #}}",
+      "adminKeyNotice": "Seerr API atslēga ir administratora atslēga: ikviens, kas redz šo paneli, redzēs visu lietotāju pieprasījumus.",
+      "countsLabel": "Kādus skaitītājus rādīt",
+      "showIssuesLabel": "Rādīt atvērtās problēmas",
+      "showRequestsLabel": "Rādīt jaunākos pieprasījumus",
+      "statusFilterLabel": "Statusa filtrs",
+      "sortLabel": "Kārtot pēc",
+      "limitLabel": "Cik pieprasījumus rādīt",
+      "limitHint": "Līdz {max}; katrs jauns nosaukums ir viens pieprasījums Seerr.",
+      "showPostersLabel": "Rādīt plakātus",
+      "showRequesterLabel": "Rādīt pieprasītāju",
+      "filter": {
+        "all": "Visi",
+        "pending": "Gaida",
+        "unavailable": "Vēl nav pieejami",
+        "approved": "Apstiprināti",
+        "processing": "Apstrādē",
+        "available": "Pieejami",
+        "failed": "Neveiksmīgi"
+      },
+      "sort": {
+        "added": "Pieprasījuma datums",
+        "modified": "Pēdējās izmaiņas"
+      }
+    },
+    "myspeed": {
+      "about": "jaunākie interneta ātruma testi un vidējie rādītāji.",
+      "download": "Lejupielāde",
+      "upload": "Augšupielāde",
+      "ping": "Pings",
+      "unitMbit": "Mbit/s",
+      "unitGbit": "Gbit/s",
+      "unitMs": "ms",
+      "noTests": "Ātruma testi vēl nav veikti.",
+      "lastTest": "Pārbaudīts {time}",
+      "lastFailed": "Pēdējais tests neizdevās",
+      "running": "Notiek tests",
+      "paused": "Apturēts",
+      "average": "Vidēji",
+      "averagesCaption": "Vidējais ātrums pēdējās 24 stundās, 7 un 30 dienās",
+      "range24h": "24 h",
+      "range7d": "7 d.",
+      "range30d": "30 d.",
+      "coverageDays": "{count} d.",
+      "coverageHours": "{count} h",
+      "coverageNote": "pēc pēdējo {span} testiem",
+      "failedIn": "{count, plural, zero {# neizdevušies testi} one {# neizdevies tests} other {# neizdevušies testi}} — {range}",
+      "historyDownload": "Lejupielādes ātrums — {range}",
+      "historyUpload": "Augšupielādes ātrums — {range}",
+      "historyTooShort": "Grafikam vēl par maz testu.",
+      "openApp": "Atvērt MySpeed",
+      "showChartLabel": "Rādīt vēstures grafiku",
+      "showChartHint": "Lejupielāde un augšupielāde izvēlētajā periodā, ja flīze ir pietiekami plata.",
+      "rangeLabel": "Grafika periods"
+    }
+  }
+}

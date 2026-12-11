@@ -6,13 +6,28 @@
 // (src/lib/services/dashboard-widget-data.ts) is a server module that imports
 // Prisma; a client widget that imported its types *and* one of its values would
 // drag the database client into the browser bundle. Keeping the shapes and the
-// one runtime helper here means both sides can import them safely.
+// one runtime helper here means both sides can import them safely. The
+// type-only imports below (the app widgets' payload shapes and error codes) are
+// erased at build time, so they keep that promise.
 //
 // Every timestamp is an ISO string, never a Date: the same payload has to
 // survive JSON.stringify on the polling path.
 
+import type { IntegrationErrorCode } from "@/lib/dashboards/integrations/core/errors";
+import type { AdguardPayload } from "@/lib/dashboards/integrations/adguard/types";
+import type { LidarrPayload } from "@/lib/dashboards/integrations/lidarr/types";
+import type { MyspeedPayload } from "@/lib/dashboards/integrations/myspeed/types";
+import type { ProwlarrPayload } from "@/lib/dashboards/integrations/prowlarr/types";
+import type { QbittorrentPayload } from "@/lib/dashboards/integrations/qbittorrent/types";
+import type { RadarrPayload } from "@/lib/dashboards/integrations/radarr/types";
+import type { SeerrPayload } from "@/lib/dashboards/integrations/seerr/types";
+import type { SonarrPayload } from "@/lib/dashboards/integrations/sonarr/types";
+
 export interface WidgetError {
   error: string;
+  /** Set for the self-hosted app widgets: a stable code the error card
+   *  localises instead of showing `error`. See integrations/core/errors.ts. */
+  code?: IntegrationErrorCode;
 }
 
 export interface WeatherSnapshot {
@@ -249,6 +264,16 @@ export type WidgetPayload =
   // `data: null` is a feed widget with no URL / channel yet (not configured).
   | { kind: "RSS"; data: RssFeedSnapshot | null }
   | { kind: "YOUTUBE"; data: YoutubeChannelSnapshot | null }
+  // Self-hosted apps. `data: null` is a widget with no connection chosen yet;
+  // each payload type lives in integrations/<app>/types.ts.
+  | { kind: "ADGUARD"; data: AdguardPayload | null }
+  | { kind: "RADARR"; data: RadarrPayload | null }
+  | { kind: "SONARR"; data: SonarrPayload | null }
+  | { kind: "LIDARR"; data: LidarrPayload | null }
+  | { kind: "PROWLARR"; data: ProwlarrPayload | null }
+  | { kind: "QBITTORRENT"; data: QbittorrentPayload | null }
+  | { kind: "SEERR"; data: SeerrPayload | null }
+  | { kind: "MYSPEED"; data: MyspeedPayload | null }
   | WidgetError;
 
 /** Widget id → its payload. */

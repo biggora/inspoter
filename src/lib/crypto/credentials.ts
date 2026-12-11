@@ -25,6 +25,18 @@ export type CredentialData =
       apiToken: string;
       allowInsecure?: boolean;
     }
+  // Credentials of an AppConnection (a self-hosted app a dashboard widget
+  // reads): an API key, or a username and password, or a lone password — which
+  // of them depends on the app (src/lib/dashboards/integrations/core/meta.ts).
+  | {
+      type: "APP_CONNECTION";
+      apiKey?: string;
+      username?: string;
+      password?: string;
+      proxyUsername?: string;
+      proxyPassword?: string;
+      proxyToken?: string;
+    }
   | { type: "WEBHOOK_SECRET"; secret: string }
   // Ed25519 private key (PKCS#8, base64) of a DISCORD_EVENTS outgoing webhook.
   // The public half lives unencrypted in OutgoingWebhook.publicKey so the

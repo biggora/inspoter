@@ -86,6 +86,7 @@ const ENTITY_TYPE_LABEL_KEYS: Record<string, string> = {
   workspace_member: "entityWorkspaceMember",
   server_agent_token: "entityServerAgentToken",
   backup: "entityBackup",
+  app_connection: "entityAppConnection",
 };
 
 const SORT_LABEL_KEYS: Record<string, string> = {

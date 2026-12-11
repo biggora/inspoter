@@ -110,6 +110,38 @@
     "YOUTUBE": {
       "title": "Канал YouTube",
       "description": "Последние видео с канала YouTube."
+    },
+    "ADGUARD": {
+      "title": "AdGuard Home",
+      "description": "DNS-запросы, заблокированные запросы и статус защиты из AdGuard Home."
+    },
+    "RADARR": {
+      "title": "Radarr",
+      "description": "Очередь фильмов, ближайшие релизы и размер библиотеки из Radarr."
+    },
+    "SONARR": {
+      "title": "Sonarr",
+      "description": "Очередь сериалов, ближайшие эпизоды и размер библиотеки из Sonarr."
+    },
+    "LIDARR": {
+      "title": "Lidarr",
+      "description": "Очередь музыки, ближайшие релизы и размер библиотеки из Lidarr."
+    },
+    "PROWLARR": {
+      "title": "Prowlarr",
+      "description": "Состояние индексаторов и статистика поиска из Prowlarr."
+    },
+    "QBITTORRENT": {
+      "title": "qBittorrent",
+      "description": "Скорости передачи и активные торренты из qBittorrent."
+    },
+    "SEERR": {
+      "title": "Seerr",
+      "description": "Ожидающие запросы на медиа и их количество из Seerr."
+    },
+    "MYSPEED": {
+      "title": "MySpeed",
+      "description": "Последние измерения скорости интернета и средние значения из MySpeed."
     }
   },
 

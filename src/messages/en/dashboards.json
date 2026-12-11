@@ -110,6 +110,38 @@
     "YOUTUBE": {
       "title": "YouTube channel",
       "description": "Latest videos from a YouTube channel."
+    },
+    "ADGUARD": {
+      "title": "AdGuard Home",
+      "description": "DNS queries, blocked requests and protection status from AdGuard Home."
+    },
+    "RADARR": {
+      "title": "Radarr",
+      "description": "Movie queue, upcoming releases and library size from Radarr."
+    },
+    "SONARR": {
+      "title": "Sonarr",
+      "description": "Series queue, upcoming episodes and library size from Sonarr."
+    },
+    "LIDARR": {
+      "title": "Lidarr",
+      "description": "Music queue, upcoming releases and library size from Lidarr."
+    },
+    "PROWLARR": {
+      "title": "Prowlarr",
+      "description": "Indexer health and search statistics from Prowlarr."
+    },
+    "QBITTORRENT": {
+      "title": "qBittorrent",
+      "description": "Transfer speeds and active torrents from qBittorrent."
+    },
+    "SEERR": {
+      "title": "Seerr",
+      "description": "Pending media requests and request counts from Seerr."
+    },
+    "MYSPEED": {
+      "title": "MySpeed",
+      "description": "Latest internet speed tests and averages from MySpeed."
     }
   },
 

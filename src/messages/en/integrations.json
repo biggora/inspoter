@@ -1,0 +1,589 @@
+{
+  "errors": {
+    "CONNECTION_NOT_FOUND": "The connection this widget used no longer exists. Choose another one in the widget settings.",
+    "UNREACHABLE": "Can't reach the app. Check the address and that the app is running.",
+    "TIMEOUT": "The app did not answer in time.",
+    "AUTH_FAILED": "The app rejected the credentials. Check the API key or password.",
+    "BAD_RESPONSE": "The app returned an unexpected response. Check that the address points at the right app.",
+    "HOST_BLOCKED": "This address is not allowed (link-local and cloud metadata addresses are blocked).",
+    "TLS_ERROR": "The TLS certificate could not be verified. Allow self-signed certificates in the connection settings if you trust this app.",
+    "CREDENTIALS_UNAVAILABLE": "The saved credentials cannot be decrypted. Check CREDENTIAL_ENCRYPTION_KEY.",
+    "SSO_REDIRECT": "A login page answered instead of the app — a proxy with SSO (Authentik, Authelia) is in front of it. Let this server through for /api, or add the proxy credentials to the connection."
+  },
+  "emptyState": {
+    "notConfiguredTitle": "No connection chosen",
+    "notConfiguredDescription": "Choose a {app} connection in the widget settings.",
+    "notImplementedTitle": "Coming soon",
+    "notImplementedDescription": "The {app} widget is not available yet. It will show {about}",
+    "errorTitle": "{app} is unavailable",
+    "manageConnections": "Manage connections"
+  },
+  "connectionField": {
+    "label": "Connection",
+    "placeholder": "Choose a connection",
+    "empty": "No {app} connection yet",
+    "manage": "Manage connections"
+  },
+  "connections": {
+    "title": "App connections",
+    "description": "Where your self-hosted apps live and how Inspoter signs in to them. Dashboard widgets use these connections; the credentials are stored encrypted and never shown again.",
+    "addButton": "Add connection",
+    "emptyTitle": "No app connections",
+    "emptyDescription": "Add AdGuard Home, Radarr, qBittorrent or another app to show it on a dashboard.",
+    "backToSettings": "Back to settings",
+    "loadError": "Failed to load app connections.",
+    "headers": {
+      "app": "App",
+      "name": "Name",
+      "address": "Address",
+      "key": "Credentials",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "ok": "Connected",
+      "failed": "Failed",
+      "unchecked": "Not tested"
+    },
+    "statusFailedWithReason": "Failed: {reason}",
+    "testButton": "Test",
+    "testingLabel": "Testing…",
+    "editAria": "Edit connection",
+    "deleteAria": "Delete connection",
+    "testAria": "Test the connection {label}",
+    "testOkToast": "{label}: connection works.",
+    "testOkVersionToast": "{label}: connection works (version {version}).",
+    "testReachedToast": "{label}: the address answers. The credentials are checked by the widget.",
+    "testFailedToast": "{label}: {reason}",
+    "testError": "Failed to test the connection.",
+    "savedToast": "Connection saved",
+    "deletedToast": "Connection deleted",
+    "saveError": "Failed to save the connection.",
+    "deleteError": "Failed to delete the connection.",
+    "encryptionMissing": "Credentials cannot be stored: CREDENTIAL_ENCRYPTION_KEY is not configured on the server.",
+    "deleteConfirmTitle": "Delete {label}?",
+    "deleteConfirmDescription": "Widgets that use this connection will stop showing data until you choose another one.",
+    "deleteButton": "Delete",
+    "deletingLabel": "Deleting…",
+    "cancelButton": "Cancel",
+    "dialog": {
+      "createTitle": "Add connection",
+      "editTitle": "Edit connection",
+      "appLabel": "App",
+      "labelLabel": "Name",
+      "labelPlaceholder": "Living-room NAS",
+      "baseUrlLabel": "Address",
+      "baseUrlHint": "Where the app answers, e.g. {example}. A path prefix is fine if it sits behind a reverse proxy.",
+      "publicUrlLabel": "Public address (optional)",
+      "publicUrlHint": "The address you open in a browser, if it differs from the one above. Used for “open in app” links.",
+      "proxyLegend": "Reverse proxy sign-in (optional)",
+      "proxyHint": "If a proxy with SSO (Authentik, Authelia, Traefik) sits in front of the app and has no bypass for the API, give it a service account. Sent as the Authorization header.",
+      "proxyUsernameLabel": "Proxy username",
+      "proxyPasswordLabel": "Proxy password",
+      "proxyTokenLabel": "Or a bearer token",
+      "proxyTokenHint": "Used instead of the username and password when set.",
+      "proxyKeepHint": "Saved. Leave empty to keep it.",
+      "proxyClearLabel": "Remove the proxy credentials",
+      "apiKeyLabel": "API key",
+      "usernameLabel": "Username",
+      "passwordLabel": "Password",
+      "secretKeepHint": "Saved ({hint}). Leave empty to keep it.",
+      "secretKeepHintNoValue": "Leave empty to keep the saved value.",
+      "optionalHint": "Optional — leave empty if the app runs without a sign-in.",
+      "allowInsecureTlsLabel": "Trust a self-signed certificate",
+      "allowInsecureTlsHint": "For apps on your network with their own certificate. The certificate is not verified.",
+      "saveButton": "Save",
+      "savingLabel": "Saving…",
+      "cancelButton": "Cancel"
+    }
+  },
+  "apps": {
+    "adguard": {
+      "about": "DNS queries, blocked requests and protection status.",
+      "config": {
+        "rangeLabel": "Time range",
+        "rangeHint": "Shorter ranges need AdGuard Home 0.107.72 or newer and cannot exceed its statistics retention.",
+        "range": {
+          "instance": "As configured in AdGuard Home",
+          "24h": "Last 24 hours",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days"
+        },
+        "showGraph": "Show the query graph",
+        "showTopBlocked": "Show top blocked domains",
+        "showTopClients": "Show top clients",
+        "showTopQueried": "Show top queried domains",
+        "limitLabel": "Rows per list"
+      },
+      "stat": {
+        "queries": "Queries",
+        "blocked": "Blocked",
+        "blockedPercent": "Blocked share",
+        "avgTime": "Avg. response"
+      },
+      "blockedOf": "{blocked} of {queries} queries blocked",
+      "breakdown": "Filters {filters} · Safe Browsing {safeBrowsing} · Parental {parental} · Safe Search enforced {safeSearch}",
+      "avgTimeValue": "{ms} ms",
+      "window": {
+        "hours": "{count, plural, one {Last # hour} other {Last # hours}}",
+        "days": "{count, plural, one {Last # day} other {Last # days}}"
+      },
+      "windowFallback": "The chosen range is not available; showing AdGuard Home's own window.",
+      "protection": {
+        "on": "Protection on",
+        "off": "Protection off",
+        "paused": "Paused · resumes in {minutes} min"
+      },
+      "top": {
+        "blocked": "Top blocked",
+        "queried": "Top queried",
+        "clients": "Top clients",
+        "empty": "Nothing yet."
+      },
+      "graph": {
+        "label": "Queries over time. Peak: {queries} queries, {percent} blocked.",
+        "allowed": "Allowed",
+        "blocked": "Blocked"
+      },
+      "statsDisabled": "Statistics are turned off in AdGuard Home.",
+      "noQueries": "No queries in this period yet.",
+      "version": "AdGuard Home {version}",
+      "open": "Open AdGuard Home"
+    },
+    "radarr": {
+      "about": "the movie queue, upcoming releases and library size.",
+      "open": "Open Radarr",
+      "sectionFailed": "Could not load this part.",
+      "sections": {
+        "stats": "Counters",
+        "health": "Health",
+        "queue": "Queue",
+        "upcoming": "Upcoming",
+        "disk": "Disk space"
+      },
+      "stats": {
+        "missing": "Missing",
+        "queued": "Queued",
+        "monitored": "Monitored",
+        "sizeOnDisk": "On disk",
+        "library": "Movies"
+      },
+      "hints": {
+        "missing": "Monitored movies without a file, including ones not released yet.",
+        "queued": "Movies downloading or waiting",
+        "library": "Read from the whole library; refreshed every 30 minutes.",
+        "libraryPending": "Loading…",
+        "attentionWarning": "Some downloads need attention",
+        "attentionError": "Some downloads have errors"
+      },
+      "health": {
+        "ok": "All checks pass",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "notices": "{count, plural, one {# notice} other {# notices}}",
+        "unknown": "Health unknown"
+      },
+      "queue": {
+        "empty": "Nothing downloading",
+        "records": "{count, plural, one {# movie} other {# movies}}",
+        "more": "{count, plural, one {# more movie} other {# more movies}}",
+        "state": {
+          "downloading": "Downloading",
+          "queued": "Queued",
+          "paused": "Paused",
+          "importing": "Importing",
+          "completed": "Completed",
+          "failed": "Failed",
+          "other": "Other"
+        }
+      },
+      "upcoming": {
+        "empty": "Nothing in the next {days, plural, one {# day} other {# days}}",
+        "hasFile": "Downloaded",
+        "kind": {
+          "inCinemas": "In cinemas",
+          "digitalRelease": "Digital",
+          "physicalRelease": "Physical"
+        }
+      },
+      "disk": {
+        "free": "{free} free of {total}"
+      },
+      "config": {
+        "sections": "Sections",
+        "sectionsHint": "At least one section stays on.",
+        "stats": "Counters",
+        "limit": "Rows per list",
+        "daysAhead": "Days ahead (Upcoming)",
+        "showUnmonitored": "Include unmonitored in Upcoming",
+        "releaseTypes": "Release dates in Upcoming",
+        "libraryHint": "Movies, Monitored and On disk read the whole Radarr library; refreshed every 30 minutes."
+      }
+    },
+    "sonarr": {
+      "about": "the series queue, upcoming episodes and library size.",
+      "open": "Open Sonarr",
+      "sectionFailed": "Could not load this part.",
+      "sections": {
+        "stats": "Counters",
+        "health": "Health",
+        "queue": "Queue",
+        "upcoming": "Upcoming",
+        "disk": "Disk space"
+      },
+      "stats": {
+        "missing": "Missing",
+        "queued": "Queued",
+        "monitored": "Monitored",
+        "sizeOnDisk": "On disk",
+        "library": "Series"
+      },
+      "hints": {
+        "missing": "Aired, monitored episodes without a file, specials included.",
+        "queued": "Episodes downloading or waiting",
+        "library": "Read from the whole library; refreshed every 30 minutes.",
+        "libraryPending": "Loading…",
+        "attentionWarning": "Some downloads need attention",
+        "attentionError": "Some downloads have errors"
+      },
+      "health": {
+        "ok": "All checks pass",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "notices": "{count, plural, one {# notice} other {# notices}}",
+        "unknown": "Health unknown"
+      },
+      "queue": {
+        "empty": "Nothing downloading",
+        "records": "{count, plural, one {# episode} other {# episodes}}",
+        "more": "{count, plural, one {# more episode} other {# more episodes}}",
+        "state": {
+          "downloading": "Downloading",
+          "queued": "Queued",
+          "paused": "Paused",
+          "importing": "Importing",
+          "completed": "Completed",
+          "failed": "Failed",
+          "other": "Other"
+        }
+      },
+      "upcoming": {
+        "empty": "Nothing in the next {days, plural, one {# day} other {# days}}",
+        "hasFile": "Downloaded",
+        "kind": {
+          "airDate": "Airs"
+        }
+      },
+      "disk": {
+        "free": "{free} free of {total}"
+      },
+      "config": {
+        "sections": "Sections",
+        "sectionsHint": "At least one section stays on.",
+        "stats": "Counters",
+        "limit": "Rows per list",
+        "daysAhead": "Days ahead (Upcoming)",
+        "showUnmonitored": "Include unmonitored in Upcoming",
+        "releaseTypes": "Release dates in Upcoming",
+        "libraryHint": "Series, Monitored and On disk read the whole Sonarr library; refreshed every 30 minutes."
+      }
+    },
+    "lidarr": {
+      "about": "the music queue, upcoming releases and library size.",
+      "open": "Open Lidarr",
+      "sectionFailed": "Could not load this part.",
+      "sections": {
+        "stats": "Counters",
+        "health": "Health",
+        "queue": "Queue",
+        "upcoming": "Upcoming",
+        "disk": "Disk space"
+      },
+      "stats": {
+        "missing": "Missing",
+        "queued": "Queued",
+        "monitored": "Monitored",
+        "sizeOnDisk": "On disk",
+        "library": "Artists"
+      },
+      "hints": {
+        "missing": "Released albums where at least one track has no file.",
+        "queued": "Albums downloading or waiting",
+        "library": "Read from the whole library; refreshed every 30 minutes.",
+        "libraryPending": "Loading…",
+        "attentionWarning": "Some downloads need attention",
+        "attentionError": "Some downloads have errors"
+      },
+      "health": {
+        "ok": "All checks pass",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "notices": "{count, plural, one {# notice} other {# notices}}",
+        "unknown": "Health unknown"
+      },
+      "queue": {
+        "empty": "Nothing downloading",
+        "records": "{count, plural, one {# album} other {# albums}}",
+        "more": "{count, plural, one {# more album} other {# more albums}}",
+        "state": {
+          "downloading": "Downloading",
+          "queued": "Queued",
+          "paused": "Paused",
+          "importing": "Importing",
+          "completed": "Completed",
+          "failed": "Failed",
+          "other": "Other"
+        }
+      },
+      "upcoming": {
+        "empty": "Nothing in the next {days, plural, one {# day} other {# days}}",
+        "hasFile": "Downloaded",
+        "kind": {
+          "releaseDate": "Release"
+        }
+      },
+      "disk": {
+        "free": "{free} free of {total}"
+      },
+      "config": {
+        "sections": "Sections",
+        "sectionsHint": "At least one section stays on.",
+        "stats": "Counters",
+        "limit": "Rows per list",
+        "daysAhead": "Days ahead (Upcoming)",
+        "showUnmonitored": "Include unmonitored in Upcoming",
+        "releaseTypes": "Release dates in Upcoming",
+        "libraryHint": "Artists, Monitored and On disk read the whole Lidarr library; refreshed every 30 minutes."
+      }
+    },
+    "prowlarr": {
+      "about": "indexer health and search statistics.",
+      "enabledLabel": "enabled",
+      "failing": "{count, plural, one {# failing} other {# failing}}",
+      "allHealthy": "All healthy",
+      "queries": "Queries",
+      "grabs": "Grabs",
+      "failedQueries": "Failed queries",
+      "window": {
+        "24h": "24 h",
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "all time"
+      },
+      "statsUnavailable": "Search statistics unavailable",
+      "healthUnavailable": "Health checks unavailable",
+      "healthIssues": "{count, plural, one {# health issue} other {# health issues}}",
+      "empty": "No indexers are configured in Prowlarr.",
+      "more": "{count, plural, one {and # more} other {and # more}}",
+      "state": {
+        "healthy": "Healthy",
+        "failing": "Failing",
+        "disabled": "Disabled"
+      },
+      "privacy": {
+        "public": "Public",
+        "semiPrivate": "Semi-private",
+        "private": "Private",
+        "unknown": "Unknown access"
+      },
+      "protocol": {
+        "torrent": "Torrent",
+        "usenet": "Usenet",
+        "unknown": "Unknown"
+      },
+      "blockedUntil": "Blocked until {time}",
+      "responseTime": "{ms} ms",
+      "failureRate": "{rate} failed",
+      "rowStats": "{queries} / {grabs}",
+      "rowStatsTitle": "Queries / grabs",
+      "openApp": "Open Prowlarr",
+      "version": "v{version}",
+      "config": {
+        "indexerList": "Indexer list",
+        "indexerListOption": {
+          "none": "Hide",
+          "attention": "Only failing and disabled",
+          "all": "All indexers"
+        },
+        "limit": "Indexers shown",
+        "showStats": "Show search statistics",
+        "statsWindow": "Statistics period",
+        "statsWindowOption": {
+          "24h": "Last 24 hours",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days",
+          "all": "All time"
+        },
+        "showHealth": "Show health warnings"
+      }
+    },
+    "qbittorrent": {
+      "about": "transfer speeds and active torrents.",
+      "download": "Download",
+      "upload": "Upload",
+      "limit": "Limit {value}",
+      "altSpeed": "Alternative speed",
+      "counts": {
+        "downloading": "{count} downloading",
+        "seeding": "{count} seeding",
+        "paused": "{count} stopped",
+        "errored": "{count, plural, one {# with errors} other {# with errors}}"
+      },
+      "group": {
+        "downloading": "Downloading",
+        "stalledDownload": "Stalled",
+        "queuedDownload": "Queued",
+        "checkingDownload": "Checking",
+        "seeding": "Seeding",
+        "stalledUpload": "Seeding, idle",
+        "queuedUpload": "Queued for seeding",
+        "checkingUpload": "Checking",
+        "checking": "Checking",
+        "paused": "Stopped",
+        "error": "Error",
+        "moving": "Moving",
+        "unknown": "Unknown"
+      },
+      "eta": {
+        "days": "{days}d {hours}h",
+        "hours": "{hours}h {minutes}m",
+        "minutes": "{minutes}m",
+        "seconds": "{seconds}s"
+      },
+      "etaLabel": "ETA {eta}",
+      "ratioLabel": "ratio {ratio}",
+      "emptyFilter": "No torrents match the filter.",
+      "emptyLibrary": "qBittorrent has no torrents yet.",
+      "more": "+{count} more",
+      "footer": {
+        "ratio": "Global ratio",
+        "freeSpace": "Free space",
+        "session": "This session",
+        "allTime": "All time",
+        "connection": "Connection"
+      },
+      "connection": {
+        "connected": "Connected",
+        "firewalled": "Firewalled",
+        "disconnected": "Disconnected"
+      },
+      "open": "Open qBittorrent",
+      "config": {
+        "showTorrents": "Show the torrent list",
+        "filter": "Torrents in the list",
+        "filterOption": {
+          "all": "All",
+          "downloading": "Downloading",
+          "seeding": "Seeding",
+          "paused": "Stopped",
+          "errored": "With errors",
+          "active": "Transferring now"
+        },
+        "sort": "Sort by",
+        "sortOption": {
+          "speed": "Speed",
+          "progress": "Progress",
+          "eta": "Time left",
+          "added": "Date added",
+          "ratio": "Ratio",
+          "size": "Size",
+          "name": "Name"
+        },
+        "descending": "Descending order",
+        "hideCompleted": "Hide completed torrents",
+        "hideCompletedHint": "The counts above the list still include them.",
+        "limit": "Rows in the list",
+        "showFooter": "Show ratio, free space and totals"
+      }
+    },
+    "seerr": {
+      "about": "pending media requests and request counts.",
+      "count": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "processing": "Processing",
+        "available": "Available",
+        "completed": "Completed",
+        "declined": "Declined",
+        "total": "Total",
+        "movie": "Movies",
+        "tv": "Series"
+      },
+      "issuesOpen": "Open issues",
+      "badge": {
+        "pending": "Pending",
+        "declined": "Declined",
+        "failed": "Failed",
+        "downloading": "Downloading",
+        "processing": "Processing",
+        "partial": "Partly available",
+        "available": "Available",
+        "approved": "Approved",
+        "removed": "Removed",
+        "unknown": "Unknown"
+      },
+      "is4k": "4K",
+      "requestedBy": "by {name}",
+      "untitledMovie": "Movie #{id}",
+      "untitledSeries": "Series #{id}",
+      "empty": "No requests match this filter.",
+      "requestsUnavailable": "Requests unavailable.",
+      "countsUnavailable": "Counts unavailable.",
+      "nothingSelected": "Nothing to show. Choose counts or recent requests in the widget settings.",
+      "moreCount": "{count, plural, one {and # more} other {and # more}}",
+      "adminKeyNotice": "The Seerr API key is an administrator key: everyone who can view this dashboard will see all users' requests.",
+      "countsLabel": "Counts to show",
+      "showIssuesLabel": "Show open issues",
+      "showRequestsLabel": "Show recent requests",
+      "statusFilterLabel": "Status filter",
+      "sortLabel": "Sort by",
+      "limitLabel": "Requests to show",
+      "limitHint": "Up to {max}; each new title costs one request to Seerr.",
+      "showPostersLabel": "Show posters",
+      "showRequesterLabel": "Show who requested",
+      "filter": {
+        "all": "All",
+        "pending": "Pending",
+        "unavailable": "Not yet available",
+        "approved": "Approved",
+        "processing": "Processing",
+        "available": "Available",
+        "failed": "Failed"
+      },
+      "sort": {
+        "added": "Date requested",
+        "modified": "Last changed"
+      }
+    },
+    "myspeed": {
+      "about": "the latest internet speed tests and averages.",
+      "download": "Download",
+      "upload": "Upload",
+      "ping": "Ping",
+      "unitMbit": "Mbit/s",
+      "unitGbit": "Gbit/s",
+      "unitMs": "ms",
+      "noTests": "No speed tests have run yet.",
+      "lastTest": "Tested {time}",
+      "lastFailed": "Last test failed",
+      "running": "Test running",
+      "paused": "Paused",
+      "average": "Average",
+      "averagesCaption": "Average speeds over the last 24 hours, 7 days and 30 days",
+      "range24h": "24 h",
+      "range7d": "7 d",
+      "range30d": "30 d",
+      "coverageDays": "{count} d",
+      "coverageHours": "{count} h",
+      "coverageNote": "based on the tests of the last {span}",
+      "failedIn": "{count, plural, one {# failed test} other {# failed tests}} in {range}",
+      "historyDownload": "Download speed over {range}",
+      "historyUpload": "Upload speed over {range}",
+      "historyTooShort": "Not enough tests for a chart yet.",
+      "openApp": "Open MySpeed",
+      "showChartLabel": "Show the history chart",
+      "showChartHint": "Download and upload over the chosen range, when the tile is wide enough.",
+      "rangeLabel": "Chart range"
+    }
+  }
+}

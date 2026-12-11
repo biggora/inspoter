@@ -65,5 +65,6 @@
   "loadError": "Failed to load activity log.",
   "emptyTitle": "No records",
   "emptyDescription": "User actions will be automatically recorded here.",
-  "emptyFilteredDescription": "No records match the selected filters."
+  "emptyFilteredDescription": "No records match the selected filters.",
+  "entityAppConnection": "App connection"
 }

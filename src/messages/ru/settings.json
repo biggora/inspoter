@@ -267,5 +267,7 @@
   "embeddingStatusERROR": "Ошибка",
   "embeddingProfileSavedToast": "Embedding-профиль включён",
   "embeddingProfileDisabledToast": "Embedding-профиль отключён",
-  "embeddingProfileSaveError": "Не удалось обновить embedding-профиль."
+  "embeddingProfileSaveError": "Не удалось обновить embedding-профиль.",
+  "appConnectionsTitle": "Подключения приложений",
+  "appConnectionsCardDescription": "Адреса и учётные данные AdGuard Home, Radarr, qBittorrent и других self-hosted приложений"
 }
