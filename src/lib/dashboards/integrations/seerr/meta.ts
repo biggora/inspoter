@@ -11,7 +11,7 @@ export const seerrMeta: AppMeta = {
   auth: "apiKey",
   authOptional: false,
   exampleUrl: "http://192.168.1.10:5055",
-  implemented: false,
+  implemented: true,
   defaultSize: { w: 4, h: 4 },
   minSize: { w: 3, h: 2 },
 };
