@@ -15,6 +15,21 @@ import { INTEGRATION_APPS } from "@/lib/dashboards/integrations/meta";
 
 type IntegrationKind = (typeof INTEGRATION_APPS)[number];
 
+/**
+ * Hard ceiling for one widget. `resolveWidgetData` waits for every widget with
+ * `Promise.all`, so a slow app (a chain of calls, each within its own 8 s
+ * timeout) must not hold the whole dashboard; the tile shows TIMEOUT instead.
+ */
+export const WIDGET_DEADLINE_MS = 12_000;
+
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new IntegrationError("TIMEOUT")), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
 export function isIntegrationKind(
   kind: DashboardWidget["kind"],
 ): kind is IntegrationKind {
@@ -41,9 +56,12 @@ export async function resolveIntegrationWidget(
     throw new IntegrationError("CONNECTION_NOT_FOUND");
   }
 
-  const data = await INTEGRATION_MODULES[kind].resolve(
-    createConnectionClient(connection),
-    config as never,
+  const data = await withDeadline(
+    INTEGRATION_MODULES[kind].resolve(
+      createConnectionClient(connection),
+      config as never,
+    ),
+    WIDGET_DEADLINE_MS,
   );
   return { kind, data } as WidgetPayload;
 }

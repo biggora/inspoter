@@ -35,6 +35,8 @@ export interface TtlCache<T> {
 export interface TtlCacheOptions {
   successTtlMs: number;
   errorTtlMs: number;
+  /** Optional per-error freshness (e.g. remember a rejected login for longer). */
+  errorTtlFor?: (error: Error) => number | undefined;
   /** Whether a failed load is remembered; others are rethrown uncached. */
   cacheError: (error: unknown) => error is Error;
   maxEntries?: number;
@@ -43,6 +45,7 @@ export interface TtlCacheOptions {
 export function createTtlCache<T>({
   successTtlMs,
   errorTtlMs,
+  errorTtlFor,
   cacheError,
   maxEntries = DEFAULT_MAX_ENTRIES,
 }: TtlCacheOptions): TtlCache<T> {
@@ -86,7 +89,9 @@ export function createTtlCache<T>({
               remember(key, {
                 ok: false,
                 error,
-                expiresAt: Date.now() + (ttl?.errorTtlMs ?? errorTtlMs),
+                expiresAt:
+                  Date.now() +
+                  (ttl?.errorTtlMs ?? errorTtlFor?.(error) ?? errorTtlMs),
               });
             }
             throw error;

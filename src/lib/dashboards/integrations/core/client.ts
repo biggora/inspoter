@@ -1,6 +1,9 @@
 import type { AppIntegration } from "@/generated/prisma/client";
 import { createTtlCache, type TtlOverride } from "@/lib/dashboards/ttl-cache";
-import { IntegrationError } from "@/lib/dashboards/integrations/core/errors";
+import {
+  IntegrationError,
+  type IntegrationErrorCode,
+} from "@/lib/dashboards/integrations/core/errors";
 import type { ConnectionSecret } from "@/lib/dashboards/integrations/core/meta";
 import {
   clearAllSessions,
@@ -66,9 +69,25 @@ export interface ConnectionClient {
 export const DEFAULT_SUCCESS_TTL_MS = 20_000;
 export const DEFAULT_ERROR_TTL_MS = 10_000;
 
+/**
+ * How long a failure is remembered, by code. A rejected login is remembered
+ * for long: qBittorrent and AdGuard Home ban the caller's IP after a handful of
+ * bad attempts, so retrying every minute would turn one typo into a lockout.
+ * Editing or re-testing the connection starts clean (new revision, cache
+ * invalidated), so the long window never outlives the fix.
+ */
+export const ERROR_TTL_MS: Partial<Record<IntegrationErrorCode, number>> = {
+  AUTH_FAILED: 10 * 60_000,
+  CREDENTIALS_UNAVAILABLE: 60_000,
+  HOST_BLOCKED: 60_000,
+  TLS_ERROR: 60_000,
+};
+
 const cache = createTtlCache<unknown>({
   successTtlMs: DEFAULT_SUCCESS_TTL_MS,
   errorTtlMs: DEFAULT_ERROR_TTL_MS,
+  errorTtlFor: (error) =>
+    error instanceof IntegrationError ? ERROR_TTL_MS[error.code] : undefined,
   cacheError: (error): error is IntegrationError =>
     error instanceof IntegrationError,
 });
