@@ -366,6 +366,7 @@ export function AppConnectionDialog({
                     ? tDialog("proxyKeepHint")
                     : tDialog("proxyTokenHint")}
                 </FieldDescription>
+                <FieldError>{errors.proxyToken}</FieldError>
               </Field>
               {existing?.proxyAuth && (
                 <Field orientation="horizontal">

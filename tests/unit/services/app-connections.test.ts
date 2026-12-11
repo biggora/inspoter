@@ -161,6 +161,21 @@ describe("app-connections service", () => {
     });
   });
 
+  it("refuses to add a proxy credential to an app that signs in with Authorization", async () => {
+    rows.clear();
+    const { id } = await service.create("ws-1", {
+      app: "ADGUARD" as never,
+      label: "DNS",
+      baseUrl: "http://dns.lan",
+      username: "u",
+      password: "p",
+      allowInsecureTls: false,
+    });
+    await expect(
+      service.update("ws-1", id, { proxyToken: "tok" }),
+    ).rejects.toMatchObject({ field: "proxyToken", reason: "conflict" });
+  });
+
   it("refuses a half proxy credential on update", async () => {
     const { id } = await service.create("ws-1", input);
     await expect(

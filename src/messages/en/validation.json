@@ -199,6 +199,7 @@
     "usernameRequired": "Enter the username.",
     "passwordRequired": "Enter the password.",
     "proxyUsernameRequired": "Enter the proxy username.",
-    "proxyPasswordRequired": "Enter the proxy password."
+    "proxyPasswordRequired": "Enter the proxy password.",
+    "proxyConflict": "The app's own sign-in uses the Authorization header, so it cannot be combined with a proxy credential. Use a bypass route for the API in the proxy instead."
   }
 }

@@ -172,9 +172,10 @@ maxBytes?, acceptStatus? }`. The base URL's path prefix is kept (an app behind
   `proxyPassword` → Basic, or `proxyToken` → Bearer; secret fields of the
   encrypted blob, `ConnectionSecret`). The connection client adds it as
   `Authorization` to **every** request automatically, so it works for apps that
-  authenticate with `X-Api-Key`. An `Authorization` header a per-app client sets
-  itself (AdGuard Home's Basic auth) replaces it — such an app cannot also pass a
-  proxy credential. No Authentik-specific flow exists; it is just that header.
+  authenticate with `X-Api-Key`. An app whose own credential is also sent as `Authorization` (AdGuard Home's
+  Basic auth) sets `usesAuthorizationHeader: true` in its `meta.ts`: the connection
+  form and the API then **reject** a proxy credential next to the app's own one
+  (`proxyConflict` validation error) instead of letting one overwrite the other. No Authentik-specific flow exists; it is just that header.
   Apps that need no credentials of their own set `authOptional: true` in `meta.ts`
   (qBittorrent and MySpeed behind a trusted proxy; the proxy credential or a
   bypass route does the gating).
