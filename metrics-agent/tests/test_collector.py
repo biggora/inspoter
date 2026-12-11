@@ -28,7 +28,10 @@ class CollectorTests(unittest.TestCase):
         self._orig_host_root_probe = collector.HOST_ROOT_PROBE
         self._orig_server_ips = list(collector.SERVER_IPS)
         self._orig_sample_interval = collector.CPU_SAMPLE_INTERVAL
+        self._orig_host_sys = collector.HOST_SYS
 
+        # Keep the test independent of the sensors of the machine running it.
+        collector.HOST_SYS = os.path.join(os.path.dirname(FIXTURES_DIR), "sys", "empty")
         collector.HOST_PROC = FIXTURES_DIR
         collector.HOST_ROOT_PROBE = "/host/rootfs-probe"
         collector.SERVER_IPS = ["203.0.113.20", "2001:db8::1"]
@@ -51,12 +54,13 @@ class CollectorTests(unittest.TestCase):
         collector.HOST_ROOT_PROBE = self._orig_host_root_probe
         collector.SERVER_IPS = self._orig_server_ips
         collector.CPU_SAMPLE_INTERVAL = self._orig_sample_interval
+        collector.HOST_SYS = self._orig_host_sys
 
     def test_collector_complete_host_payload(self):
         payload = collector.collect_metrics()
 
         self.assertEqual(payload["schemaVersion"], 1)
-        self.assertEqual(payload["agentVersion"], "0.1.0")
+        self.assertEqual(payload["agentVersion"], "0.2.0")
         self.assertTrue(payload["capturedAt"].endswith("Z"))
         self.assertEqual(payload["hostname"], "test-host-01")
         self.assertEqual(payload["ips"], ["203.0.113.20", "2001:db8::1"])

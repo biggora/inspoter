@@ -29,9 +29,47 @@ ghcr.io/biggora/inspoter-metrics-agent:<tag>
 | Uptime seconds                    | First field of `/host/proc/uptime`                                              |
 | Hostname                          | `/host/proc/sys/kernel/hostname`, falling back to the container hostname        |
 | IP addresses                      | The configured `SERVER_IPS` value — never guessed from Docker interfaces        |
+| Temperature (optional)            | CPU package temperature from `/sys/class/hwmon` or `/sys/class/thermal`, in °C  |
 
 Nothing else is read: no process list, no containers, no services, no network
 counters.
+
+### Temperature
+
+CPU temperature is **optional**. When no usable sensor is readable, the
+`temperature` key is omitted from the payload entirely (not sent as `null`), and
+the payload is identical to what agent 0.1.0 sent.
+
+Sources, in order:
+
+1. `<HOST_SYS>/class/hwmon/hwmon*/` whose `name` is `coretemp`, `k10temp`,
+   `zenpower`, `cpu_thermal`, `soc_thermal`, `cpu-thermal`, `armada_thermal` or
+   `bcm2835_thermal`. The input labelled `Package id 0` (Intel) or `Tctl` /
+   `Tdie` (AMD) is used; without such a label, the maximum of the chip's
+   `temp*_input` files.
+2. Fallback: `<HOST_SYS>/class/thermal/thermal_zone*/` whose `type` is
+   `x86_pkg_temp`, `cpu-thermal`, `cpu_thermal`, `soc_thermal`, `CPU` or
+   `k10temp` (the `temp` file).
+
+Values are millidegrees Celsius, rounded to one decimal. Readings outside
+1–149 °C are discarded as implausible. Unreadable or malformed sysfs files are
+skipped; temperature can never make a snapshot fail. If no sensor is found, one
+`INFO` line is logged at the first snapshot and nothing more.
+
+**No new mount is needed, and `compose.yml` is unchanged.** Docker mounts the
+host's `/sys` read-only inside every normal container, so the agent reads the
+container's own `/sys` (`HOST_SYS`, default `/sys`). Do not bind-mount
+`/sys/class/hwmon` on its own: its entries are symlinks into `/sys/devices` and
+would dangle. Most VPS guests and LXC/gVisor-style sandboxes expose no CPU
+sensor, so on those hosts the metric is simply absent.
+
+**Older dashboards.** A dashboard that predates this field validates the payload
+strictly and answers `400 INVALID_PAYLOAD`. When a push that carried
+`temperature` gets a 400, the agent immediately resends the same snapshot
+without it. If that is accepted, it logs
+`dashboard rejected temperature field; sending without it` once and stops
+attaching temperature until the container restarts. A 400 on a payload without
+temperature is handled as before.
 
 ## Requirements
 
@@ -100,7 +138,7 @@ docker compose logs -f
 A healthy first run logs the startup line, then a push result:
 
 ```text
-2026-07-25T09:15:00Z INFO metrics agent starting (version=0.1.0, interval=60s, ip_count=2)
+2026-07-25T09:15:00Z INFO metrics agent starting (version=0.2.0, interval=60s, ip_count=2)
 2026-07-25T09:15:01Z INFO metrics push succeeded (2xx)
 2026-07-25T09:15:01Z INFO server enrolled; switching to steady-state interval
 ```
@@ -123,6 +161,7 @@ before any network request is made.
 | `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side. |
 | `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                            |
 | `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                          |
+| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).   |
 | `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                |
 
 The bundled `compose.yml` passes `METRICS_ENDPOINT`, `METRICS_TOKEN`,
@@ -258,7 +297,7 @@ token. Body (schema version 1):
 ```json
 {
   "schemaVersion": 1,
-  "agentVersion": "0.1.0",
+  "agentVersion": "0.2.0",
   "capturedAt": "2026-07-25T09:15:00Z",
   "hostname": "web-prod-01",
   "ips": ["203.0.113.20", "2001:db8:1234::20"],
@@ -279,9 +318,15 @@ token. Body (schema version 1):
     "totalBytes": 171798691840,
     "availableBytes": 112742891520
   },
-  "uptimeSeconds": 348120
+  "uptimeSeconds": 348120,
+  "temperature": {
+    "cpuCelsius": 54.0
+  }
 }
 ```
+
+`temperature` is optional and is omitted entirely (never `null`) when the host
+has no readable CPU sensor.
 
 Server-side limits: body at most 16 KiB, at most 16 unique IPs, `capturedAt`
 must be valid UTC and no more than five minutes ahead of dashboard time. A
@@ -331,7 +376,8 @@ inside both, leaving room for restarts and manual retries.
   namespace, no Docker socket, no inbound port.
 - Only five individual `/proc` files are mounted read-only
   (`stat`, `meminfo`, `loadavg`, `uptime`, `sys/kernel/hostname`) plus the empty
-  probe directory. Neither all of `/proc` nor `/` is mounted.
+  probe directory. Neither all of `/proc` nor `/` is mounted. Temperature is
+  read, never written, from the container's own read-only `/sys`.
 - TLS certificate verification is on by default (`ssl.create_default_context()`),
   and a non-HTTPS endpoint is refused at startup.
 - The bearer token and the payload body are never logged.
