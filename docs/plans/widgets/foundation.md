@@ -177,7 +177,12 @@ maxBytes?, acceptStatus? }`. The base URL's path prefix is kept (an app behind
   an hour after 5 bad logins and AdGuard Home for 15 minutes after 5 bad Basic
   attempts**, so a wrong password must not be retried every poll. Saving or
   re-testing the connection drops the cache, so the long window never outlives
-  the fix. Cache the _shared_ upstream document under one resource and apply
+  the fix. On top of that, **one rejected login on a connection stops every
+  further cached read and every `session.ensure` login on it** (`core/auth-latch.ts`,
+  10 min) — a resolver that reads three resources with a wrong password makes
+  one failed attempt, not three. This only covers calls made through
+  `client.cached` / `client.session`; a bare `client.request` loop is on you.
+  Cache the _shared_ upstream document under one resource and apply
   per-widget config (limits, filters) after it, so two widgets cost one call.
 - **Session** — `client.session.ensure(login, ttlMs)` returns the live session,
   running `login()` once for any number of concurrent callers. On a
@@ -265,6 +270,9 @@ Copy `reference-app/` and change:
    `vi.mock("@/lib/services/app-connections")` (`getResolved`), `vi.mock("@/lib/db")`.
    Do **not** mock `core/*` or `integrationFetch` — the point is to prove the
    real chain: connection → fetch → cache → payload → error code.
+   **When you copy `reference-app/`, delete its registry mock and fake app**:
+   the reference swaps the registry for its stand-in, so a copy that keeps the
+   mock never exercises your own `schema.ts` and registration.
 3. Per app, prove at least: payload shape from the fixture; request path/query/
    headers (auth, base-path prefix); one upstream call for two widgets;
    `AUTH_FAILED`, `UNREACHABLE`, `BAD_RESPONSE` mapping; probe result; and any
@@ -288,7 +296,7 @@ These came up in the per-app research and are **not** in the foundation:
   proposes (owned by the first session that needs it): a route
   `/api/dashboards/widget-images/<source>/…` that fetches a fixed host or a
   connection's own path from an allow-list through `integrationFetch`
-  (`maxBytes` up to 16 MB is supported), `nosniff`, long `Cache-Control`.
+  (`maxBytes` up to 16 MB; `response.bytes` is the raw body), `nosniff`, long `Cache-Control`.
   Payloads carry only the relative path.
 - **Redirect surfacing.** A cross-origin redirect drops credentials and is
   followed; there is no dedicated `REDIRECTED` code (it appears as

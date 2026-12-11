@@ -8,6 +8,11 @@
 // connection's address or credentials starts a fresh session without anyone
 // having to remember to invalidate.
 
+import {
+  assertNotLatched,
+  guardAuth,
+} from "@/lib/dashboards/integrations/core/auth-latch";
+
 interface StoredSession {
   value: string;
   expiresAt: number;
@@ -55,9 +60,12 @@ export function createSessionHandle(key: string): SessionHandle {
     async ensure(login, ttlMs) {
       const live = get();
       if (live !== null) return live;
+      // A login the app already refused is not repeated: it would count toward
+      // the app's ban threshold.
+      assertNotLatched(key);
       const pending = logins.get(key);
       if (pending) return pending;
-      const attempt = login()
+      const attempt = guardAuth(key, login)
         .then((value) => {
           sessions.set(key, { value, expiresAt: Date.now() + ttlMs });
           return value;

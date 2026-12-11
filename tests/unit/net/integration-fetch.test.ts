@@ -84,6 +84,15 @@ describe("integrationFetch", () => {
     expect(response.finalUrl.href).toBe(`${BASE}/api`);
   });
 
+  it("exposes the raw bytes for binary answers", async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+    fetchMock.mockResolvedValue(new Response(png));
+
+    const response = await integrationFetch({ ...base, path: "/poster.png" });
+
+    expect(response.bytes.equals(png)).toBe(true);
+  });
+
   it("sends caller headers, a JSON body and manual redirects", async () => {
     fetchMock.mockResolvedValue(new Response("{}"));
 

@@ -63,6 +63,8 @@ export interface IntegrationResponse {
   status: number;
   headers: Headers;
   text: string;
+  /** The raw body (images and other binary answers). */
+  bytes: Buffer;
   /** Every Set-Cookie header, unparsed. */
   setCookies: string[];
   finalUrl: URL;
@@ -196,6 +198,7 @@ export async function integrationFetch(
     status: response.status,
     headers: response.headers,
     text,
+    bytes,
     setCookies: response.headers.getSetCookie(),
     finalUrl,
     json<T>() {

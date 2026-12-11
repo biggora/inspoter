@@ -1,6 +1,11 @@
 import type { AppIntegration } from "@/generated/prisma/client";
 import { createTtlCache, type TtlOverride } from "@/lib/dashboards/ttl-cache";
 import {
+  clearAllAuthLatches,
+  clearAuthLatches,
+  guardAuth,
+} from "@/lib/dashboards/integrations/core/auth-latch";
+import {
   IntegrationError,
   type IntegrationErrorCode,
 } from "@/lib/dashboards/integrations/core/errors";
@@ -97,6 +102,7 @@ const cache = createTtlCache<unknown>({
 export function createConnectionClient(
   connection: ResolvedConnection,
 ): ConnectionClient {
+  const latchKey = sessionKey(connection.id, connection.revision);
   const request = (req: ClientRequest) =>
     integrationFetch({
       ...req,
@@ -111,15 +117,12 @@ export function createConnectionClient(
       return (await request(req)).json<T>();
     },
     cached<T>(resource: string, load: () => Promise<T>, ttl?: TtlOverride) {
-      return cache.get(
-        `${connection.id}:${connection.revision}:${resource}`,
-        load,
-        ttl,
+      // A rejected login anywhere on this connection stops every read of it.
+      return guardAuth(latchKey, () =>
+        cache.get(`${latchKey}:${resource}`, load, ttl),
       ) as Promise<T>;
     },
-    session: createSessionHandle(
-      sessionKey(connection.id, connection.revision),
-    ),
+    session: createSessionHandle(latchKey),
   };
 }
 
@@ -127,10 +130,12 @@ export function createConnectionClient(
 export function invalidateConnection(connectionId: string): void {
   cache.deletePrefix(`${connectionId}:`);
   clearConnectionSessions(connectionId);
+  clearAuthLatches(connectionId);
 }
 
 /** Exposed for tests — the cache and session store are process-global. */
 export function clearIntegrationState(): void {
   cache.clear();
   clearAllSessions();
+  clearAllAuthLatches();
 }

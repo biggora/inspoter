@@ -89,25 +89,58 @@ describe("connection client cache", () => {
 
   it("caches a typed failure briefly and a rejected login for long", async () => {
     const client = createConnectionClient(connection());
+    const rejected = createConnectionClient(connection({ id: "conn-2" }));
     const unreachable = vi
       .fn()
       .mockRejectedValue(new IntegrationError("UNREACHABLE"));
     const auth = vi.fn().mockRejectedValue(new IntegrationError("AUTH_FAILED"));
 
     await expect(client.cached("u", unreachable)).rejects.toThrow();
-    await expect(client.cached("a", auth)).rejects.toThrow();
+    await expect(rejected.cached("a", auth)).rejects.toThrow();
     await expect(client.cached("u", unreachable)).rejects.toThrow();
     expect(unreachable).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(10_001);
     await expect(client.cached("u", unreachable)).rejects.toThrow();
-    await expect(client.cached("a", auth)).rejects.toThrow();
+    await expect(rejected.cached("a", auth)).rejects.toThrow();
     expect(unreachable).toHaveBeenCalledTimes(2);
     expect(auth).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(ERROR_TTL_MS.AUTH_FAILED!);
-    await expect(client.cached("a", auth)).rejects.toThrow();
+    await expect(rejected.cached("a", auth)).rejects.toThrow();
     expect(auth).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops every read of a connection after one rejected login", async () => {
+    const client = createConnectionClient(connection());
+    const rejected = vi
+      .fn()
+      .mockRejectedValue(new IntegrationError("AUTH_FAILED"));
+    const other = vi.fn().mockResolvedValue(1);
+
+    await expect(client.cached("queue", rejected)).rejects.toThrow();
+    // A different resource of the same connection makes no upstream call: a
+    // wrong password must cost one attempt, not one per resource.
+    await expect(client.cached("status", other)).rejects.toMatchObject({
+      code: "AUTH_FAILED",
+    });
+    expect(other).not.toHaveBeenCalled();
+
+    // Another connection, or the same one after an edit, is unaffected.
+    await createConnectionClient(connection({ id: "conn-2" })).cached(
+      "a",
+      other,
+    );
+    await createConnectionClient(connection({ revision: 2 })).cached(
+      "a",
+      other,
+    );
+    expect(other).toHaveBeenCalledTimes(2);
+
+    // Re-testing the connection clears it.
+    invalidateConnection("conn-1");
+    await client.cached("status", other);
+    expect(other).toHaveBeenCalledTimes(3);
   });
 
   it("does not cache an unexpected (non-integration) failure", async () => {
@@ -147,16 +180,33 @@ describe("connection session", () => {
     expect(login).toHaveBeenCalledTimes(2);
   });
 
-  it("does not store a session when the login fails, and lets the next call retry", async () => {
+  it("does not store a session when the login fails, and lets a transient failure retry", async () => {
     const client = createConnectionClient(connection());
     const login = vi
       .fn()
-      .mockRejectedValueOnce(new IntegrationError("AUTH_FAILED"))
+      .mockRejectedValueOnce(new IntegrationError("UNREACHABLE"))
       .mockResolvedValueOnce("SID-2");
 
     await expect(client.session.ensure(login, 1_000)).rejects.toThrow();
     expect(client.session.get()).toBeNull();
     await expect(client.session.ensure(login, 1_000)).resolves.toBe("SID-2");
+  });
+
+  it("does not repeat a login the app refused, nor let reads bypass it", async () => {
+    const client = createConnectionClient(connection());
+    const login = vi
+      .fn()
+      .mockRejectedValue(new IntegrationError("AUTH_FAILED"));
+    const read = vi.fn().mockResolvedValue(1);
+
+    await expect(client.session.ensure(login, 1_000)).rejects.toThrow();
+    await expect(client.session.ensure(login, 1_000)).rejects.toMatchObject({
+      code: "AUTH_FAILED",
+    });
+    await expect(client.cached("queue", read)).rejects.toThrow();
+
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("isolates sessions per connection and per revision", () => {
