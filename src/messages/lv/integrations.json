@@ -507,7 +507,34 @@
       }
     },
     "myspeed": {
-      "about": "jaunākie interneta ātruma testi un vidējie rādītāji."
+      "about": "jaunākie interneta ātruma testi un vidējie rādītāji.",
+      "download": "Lejupielāde",
+      "upload": "Augšupielāde",
+      "ping": "Pings",
+      "unitMbit": "Mbit/s",
+      "unitGbit": "Gbit/s",
+      "unitMs": "ms",
+      "noTests": "Ātruma testi vēl nav veikti.",
+      "lastTest": "Pārbaudīts {time}",
+      "lastFailed": "Pēdējais tests neizdevās",
+      "running": "Notiek tests",
+      "paused": "Apturēts",
+      "average": "Vidēji",
+      "averagesCaption": "Vidējais ātrums pēdējās 24 stundās, 7 un 30 dienās",
+      "range24h": "24 h",
+      "range7d": "7 d.",
+      "range30d": "30 d.",
+      "coverageDays": "{count} d.",
+      "coverageHours": "{count} h",
+      "coverageNote": "pēc pēdējo {span} testiem",
+      "failedIn": "{count, plural, zero {# neizdevušies testi} one {# neizdevies tests} other {# neizdevušies testi}} — {range}",
+      "historyDownload": "Lejupielādes ātrums — {range}",
+      "historyUpload": "Augšupielādes ātrums — {range}",
+      "historyTooShort": "Grafikam vēl par maz testu.",
+      "openApp": "Atvērt MySpeed",
+      "showChartLabel": "Rādīt vēstures grafiku",
+      "showChartHint": "Lejupielāde un augšupielāde izvēlētajā periodā, ja flīze ir pietiekami plata.",
+      "rangeLabel": "Grafika periods"
     }
   }
 }

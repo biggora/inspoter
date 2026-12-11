@@ -507,7 +507,34 @@
       }
     },
     "myspeed": {
-      "about": "the latest internet speed tests and averages."
+      "about": "the latest internet speed tests and averages.",
+      "download": "Download",
+      "upload": "Upload",
+      "ping": "Ping",
+      "unitMbit": "Mbit/s",
+      "unitGbit": "Gbit/s",
+      "unitMs": "ms",
+      "noTests": "No speed tests have run yet.",
+      "lastTest": "Tested {time}",
+      "lastFailed": "Last test failed",
+      "running": "Test running",
+      "paused": "Paused",
+      "average": "Average",
+      "averagesCaption": "Average speeds over the last 24 hours, 7 days and 30 days",
+      "range24h": "24 h",
+      "range7d": "7 d",
+      "range30d": "30 d",
+      "coverageDays": "{count} d",
+      "coverageHours": "{count} h",
+      "coverageNote": "based on the tests of the last {span}",
+      "failedIn": "{count, plural, one {# failed test} other {# failed tests}} in {range}",
+      "historyDownload": "Download speed over {range}",
+      "historyUpload": "Upload speed over {range}",
+      "historyTooShort": "Not enough tests for a chart yet.",
+      "openApp": "Open MySpeed",
+      "showChartLabel": "Show the history chart",
+      "showChartHint": "Download and upload over the chosen range, when the tile is wide enough.",
+      "rangeLabel": "Chart range"
     }
   }
 }
