@@ -1286,3 +1286,91 @@ test("Phase 4: a bookmark added to a subcategory renders nested inside that subc
       .getByRole("article", { name: bookmarkName, exact: true }),
   ).toBeVisible();
 });
+
+// 1x1 transparent PNG.
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("Icon upload: an uploaded PNG is stored, previewed, saved, and the bookmark card renders it", async ({
+  page,
+  testData,
+}) => {
+  const categoryName = testData.name("Icon Upload Cat");
+  const bookmarkName = testData.name("Uploaded Icon Bookmark");
+  await createCategory(page, categoryName, testData.registerCategory);
+
+  await categorySection(page, categoryName)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await page.getByLabel("Name", { exact: true }).fill(bookmarkName);
+  await page
+    .getByLabel("URL", { exact: true })
+    .fill(testData.localUrl(`/settings?bookmark=${testData.suffix}`));
+
+  const dialog = page.getByRole("dialog");
+  const iconInput = page.getByLabel("Icon (optional)", { exact: true });
+  const uploadResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/images" &&
+      response.request().method() === "POST",
+  );
+  await page.getByLabel("Upload an icon image", { exact: true }).setInputFiles({
+    name: "icon.png",
+    mimeType: "image/png",
+    buffer: TINY_PNG,
+  });
+  expect((await uploadResponse).status()).toBe(201);
+
+  await expect(iconInput).toHaveValue(/^\/api\/images\/c[a-z0-9]{24}$/);
+  const iconPath = await iconInput.inputValue();
+  await expect(dialog.locator(`img[src="${iconPath}"]`)).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Remove", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+
+  const cardImage = bookmarkArticle(page, bookmarkName).locator("img");
+  await expect(cardImage).toHaveAttribute("src", iconPath);
+  await expect
+    .poll(() =>
+      cardImage.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+});
+
+test("Icon upload: a non-image file is rejected, shows an error toast, and leaves the icon empty", async ({
+  page,
+  testData,
+}) => {
+  const categoryName = testData.name("Icon Reject Cat");
+  await createCategory(page, categoryName, testData.registerCategory);
+
+  await categorySection(page, categoryName)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+
+  const uploadResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/images" &&
+      response.request().method() === "POST",
+  );
+  await page.getByLabel("Upload an icon image", { exact: true }).setInputFiles({
+    name: "x.png",
+    mimeType: "text/plain",
+    buffer: Buffer.from("this is not an image"),
+  });
+  expect((await uploadResponse).status()).toBe(415);
+
+  await expect(
+    page.getByText("Unsupported image type. Use PNG, JPEG, or WebP."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Icon (optional)", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Remove" }),
+  ).toHaveCount(0);
+});
