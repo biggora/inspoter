@@ -117,7 +117,63 @@
       "about": "скорости передачи и активные торренты."
     },
     "seerr": {
-      "about": "ожидающие запросы на медиа и их количество."
+      "about": "ожидающие запросы на медиа и их количество.",
+      "count": {
+        "pending": "Ожидают",
+        "approved": "Одобрено",
+        "processing": "В обработке",
+        "available": "Доступно",
+        "completed": "Завершено",
+        "declined": "Отклонено",
+        "total": "Всего",
+        "movie": "Фильмы",
+        "tv": "Сериалы"
+      },
+      "issuesOpen": "Открытые проблемы",
+      "badge": {
+        "pending": "Ожидает",
+        "declined": "Отклонён",
+        "failed": "Ошибка",
+        "downloading": "Загружается",
+        "processing": "В обработке",
+        "partial": "Частично доступен",
+        "available": "Доступен",
+        "approved": "Одобрен",
+        "removed": "Удалён",
+        "unknown": "Неизвестно"
+      },
+      "is4k": "4K",
+      "requestedBy": "от {name}",
+      "untitledMovie": "Фильм №{id}",
+      "untitledSeries": "Сериал №{id}",
+      "empty": "Нет запросов, подходящих под фильтр.",
+      "requestsUnavailable": "Запросы недоступны.",
+      "countsUnavailable": "Счётчики недоступны.",
+      "nothingSelected": "Нечего показать. Выберите счётчики или последние запросы в настройках виджета.",
+      "moreCount": "{count, plural, one {и ещё #} few {и ещё #} many {и ещё #} other {и ещё #}}",
+      "adminKeyNotice": "Ключ API Seerr — ключ администратора: все, кто видит этот дашборд, увидят запросы всех пользователей.",
+      "countsLabel": "Какие счётчики показывать",
+      "showIssuesLabel": "Показывать открытые проблемы",
+      "showRequestsLabel": "Показывать последние запросы",
+      "statusFilterLabel": "Фильтр по статусу",
+      "sortLabel": "Сортировка",
+      "limitLabel": "Сколько запросов показывать",
+      "limitHint": "До {max}; каждое новое название — один запрос к Seerr.",
+      "showPostersLabel": "Показывать постеры",
+      "showRequesterLabel": "Показывать автора запроса",
+      "filter": {
+        "all": "Все",
+        "pending": "Ожидают",
+        "unavailable": "Ещё недоступны",
+        "approved": "Одобрены",
+        "processing": "В обработке",
+        "available": "Доступны",
+        "failed": "С ошибкой"
+      },
+      "sort": {
+        "added": "Дата запроса",
+        "modified": "Последнее изменение"
+      }
     },
     "myspeed": {
       "about": "последние измерения скорости интернета и средние значения."

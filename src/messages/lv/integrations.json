@@ -117,7 +117,63 @@
       "about": "pārsūtīšanas ātrumi un aktīvie torenti."
     },
     "seerr": {
-      "about": "gaidošie mediju pieprasījumi un to skaits."
+      "about": "gaidošie mediju pieprasījumi un to skaits.",
+      "count": {
+        "pending": "Gaida",
+        "approved": "Apstiprināti",
+        "processing": "Apstrādē",
+        "available": "Pieejami",
+        "completed": "Pabeigti",
+        "declined": "Noraidīti",
+        "total": "Kopā",
+        "movie": "Filmas",
+        "tv": "Seriāli"
+      },
+      "issuesOpen": "Atvērtās problēmas",
+      "badge": {
+        "pending": "Gaida",
+        "declined": "Noraidīts",
+        "failed": "Kļūda",
+        "downloading": "Lejupielādē",
+        "processing": "Apstrādē",
+        "partial": "Daļēji pieejams",
+        "available": "Pieejams",
+        "approved": "Apstiprināts",
+        "removed": "Noņemts",
+        "unknown": "Nezināms"
+      },
+      "is4k": "4K",
+      "requestedBy": "no {name}",
+      "untitledMovie": "Filma Nr. {id}",
+      "untitledSeries": "Seriāls Nr. {id}",
+      "empty": "Nav pieprasījumu, kas atbilst filtram.",
+      "requestsUnavailable": "Pieprasījumi nav pieejami.",
+      "countsUnavailable": "Skaitītāji nav pieejami.",
+      "nothingSelected": "Nav ko rādīt. Logrīka iestatījumos izvēlieties skaitītājus vai jaunākos pieprasījumus.",
+      "moreCount": "{count, plural, zero {un vēl #} one {un vēl #} other {un vēl #}}",
+      "adminKeyNotice": "Seerr API atslēga ir administratora atslēga: ikviens, kas redz šo paneli, redzēs visu lietotāju pieprasījumus.",
+      "countsLabel": "Kādus skaitītājus rādīt",
+      "showIssuesLabel": "Rādīt atvērtās problēmas",
+      "showRequestsLabel": "Rādīt jaunākos pieprasījumus",
+      "statusFilterLabel": "Statusa filtrs",
+      "sortLabel": "Kārtot pēc",
+      "limitLabel": "Cik pieprasījumus rādīt",
+      "limitHint": "Līdz {max}; katrs jauns nosaukums ir viens pieprasījums Seerr.",
+      "showPostersLabel": "Rādīt plakātus",
+      "showRequesterLabel": "Rādīt pieprasītāju",
+      "filter": {
+        "all": "Visi",
+        "pending": "Gaida",
+        "unavailable": "Vēl nav pieejami",
+        "approved": "Apstiprināti",
+        "processing": "Apstrādē",
+        "available": "Pieejami",
+        "failed": "Neveiksmīgi"
+      },
+      "sort": {
+        "added": "Pieprasījuma datums",
+        "modified": "Pēdējās izmaiņas"
+      }
     },
     "myspeed": {
       "about": "jaunākie interneta ātruma testi un vidējie rādītāji."

@@ -117,7 +117,63 @@
       "about": "transfer speeds and active torrents."
     },
     "seerr": {
-      "about": "pending media requests and request counts."
+      "about": "pending media requests and request counts.",
+      "count": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "processing": "Processing",
+        "available": "Available",
+        "completed": "Completed",
+        "declined": "Declined",
+        "total": "Total",
+        "movie": "Movies",
+        "tv": "Series"
+      },
+      "issuesOpen": "Open issues",
+      "badge": {
+        "pending": "Pending",
+        "declined": "Declined",
+        "failed": "Failed",
+        "downloading": "Downloading",
+        "processing": "Processing",
+        "partial": "Partly available",
+        "available": "Available",
+        "approved": "Approved",
+        "removed": "Removed",
+        "unknown": "Unknown"
+      },
+      "is4k": "4K",
+      "requestedBy": "by {name}",
+      "untitledMovie": "Movie #{id}",
+      "untitledSeries": "Series #{id}",
+      "empty": "No requests match this filter.",
+      "requestsUnavailable": "Requests unavailable.",
+      "countsUnavailable": "Counts unavailable.",
+      "nothingSelected": "Nothing to show. Choose counts or recent requests in the widget settings.",
+      "moreCount": "{count, plural, one {and # more} other {and # more}}",
+      "adminKeyNotice": "The Seerr API key is an administrator key: everyone who can view this dashboard will see all users' requests.",
+      "countsLabel": "Counts to show",
+      "showIssuesLabel": "Show open issues",
+      "showRequestsLabel": "Show recent requests",
+      "statusFilterLabel": "Status filter",
+      "sortLabel": "Sort by",
+      "limitLabel": "Requests to show",
+      "limitHint": "Up to {max}; each new title costs one request to Seerr.",
+      "showPostersLabel": "Show posters",
+      "showRequesterLabel": "Show who requested",
+      "filter": {
+        "all": "All",
+        "pending": "Pending",
+        "unavailable": "Not yet available",
+        "approved": "Approved",
+        "processing": "Processing",
+        "available": "Available",
+        "failed": "Failed"
+      },
+      "sort": {
+        "added": "Date requested",
+        "modified": "Last changed"
+      }
     },
     "myspeed": {
       "about": "the latest internet speed tests and averages."
