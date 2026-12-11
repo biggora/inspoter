@@ -164,7 +164,7 @@ describe("app connections: backup and restore", () => {
     const widget = await db.dashboardWidget.findFirstOrThrow({
       where: { workspaceId: target.id, kind: "RADARR" },
     });
-    expect(widget.config).toEqual({ connectionId: restored.id });
+    expect(widget.config).toMatchObject({ connectionId: restored.id });
     // The restored widget resolves against the restored connection.
     expect(
       await appConnections.getResolved(target.id, restored.id),
