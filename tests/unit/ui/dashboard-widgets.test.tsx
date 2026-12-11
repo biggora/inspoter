@@ -371,6 +371,7 @@ describe("ServerMetricsWidget", () => {
     state: "live" as const,
     receivedAt: "2026-07-30T08:00:00.000Z",
     cpuUsagePercent: 42.6,
+    cpuTemperatureCelsius: null as number | null,
     load1: 0.4,
     load5: 0.5,
     load15: 0.6,
@@ -404,6 +405,35 @@ describe("ServerMetricsWidget", () => {
     expect(screen.getByText("43%")).toBeInTheDocument();
     expect(screen.getByText(/2\.8 \/ 3\.7 GB/)).toBeInTheDocument();
     expect(screen.getByText(/55\.9 \/ 74\.5 GB/)).toBeInTheDocument();
+  });
+
+  it("shows the CPU temperature only when reported", () => {
+    const entry = (cpuTemperatureCelsius: number | null) => ({
+      servers: [
+        {
+          localServerId: "srv1",
+          name: "web-1",
+          hostname: "web-1",
+          metrics: { ...liveMetrics, cpuTemperatureCelsius },
+        },
+      ],
+      totalCount: 1,
+    });
+
+    const { unmount } = renderWithIntl(
+      <ServerMetricsWidget data={entry(54.34)} />,
+    );
+    expect(screen.getByText("54.3 °C")).toBeInTheDocument();
+    expect(
+      screen.getByText(enDashboards.serverMetrics.temperatureLabel),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderWithIntl(<ServerMetricsWidget data={entry(null)} />);
+    expect(
+      screen.queryByText(enDashboards.serverMetrics.temperatureLabel),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/°C/)).not.toBeInTheDocument();
   });
 
   it("explains a server with no agent instead of hiding it", () => {

@@ -428,6 +428,7 @@ test("Server power AlertDialog has zero serious or critical accessibility violat
               filesystemTotalBytes: null,
               filesystemAvailableBytes: null,
               uptimeSeconds: null,
+              cpuTemperatureCelsius: null,
             },
             name: "a11y-server",
             type: "cx22",

@@ -37,6 +37,9 @@ export interface HistoryPoint {
   t: string;
   cpuAvg: number;
   cpuMax: number;
+  /** Null when no sample in the bucket carried a CPU temperature. */
+  cpuTempAvg: number | null;
+  cpuTempMax: number | null;
   load1: number;
   load5: number;
   load15: number;
@@ -67,6 +70,8 @@ interface HistoryRow {
   bucket: Date;
   cpu_avg: number;
   cpu_max: number;
+  cpu_temp_avg: number | null;
+  cpu_temp_max: number | null;
   load1: number;
   load5: number;
   load15: number;
@@ -113,6 +118,14 @@ export function buildHistoryPoints(rows: HistoryRow[]): {
       t,
       cpuAvg: Math.round(row.cpu_avg * 10) / 10,
       cpuMax: Math.round(row.cpu_max * 10) / 10,
+      cpuTempAvg:
+        row.cpu_temp_avg === null
+          ? null
+          : Math.round(row.cpu_temp_avg * 10) / 10,
+      cpuTempMax:
+        row.cpu_temp_max === null
+          ? null
+          : Math.round(row.cpu_temp_max * 10) / 10,
       load1: Math.round(row.load1 * 100) / 100,
       load5: Math.round(row.load5 * 100) / 100,
       load15: Math.round(row.load15 * 100) / 100,
@@ -159,6 +172,8 @@ export async function getServerMetricsHistory(
       to_timestamp(floor(extract(epoch from "capturedAt") / ${bucketSeconds}) * ${bucketSeconds}) AS bucket,
       avg("cpuUsagePercent")::float8 AS cpu_avg,
       max("cpuUsagePercent")::float8 AS cpu_max,
+      avg("cpuTemperatureCelsius")::float8 AS cpu_temp_avg,
+      max("cpuTemperatureCelsius")::float8 AS cpu_temp_max,
       avg("load1")::float8 AS load1,
       avg("load5")::float8 AS load5,
       avg("load15")::float8 AS load15,

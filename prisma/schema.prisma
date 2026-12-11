@@ -1750,6 +1750,7 @@ model ServerMetricSnapshot {
   filesystemTotalBytes     BigInt
   filesystemAvailableBytes BigInt
   uptimeSeconds            BigInt
+  cpuTemperatureCelsius    Float?
 
   @@unique([localServerId, workspaceId])
   @@index([workspaceId, receivedAt])
@@ -1782,6 +1783,7 @@ model ServerMetricSample {
   filesystemTotalBytes     BigInt
   filesystemAvailableBytes BigInt
   uptimeSeconds            BigInt
+  cpuTemperatureCelsius    Float?
 
   @@unique([localServerId, capturedAt])
   @@index([workspaceId, localServerId, capturedAt])

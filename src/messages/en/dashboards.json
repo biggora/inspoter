@@ -248,6 +248,7 @@
     "serversLabel": "Servers",
     "allServersHint": "Nothing selected — every server is shown.",
     "cpuLabel": "CPU",
+    "temperatureLabel": "Temperature",
     "memoryLabel": "Memory",
     "diskLabel": "Disk",
     "loadLabel": "Load",

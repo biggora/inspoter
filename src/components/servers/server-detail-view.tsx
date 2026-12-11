@@ -35,6 +35,7 @@ import {
   type ServerDto,
 } from "./api";
 import {
+  formatCelsius,
   formatRelativeTime,
   formatUptime,
   metricsState,
@@ -395,6 +396,27 @@ export function ServerDetailView({
     },
   ];
 
+  // Drawn only when some bucket carries a reading — a host without a sensor
+  // gets no empty chart.
+  const hasTemperatureHistory = points.some(
+    (point) => typeof point.cpuTempAvg === "number",
+  );
+  const temperatureSeries: ChartSeries[] = [
+    {
+      key: "cpuTempAvg",
+      label: t("cpuTemperatureAverageSeries"),
+      values: points.map((point) => point.cpuTempAvg ?? null),
+      tone: "primary",
+      area: true,
+    },
+    {
+      key: "cpuTempMax",
+      label: t("cpuTemperaturePeakSeries"),
+      values: points.map((point) => point.cpuTempMax ?? null),
+      tone: "secondary",
+    },
+  ];
+
   const diskSeries: ChartSeries[] = [
     {
       key: "disk",
@@ -507,6 +529,12 @@ export function ServerDetailView({
                 value={diskValue}
                 meter={disk ? <UsageMeter value={disk.percent} /> : undefined}
               />
+              {typeof metrics.cpuTemperatureCelsius === "number" && (
+                <MetricRow
+                  label={t("cpuTemperatureLabel")}
+                  value={formatCelsius(metrics.cpuTemperatureCelsius)}
+                />
+              )}
               {metrics.load1 !== null && (
                 <MetricRow
                   label={t("loadLabel")}
@@ -593,6 +621,24 @@ export function ServerDetailView({
                 ariaLabel={t("cpuChartAria", { name: server.name })}
               />
             </ChartPanel>
+
+            {hasTemperatureHistory && (
+              <ChartPanel title={t("cpuTemperatureChartTitle")}>
+                <TimeSeriesChart
+                  timestamps={timestamps}
+                  series={temperatureSeries}
+                  formatValue={formatCelsius}
+                  formatTime={formatTime}
+                  formatAxisTime={formatAxisTime}
+                  formatSummary={(series, stats) =>
+                    formatSummary(series, stats, formatCelsius)
+                  }
+                  ariaLabel={t("cpuTemperatureChartAria", {
+                    name: server.name,
+                  })}
+                />
+              </ChartPanel>
+            )}
 
             <ChartPanel title={t("loadChartTitle")}>
               <TimeSeriesChart

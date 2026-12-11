@@ -31,6 +31,7 @@ const liveMetrics = {
   filesystemTotalBytes: String(80 * 1024 ** 3),
   filesystemAvailableBytes: String(50 * 1024 ** 3),
   uptimeSeconds: "360000",
+  cpuTemperatureCelsius: null as number | null,
 };
 
 const server = {
@@ -53,11 +54,16 @@ const server = {
   location: "Helsinki",
 };
 
-function historyPoint(iso: string, overrides: Record<string, number> = {}) {
+function historyPoint(
+  iso: string,
+  overrides: Record<string, number | null> = {},
+) {
   return {
     t: iso,
     cpuAvg: 20,
     cpuMax: 40,
+    cpuTempAvg: null as number | null,
+    cpuTempMax: null as number | null,
     load1: 0.4,
     load5: 0.3,
     load15: 0.2,
@@ -136,6 +142,48 @@ describe("ServerDetailView", () => {
         name: 'Disk usage chart for server "web-prod-01"',
       }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the CPU temperature and its chart only when reported", async () => {
+    apiMocks.getServerByLocalId.mockResolvedValue({
+      ...server,
+      metrics: { ...liveMetrics, cpuTemperatureCelsius: 54.34 },
+    });
+    apiMocks.getServerMetricsHistory.mockResolvedValue({
+      ...history,
+      points: [
+        historyPoint("2026-07-31T09:00:00.000Z", {
+          cpuTempAvg: 53.4,
+          cpuTempMax: 58,
+        }),
+        historyPoint("2026-07-31T09:10:00.000Z"),
+      ],
+    });
+
+    const { unmount } = renderWithIntl(
+      <ServerDetailView localServerId="server-1" />,
+    );
+
+    expect(await screen.findByText("54.3 °C")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("img", {
+        name: 'CPU temperature chart for server "web-prod-01"',
+      }),
+    ).toBeInTheDocument();
+    unmount();
+  });
+
+  it("hides the temperature row and chart when none was reported", async () => {
+    renderWithIntl(<ServerDetailView localServerId="server-1" />);
+
+    await screen.findByRole("img", {
+      name: 'CPU usage chart for server "web-prod-01"',
+    });
+    expect(screen.queryByText("Temperature")).not.toBeInTheDocument();
+    expect(screen.queryByText(/°C/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: /CPU temperature chart/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("requests 24 hours by default and reloads when another range is picked", async () => {
@@ -226,6 +274,7 @@ describe("ServerDetailView", () => {
       filesystemTotalBytes: null,
       filesystemAvailableBytes: null,
       uptimeSeconds: null,
+      cpuTemperatureCelsius: null,
     };
 
     const emptyHistory = { ...history, points: [], reboots: [] };

@@ -128,6 +128,7 @@ export interface WidgetServerMetrics {
   state: "not_configured" | "live" | "stale";
   receivedAt: string | null;
   cpuUsagePercent: number | null;
+  cpuTemperatureCelsius: number | null;
   memoryTotalBytes: string | null;
   memoryAvailableBytes: string | null;
   filesystemTotalBytes: string | null;
