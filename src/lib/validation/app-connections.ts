@@ -125,8 +125,12 @@ export const updateAppConnectionSchema = z.object({
   allowInsecureTls: z.boolean().optional(),
 });
 
-export type CreateAppConnectionInput = z.infer<typeof createAppConnectionSchema>;
-export type UpdateAppConnectionInput = z.infer<typeof updateAppConnectionSchema>;
+export type CreateAppConnectionInput = z.infer<
+  typeof createAppConnectionSchema
+>;
+export type UpdateAppConnectionInput = z.infer<
+  typeof updateAppConnectionSchema
+>;
 
 /** The secret fields of an input, empty strings dropped. */
 export function secretOf(input: {

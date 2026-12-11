@@ -23,7 +23,12 @@ export const integrationTitleField = z
   })
   .optional();
 
-export const connectionIdField = z.string().min(1).max(64).nullable().default(null);
+export const connectionIdField = z
+  .string()
+  .min(1)
+  .max(64)
+  .nullable()
+  .default(null);
 
 /**
  * `integrationConfigSchema({ limit: z.number()... })` — the shared fields plus

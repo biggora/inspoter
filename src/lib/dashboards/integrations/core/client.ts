@@ -38,7 +38,10 @@ export interface ResolvedConnection {
   secret: ConnectionSecret;
 }
 
-export type ClientRequest = Omit<IntegrationRequest, "baseUrl" | "allowInsecureTls">;
+export type ClientRequest = Omit<
+  IntegrationRequest,
+  "baseUrl" | "allowInsecureTls"
+>;
 
 export interface ConnectionClient {
   readonly connection: ResolvedConnection;

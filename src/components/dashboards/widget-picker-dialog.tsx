@@ -19,7 +19,7 @@ import type {
   DashboardWidgetKind,
 } from "@/generated/prisma/client";
 import { widgetsApi } from "./api";
-import { WIDGET_CATALOG } from "./widget-catalog";
+import { PICKABLE_WIDGET_CATALOG } from "./widget-catalog";
 
 interface WidgetPickerDialogProps {
   dashboardId: string;
@@ -62,7 +62,7 @@ export function WidgetPickerDialog({
           <DialogDescription>{t("widgetPickerDescription")}</DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[60vh] grid-cols-1 gap-2 overflow-auto sm:grid-cols-2">
-          {WIDGET_CATALOG.map((entry) => (
+          {PICKABLE_WIDGET_CATALOG.map((entry) => (
             <Button
               key={entry.kind}
               type="button"

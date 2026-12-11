@@ -1,4 +1,5 @@
 import type { DashboardWidgetKind } from "@/generated/prisma/client";
+import { APP_META } from "@/lib/dashboards/integrations/meta";
 import { WIDGET_KIND_ORDER } from "@/lib/dashboards/widget-kinds";
 
 // Presentation metadata for the widget kinds: the icon in the picker and on the
@@ -33,6 +34,15 @@ const ICONS: Record<DashboardWidgetKind, string> = {
   LOGS: "ri-file-list-3-line",
   RSS: "ri-rss-line",
   YOUTUBE: "ri-youtube-line",
+  // The self-hosted apps declare their icon in integrations/<app>/meta.ts.
+  ADGUARD: APP_META.ADGUARD.icon,
+  RADARR: APP_META.RADARR.icon,
+  SONARR: APP_META.SONARR.icon,
+  LIDARR: APP_META.LIDARR.icon,
+  PROWLARR: APP_META.PROWLARR.icon,
+  QBITTORRENT: APP_META.QBITTORRENT.icon,
+  SEERR: APP_META.SEERR.icon,
+  MYSPEED: APP_META.MYSPEED.icon,
 };
 
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = WIDGET_KIND_ORDER.map(
@@ -43,6 +53,17 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = WIDGET_KIND_ORDER.map(
     descriptionKey: `kinds.${kind}.description`,
   }),
 );
+
+// What the widget picker offers: every kind except the self-hosted apps whose
+// widget is still a placeholder (`implemented: false` in the app's meta.ts).
+// WIDGET_CATALOG above stays complete, so a placeholder widget that already
+// exists on a board still renders its frame.
+export const PICKABLE_WIDGET_CATALOG: WidgetCatalogEntry[] =
+  WIDGET_CATALOG.filter(
+    (entry) =>
+      !(entry.kind in APP_META) ||
+      APP_META[entry.kind as keyof typeof APP_META].implemented,
+  );
 
 export function catalogEntry(kind: DashboardWidgetKind): WidgetCatalogEntry {
   return WIDGET_CATALOG.find((entry) => entry.kind === kind)!;

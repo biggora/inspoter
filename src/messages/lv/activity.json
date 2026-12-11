@@ -65,5 +65,6 @@
   "loadError": "Neizdevās ielādēt aktivitātes žurnālu.",
   "emptyTitle": "Nav ierakstu",
   "emptyDescription": "Lietotāja darbības šeit tiks reģistrētas automātiski.",
-  "emptyFilteredDescription": "Nav ierakstu, kas atbilst izvēlētajiem filtriem."
+  "emptyFilteredDescription": "Nav ierakstu, kas atbilst izvēlētajiem filtriem.",
+  "entityAppConnection": "Lietotnes savienojums"
 }

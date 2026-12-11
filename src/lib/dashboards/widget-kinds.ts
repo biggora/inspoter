@@ -1,4 +1,8 @@
-import type { DashboardWidgetKind } from "@/generated/prisma/client";
+import type {
+  AppIntegration,
+  DashboardWidgetKind,
+} from "@/generated/prisma/client";
+import { APP_META, INTEGRATION_APPS } from "@/lib/dashboards/integrations/meta";
 
 // The size envelope of every widget kind, in grid cells. Shared by the server
 // (placement of a newly added widget, layout validation) and the client (resize
@@ -23,6 +27,18 @@ export interface WidgetKindSpec {
 
 export const GRID_COLUMNS = 12;
 export const GRID_MAX_WIDGET_ROWS = 20;
+
+// The self-hosted app widgets read their size from the app's own meta.ts, so an
+// app tweaks its tile without touching this file.
+function integrationSpec(app: AppIntegration): WidgetKindSpec {
+  const { defaultSize, minSize } = APP_META[app];
+  return {
+    defaultSize,
+    minSize,
+    maxSize: { w: GRID_COLUMNS, h: GRID_MAX_WIDGET_ROWS },
+    needsServerData: true,
+  };
+}
 
 export const WIDGET_KIND_SPECS: Record<DashboardWidgetKind, WidgetKindSpec> = {
   CLOCK: {
@@ -109,6 +125,14 @@ export const WIDGET_KIND_SPECS: Record<DashboardWidgetKind, WidgetKindSpec> = {
     maxSize: { w: 12, h: GRID_MAX_WIDGET_ROWS },
     needsServerData: true,
   },
+  ADGUARD: integrationSpec("ADGUARD"),
+  RADARR: integrationSpec("RADARR"),
+  SONARR: integrationSpec("SONARR"),
+  LIDARR: integrationSpec("LIDARR"),
+  PROWLARR: integrationSpec("PROWLARR"),
+  QBITTORRENT: integrationSpec("QBITTORRENT"),
+  SEERR: integrationSpec("SEERR"),
+  MYSPEED: integrationSpec("MYSPEED"),
 };
 
 // Catalogue order — the order the widget picker lists kinds in: the three
@@ -128,6 +152,7 @@ export const WIDGET_KIND_ORDER: DashboardWidgetKind[] = [
   "LOGS",
   "RSS",
   "YOUTUBE",
+  ...INTEGRATION_APPS,
 ];
 
 export function specFor(kind: DashboardWidgetKind): WidgetKindSpec {

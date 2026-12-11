@@ -267,5 +267,7 @@
   "embeddingStatusERROR": "Kļūda",
   "embeddingProfileSavedToast": "Iegultņu profils iespējots",
   "embeddingProfileDisabledToast": "Iegultņu profils atspējots",
-  "embeddingProfileSaveError": "Neizdevās atjaunināt iegultņu profilu."
+  "embeddingProfileSaveError": "Neizdevās atjaunināt iegultņu profilu.",
+  "appConnectionsTitle": "Lietotņu savienojumi",
+  "appConnectionsCardDescription": "AdGuard Home, Radarr, qBittorrent un citu pašmitināto lietotņu adreses un akreditācijas dati"
 }

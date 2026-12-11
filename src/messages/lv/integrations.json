@@ -1,0 +1,115 @@
+{
+  "errors": {
+    "CONNECTION_NOT_FOUND": "Savienojums, ko izmantoja šis logrīks, vairs neeksistē. Izvēlieties citu logrīka iestatījumos.",
+    "UNREACHABLE": "Nevar sazināties ar lietotni. Pārbaudiet adresi un to, vai lietotne darbojas.",
+    "TIMEOUT": "Lietotne neatbildēja laikus.",
+    "AUTH_FAILED": "Lietotne noraidīja akreditācijas datus. Pārbaudiet API atslēgu vai paroli.",
+    "BAD_RESPONSE": "Lietotne atgrieza negaidītu atbildi. Pārbaudiet, vai adrese norāda uz pareizo lietotni.",
+    "HOST_BLOCKED": "Šī adrese nav atļauta (link-local un mākoņa metadatu adreses ir bloķētas).",
+    "TLS_ERROR": "TLS sertifikātu neizdevās pārbaudīt. Ja uzticaties lietotnei, savienojuma iestatījumos atļaujiet pašparakstītus sertifikātus.",
+    "CREDENTIALS_UNAVAILABLE": "Saglabātos akreditācijas datus nevar atšifrēt. Pārbaudiet CREDENTIAL_ENCRYPTION_KEY."
+  },
+  "emptyState": {
+    "notConfiguredTitle": "Savienojums nav izvēlēts",
+    "notConfiguredDescription": "Izvēlieties {app} savienojumu logrīka iestatījumos.",
+    "notImplementedTitle": "Drīzumā",
+    "notImplementedDescription": "{app} logrīks vēl nav pieejams. Tas rādīs: {about}",
+    "errorTitle": "{app} nav pieejams",
+    "manageConnections": "Pārvaldīt savienojumus"
+  },
+  "connectionField": {
+    "label": "Savienojums",
+    "placeholder": "Izvēlieties savienojumu",
+    "empty": "Vēl nav {app} savienojuma",
+    "manage": "Pārvaldīt savienojumus"
+  },
+  "connections": {
+    "title": "Lietotņu savienojumi",
+    "description": "Kur atrodas jūsu pašmitinātās lietotnes un kā Inspoter tajās pierakstās. Šos savienojumus izmanto paneļu logrīki; akreditācijas dati tiek glabāti šifrēti un vairs netiek rādīti.",
+    "addButton": "Pievienot savienojumu",
+    "emptyTitle": "Nav lietotņu savienojumu",
+    "emptyDescription": "Pievienojiet AdGuard Home, Radarr, qBittorrent vai citu lietotni, lai to parādītu panelī.",
+    "backToSettings": "Atpakaļ uz iestatījumiem",
+    "loadError": "Neizdevās ielādēt lietotņu savienojumus.",
+    "headers": {
+      "app": "Lietotne",
+      "name": "Nosaukums",
+      "address": "Adrese",
+      "key": "Akreditācijas dati",
+      "status": "Statuss",
+      "actions": "Darbības"
+    },
+    "status": {
+      "ok": "Savienots",
+      "failed": "Kļūda",
+      "unchecked": "Nav pārbaudīts"
+    },
+    "statusFailedWithReason": "Kļūda: {reason}",
+    "testButton": "Pārbaudīt",
+    "testingLabel": "Pārbauda…",
+    "editAria": "Rediģēt savienojumu",
+    "deleteAria": "Dzēst savienojumu",
+    "testAria": "Pārbaudīt savienojumu {label}",
+    "testOkToast": "{label}: savienojums darbojas.",
+    "testOkVersionToast": "{label}: savienojums darbojas (versija {version}).",
+    "testReachedToast": "{label}: adrese atbild. Akreditācijas datus pārbaudīs pats logrīks.",
+    "testFailedToast": "{label}: {reason}",
+    "testError": "Neizdevās pārbaudīt savienojumu.",
+    "savedToast": "Savienojums saglabāts",
+    "deletedToast": "Savienojums dzēsts",
+    "saveError": "Neizdevās saglabāt savienojumu.",
+    "deleteError": "Neizdevās dzēst savienojumu.",
+    "encryptionMissing": "Akreditācijas datus nevar saglabāt: serverī nav konfigurēts CREDENTIAL_ENCRYPTION_KEY.",
+    "deleteConfirmTitle": "Dzēst “{label}”?",
+    "deleteConfirmDescription": "Logrīki, kas izmanto šo savienojumu, pārstās rādīt datus, līdz izvēlēsieties citu.",
+    "deleteButton": "Dzēst",
+    "deletingLabel": "Dzēš…",
+    "cancelButton": "Atcelt",
+    "dialog": {
+      "createTitle": "Pievienot savienojumu",
+      "editTitle": "Rediģēt savienojumu",
+      "appLabel": "Lietotne",
+      "labelLabel": "Nosaukums",
+      "labelPlaceholder": "NAS viesistabā",
+      "baseUrlLabel": "Adrese",
+      "baseUrlHint": "Kur lietotne atbild, piemēram, {example}. Ceļa prefikss ir pieļaujams, ja lietotne atrodas aiz reversā starpniekservera.",
+      "apiKeyLabel": "API atslēga",
+      "usernameLabel": "Lietotājvārds",
+      "passwordLabel": "Parole",
+      "secretKeepHint": "Saglabāts ({hint}). Atstājiet tukšu, lai paturētu.",
+      "secretKeepHintNoValue": "Atstājiet tukšu, lai paturētu saglabāto vērtību.",
+      "optionalHint": "Neobligāti — atstājiet tukšu, ja lietotne darbojas bez pierakstīšanās.",
+      "allowInsecureTlsLabel": "Uzticēties pašparakstītam sertifikātam",
+      "allowInsecureTlsHint": "Lietotnēm jūsu tīklā ar savu sertifikātu. Sertifikāts netiek pārbaudīts.",
+      "saveButton": "Saglabāt",
+      "savingLabel": "Saglabā…",
+      "cancelButton": "Atcelt"
+    }
+  },
+  "apps": {
+    "adguard": {
+      "about": "DNS vaicājumi, bloķētie vaicājumi un aizsardzības statuss."
+    },
+    "radarr": {
+      "about": "filmu rinda, tuvākie izlaidumi un bibliotēkas apjoms."
+    },
+    "sonarr": {
+      "about": "seriālu rinda, tuvākās sērijas un bibliotēkas apjoms."
+    },
+    "lidarr": {
+      "about": "mūzikas rinda, tuvākie izlaidumi un bibliotēkas apjoms."
+    },
+    "prowlarr": {
+      "about": "indeksētāju stāvoklis un meklēšanas statistika."
+    },
+    "qbittorrent": {
+      "about": "pārsūtīšanas ātrumi un aktīvie torenti."
+    },
+    "seerr": {
+      "about": "gaidošie mediju pieprasījumi un to skaits."
+    },
+    "myspeed": {
+      "about": "jaunākie interneta ātruma testi un vidējie rādītāji."
+    }
+  }
+}

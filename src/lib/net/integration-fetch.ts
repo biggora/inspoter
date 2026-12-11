@@ -156,7 +156,8 @@ export async function integrationFetch(
   let body: string | undefined;
   if (request.json !== undefined) {
     body = JSON.stringify(request.json);
-    if (!hasHeader("content-type")) headers["Content-Type"] = "application/json";
+    if (!hasHeader("content-type"))
+      headers["Content-Type"] = "application/json";
   } else if (request.form) {
     body = new URLSearchParams(request.form).toString();
     if (!hasHeader("content-type")) {

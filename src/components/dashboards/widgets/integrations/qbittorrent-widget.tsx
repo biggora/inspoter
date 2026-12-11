@@ -7,7 +7,11 @@ import type { QbittorrentPayload } from "@/lib/dashboards/integrations/qbittorre
 //
 // PLACEHOLDER: renders the "coming soon" state. Replace the body with the real
 // tile, built from the blocks in ./shared.
-export function QbittorrentWidget({ data }: { data: QbittorrentPayload | null }) {
+export function QbittorrentWidget({
+  data,
+}: {
+  data: QbittorrentPayload | null;
+}) {
   return (
     <IntegrationEmptyState
       app="QBITTORRENT"
