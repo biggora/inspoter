@@ -17,7 +17,7 @@ with no conflicts.
 
 | Concern                | Where                                                                                |
 | ---------------------- | ------------------------------------------------------------------------------------ |
-| Saved connection model | `AppConnection` (`prisma/schema.prisma`), migration `20261212100000_app_connections` |
+| Saved connection model | `AppConnection` (`prisma/schema.prisma`), migration `20261212130000_app_connections` |
 | Connection service     | `src/lib/services/app-connections.ts`                                                |
 | Connection API         | `/api/app-connections` (+ `/[id]`, `/[id]/test`)                                     |
 | Settings UI            | `/settings/integrations` (`src/components/settings/app-connection*.tsx`)             |
