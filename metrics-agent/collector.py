@@ -25,7 +25,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-AGENT_VERSION = "0.2.0"
+AGENT_VERSION = "0.3.0"
 SCHEMA_VERSION = 1
 
 # Sent on every push. urllib's default ("Python-urllib/x.y") is a well-known
@@ -58,6 +58,8 @@ HOST_SYS = os.environ.get("HOST_SYS", "/sys")
 METRICS_ENDPOINT: str | None = None
 METRICS_TOKEN: str | None = None
 SERVER_IPS: list[str] = []
+# Optional explicit hostname; overrides the one read from the host.
+SERVER_HOSTNAME: str | None = None
 
 # Seconds between the two /proc/stat samples used to compute CPU usage.
 # Tests may lower this to keep the suite fast.
@@ -178,10 +180,18 @@ def load_config(env=None) -> dict:
     # Validate every IP before returning; a single bad entry aborts startup.
     validated_ips = [validate_ip(ip) for ip in raw_ips]
 
+    server_hostname = env.get("SERVER_HOSTNAME", "").strip() or None
+    if server_hostname is not None and (
+        len(server_hostname) > 255
+        or any(ch.isspace() or not ch.isprintable() for ch in server_hostname)
+    ):
+        raise ConfigError("SERVER_HOSTNAME must be 1-255 characters without whitespace")
+
     return {
         "endpoint": endpoint,
         "token": token,
         "server_ips": validated_ips,
+        "server_hostname": server_hostname,
         "interval": _env_int(env, "METRICS_INTERVAL", 60),
         "timeout": _env_int(env, "METRICS_TIMEOUT", 10),
         "enroll_timeout": _env_int(env, "METRICS_ENROLL_TIMEOUT", 60),
@@ -290,6 +300,8 @@ def _read_filesystem(root_probe_path: str) -> dict:
 
 
 def _read_hostname(host_proc: str) -> str:
+    if SERVER_HOSTNAME:
+        return SERVER_HOSTNAME
     hostname_path = os.path.join(host_proc, "sys", "kernel", "hostname")
     try:
         name = _read_text(hostname_path).strip()
@@ -526,7 +538,7 @@ def push_with_temperature_fallback(payload: dict, timeout: int):
 
 
 def main() -> None:
-    global HOST_PROC, HOST_ROOT_PROBE, HOST_SYS, METRICS_ENDPOINT, METRICS_TOKEN, SERVER_IPS
+    global HOST_PROC, HOST_ROOT_PROBE, HOST_SYS, METRICS_ENDPOINT, METRICS_TOKEN, SERVER_IPS, SERVER_HOSTNAME
 
     try:
         config = load_config()
@@ -537,6 +549,7 @@ def main() -> None:
     METRICS_ENDPOINT = config["endpoint"]
     METRICS_TOKEN = config["token"]
     SERVER_IPS = config["server_ips"]
+    SERVER_HOSTNAME = config["server_hostname"]
     HOST_PROC = config["host_proc"]
     HOST_ROOT_PROBE = config["host_root_probe"]
     HOST_SYS = config["host_sys"]

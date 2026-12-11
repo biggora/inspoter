@@ -19,17 +19,17 @@ ghcr.io/biggora/inspoter-metrics-agent:<tag>
 
 ## What it collects
 
-| Metric                            | Source                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------- |
-| CPU usage percent                 | Delta between two `/host/proc/stat` samples, clamped to `0..100`                |
-| Load average 1 / 5 / 15           | `/host/proc/loadavg`                                                            |
-| Memory total / available          | `MemTotal` / `MemAvailable` from `/host/proc/meminfo`, converted to bytes       |
-| Swap total / free                 | `SwapTotal` / `SwapFree` from `/host/proc/meminfo`, converted to bytes          |
-| Root filesystem total / available | `os.statvfs()` on the probe directory; available uses `f_bavail`, not `f_bfree` |
-| Uptime seconds                    | First field of `/host/proc/uptime`                                              |
-| Hostname                          | `/host/proc/sys/kernel/hostname`, falling back to the container hostname        |
-| IP addresses                      | The configured `SERVER_IPS` value — never guessed from Docker interfaces        |
-| Temperature (optional)            | CPU package temperature from `/sys/class/hwmon` or `/sys/class/thermal`, in °C  |
+| Metric                            | Source                                                                                                                                                                              |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CPU usage percent                 | Delta between two `/host/proc/stat` samples, clamped to `0..100`                                                                                                                    |
+| Load average 1 / 5 / 15           | `/host/proc/loadavg`                                                                                                                                                                |
+| Memory total / available          | `MemTotal` / `MemAvailable` from `/host/proc/meminfo`, converted to bytes                                                                                                           |
+| Swap total / free                 | `SwapTotal` / `SwapFree` from `/host/proc/meminfo`, converted to bytes                                                                                                              |
+| Root filesystem total / available | `os.statvfs()` on the probe directory; available uses `f_bavail`, not `f_bfree`                                                                                                     |
+| Uptime seconds                    | First field of `/host/proc/uptime`                                                                                                                                                  |
+| Hostname                          | `SERVER_HOSTNAME` if set, else `/host/proc/sys/kernel/hostname` (the host's name, because the container shares the host UTS namespace via `uts: host`), else the container hostname |
+| IP addresses                      | The configured `SERVER_IPS` value — never guessed from Docker interfaces                                                                                                            |
+| Temperature (optional)            | CPU package temperature from `/sys/class/hwmon` or `/sys/class/thermal`, in °C                                                                                                      |
 
 Nothing else is read: no process list, no containers, no services, no network
 counters.
@@ -138,7 +138,7 @@ docker compose logs -f
 A healthy first run logs the startup line, then a push result:
 
 ```text
-2026-07-25T09:15:00Z INFO metrics agent starting (version=0.2.0, interval=60s, ip_count=2)
+2026-07-25T09:15:00Z INFO metrics agent starting (version=0.3.0, interval=60s, ip_count=2)
 2026-07-25T09:15:01Z INFO metrics push succeeded (2xx)
 2026-07-25T09:15:01Z INFO server enrolled; switching to steady-state interval
 ```
@@ -151,21 +151,22 @@ All configuration comes from environment variables. Values are validated at
 startup; any invalid value logs `configuration error: ...` and exits with code 1
 before any network request is made.
 
-| Variable                 | Required | Default              | Description                                                                                     |
-| ------------------------ | -------- | -------------------- | ----------------------------------------------------------------------------------------------- |
-| `METRICS_ENDPOINT`       | yes      | —                    | Full ingest URL. Must start with `https://`; plain HTTP is rejected.                            |
-| `METRICS_TOKEN`          | yes      | —                    | Workspace API token, sent as `Authorization: Bearer <token>`.                                   |
-| `SERVER_IPS`             | yes      | —                    | Comma-separated IP literals of the host. See below.                                             |
-| `METRICS_INTERVAL`       | no       | `60`                 | Seconds between snapshots.                                                                      |
-| `METRICS_TIMEOUT`        | no       | `10`                 | Request timeout (seconds) once the dashboard has confirmed the server.                          |
-| `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side. |
-| `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                            |
-| `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                          |
-| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).   |
-| `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                |
+| Variable                 | Required | Default              | Description                                                                                                                               |
+| ------------------------ | -------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `METRICS_ENDPOINT`       | yes      | —                    | Full ingest URL. Must start with `https://`; plain HTTP is rejected.                                                                      |
+| `METRICS_TOKEN`          | yes      | —                    | Workspace API token, sent as `Authorization: Bearer <token>`.                                                                             |
+| `SERVER_IPS`             | yes      | —                    | Comma-separated IP literals of the host. See below.                                                                                       |
+| `METRICS_INTERVAL`       | no       | `60`                 | Seconds between snapshots.                                                                                                                |
+| `METRICS_TIMEOUT`        | no       | `10`                 | Request timeout (seconds) once the dashboard has confirmed the server.                                                                    |
+| `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side.                                           |
+| `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                                                                      |
+| `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                                                                    |
+| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).                                             |
+| `SERVER_HOSTNAME`        | no       | empty (host's name)  | Hostname to report instead of the host's own. 1–255 characters, no whitespace. See [below](#nat-only-hosts-are-deduplicated-by-hostname). |
+| `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                                                          |
 
 The bundled `compose.yml` passes `METRICS_ENDPOINT`, `METRICS_TOKEN`,
-`SERVER_IPS` and `METRICS_INTERVAL`. To use any of the others, add them to the
+`SERVER_IPS`, `METRICS_INTERVAL` and `SERVER_HOSTNAME`. To use any of the others, add them to the
 service's `environment:` block.
 
 ### `SERVER_IPS`
@@ -233,6 +234,29 @@ workspace. Stock image hostnames collide easily — several machines named
 `ubuntu`, `debian` or `localhost` all collapse into one entry. Give each host a
 unique hostname, or list a global IPv4 in `SERVER_IPS`.
 
+`SERVER_HOSTNAME` is for exactly that case: set it when the host's own name is
+not unique (stock `ubuntu`/`debian`), or when the runtime cannot share the host
+UTS namespace. Leave it empty to report the host's own name.
+
+#### Why the compose file uses `uts: host`
+
+`/proc/sys/kernel/hostname` shows the hostname of the UTS namespace of the
+process that reads it, so inside a normal container the bind-mounted file shows
+the **container's** hostname — by default the container ID. A NAT-only host would
+then get a new server entry every time the container is recreated. The bundled
+`compose.yml` therefore sets `uts: host`, which makes the container share the
+host's UTS namespace and read the host's real name.
+
+`uts: host` cannot be combined with `hostname:` — Docker refuses with
+`conflicting options: hostname and the UTS mode`. If you previously worked around
+the problem with `hostname: <host name>`, either keep that and do not add
+`uts: host`, or remove `hostname:` when you take the new `compose.yml`.
+
+**Upgrading.** Agents run with the old `compose.yml` reported the container ID.
+After the upgrade a NAT-only host reports its real name and gets one more (new)
+entry, once. The old container-ID entries stop updating and can be deleted from
+the Servers page (see [Renumbering](#renumbering-add-the-new-address-before-removing-the-old-one)).
+
 ### Renumbering: add the new address before removing the old one
 
 Identity is resolved per push, so a host that suddenly reports only an unknown
@@ -282,12 +306,21 @@ match then comes from provider discovery. An **agent-only** server handled that
 way gets a **second, duplicate entry**, while the original entry keeps the old
 claim and goes stale.
 
-> This version of the dashboard has no way to delete or merge server entries, so
-> a duplicate stays on the Servers page until someone removes it from the
-> database directly. Do **not** try to reunite the two entries by listing the old
-> and the new address together afterwards: the reported addresses then resolve to
-> two different servers, and every push fails with
-> `409 SERVER_MATCH_AMBIGUOUS` until you narrow the list again.
+Agent-only entries can be deleted from the Servers page (card or detail page →
+**Delete**, with confirmation). Deleting removes the entry with its current
+snapshot, metric history and recorded addresses. Merging is still not possible.
+Provider-linked servers cannot be deleted — they come from the provider
+inventory.
+
+Delete a stale duplicate only after it has stopped receiving pushes. Deleting an
+entry whose agent is still running makes that agent re-enroll on its next push as
+a brand-new entry (no history); stop the agent first (`docker compose down`) if
+you want it gone for good.
+
+> Do **not** try to reunite two entries by listing the old and the new address
+> together afterwards: the reported addresses then resolve to two different
+> servers, and every push fails with `409 SERVER_MATCH_AMBIGUOUS` until you narrow
+> the list again.
 
 ## Payload
 
@@ -297,7 +330,7 @@ token. Body (schema version 1):
 ```json
 {
   "schemaVersion": 1,
-  "agentVersion": "0.2.0",
+  "agentVersion": "0.3.0",
   "capturedAt": "2026-07-25T09:15:00Z",
   "hostname": "web-prod-01",
   "ips": ["203.0.113.20", "2001:db8:1234::20"],
@@ -374,6 +407,9 @@ inside both, leaving room for restarts and manual retries.
   `read_only: true` with a small `noexec,nosuid,nodev` tmpfs for `/tmp`.
 - `cap_drop: ALL` and `no-new-privileges:true`; not privileged, no host PID
   namespace, no Docker socket, no inbound port.
+- `uts: host` shares only the host's hostname/domainname namespace — not PID,
+  network or IPC — and with `cap_drop: ALL` the container cannot change the host
+  name.
 - Only five individual `/proc` files are mounted read-only
   (`stat`, `meminfo`, `loadavg`, `uptime`, `sys/kernel/hostname`) plus the empty
   probe directory. Neither all of `/proc` nor `/` is mounted. Temperature is
@@ -438,24 +474,26 @@ with the release tag plus `latest` for non-prereleases.
 
 ## Troubleshooting
 
-| Symptom                                                           | Cause                                                                    | Fix                                                                                                                             |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `configuration error: Invalid IP literal` / `Rejected ... IP`     | A `SERVER_IPS` entry is malformed or in a rejected class                 | List only real host addresses; drop loopback/link-local/multicast entries                                                       |
-| `configuration error: METRICS_ENDPOINT must be an HTTPS URL`      | Endpoint uses `http://`                                                  | Use HTTPS; the agent refuses plaintext                                                                                          |
-| `configuration error: METRICS_TOKEN is required`                  | `.env` not loaded or variable empty                                      | Check `.env` sits next to `compose.yml` and the values are unquoted                                                             |
-| Image pull fails with an empty tag                                | `AGENT_TAG` is unset                                                     | Add `AGENT_TAG=latest` to `.env`                                                                                                |
-| Container fails to start on the probe mount                       | `/var/lib/inspoter-metrics-agent/rootfs-probe` does not exist            | Re-run the `install -d` command from step 1                                                                                     |
-| `metrics push failed (4xx)` right after start                     | Token invalid, revoked, or rotated                                       | Issue or rotate a token in Settings → API Tokens and update `.env`                                                              |
-| Every push fails with `4xx`, but the same payload succeeds via `curl` | A WAF in front of the dashboard blocks the agent's request               | Run an agent built after the `User-Agent` fix; verify with `curl -A "inspoter-metrics-agent/0.1.0" ... -d '{}'` — a `400 INVALID_PAYLOAD` means the request reached the app, a `403` means the WAF is still blocking |
-| Repeated `4xx` with `SERVER_MATCH_AMBIGUOUS`                      | Reported IPs match several servers in the workspace                      | Report only the addresses that belong to this host; resolve duplicates in UI                                                    |
-| `metrics push failed (5xx)` with `PROVIDER_INVENTORY_UNAVAILABLE` | The dashboard could not read provider inventory                          | Check the provider credential in the dashboard; the agent retries next cycle                                                    |
-| `metrics push network error: ...`                                 | No outbound HTTPS, DNS failure, or TLS interception                      | Verify egress and that the dashboard certificate chain is trusted                                                               |
-| Server shows `stale` in the dashboard                             | No snapshot received for more than 180 seconds                           | `docker compose logs` on the host; a container that is up and logging `4xx` is the common case — work the rows above            |
-| A rebuilt agent still misbehaves after redeploying                | The host pulled the same published image; the fix is not in it yet       | The image is built only by `release-metrics-agent.yml` on a **published GitHub release** — publish one, then `docker compose pull && docker compose up -d` |
-| Metrics look like container values, not host values               | `/proc` mounts missing or overridden                                     | Use the bundled `compose.yml` mounts; do not change `HOST_PROC` in Docker                                                       |
-| Disk total/available do not match `df /` on the host              | The probe directory sits on a separate partition, not `/`                | Compare `findmnt --target` for the probe path and `/`; move the probe directory onto the root filesystem                        |
-| Two hosts share one server entry, metrics keep flipping           | Identical `SERVER_IPS`, or NAT-only hosts with equal hostname            | Give each host its own `SERVER_IPS`; give NAT-only hosts distinct hostnames                                                     |
-| A duplicate server entry appeared after an IP change              | The new address was reported without the old one, so the host looked new | Keep using the new entry — the old one cannot be removed from the UI; next time add the new address before removing the old one |
+| Symptom                                                                         | Cause                                                                                                               | Fix                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `configuration error: Invalid IP literal` / `Rejected ... IP`                   | A `SERVER_IPS` entry is malformed or in a rejected class                                                            | List only real host addresses; drop loopback/link-local/multicast entries                                                                                                                                            |
+| `configuration error: METRICS_ENDPOINT must be an HTTPS URL`                    | Endpoint uses `http://`                                                                                             | Use HTTPS; the agent refuses plaintext                                                                                                                                                                               |
+| `configuration error: METRICS_TOKEN is required`                                | `.env` not loaded or variable empty                                                                                 | Check `.env` sits next to `compose.yml` and the values are unquoted                                                                                                                                                  |
+| Image pull fails with an empty tag                                              | `AGENT_TAG` is unset                                                                                                | Add `AGENT_TAG=latest` to `.env`                                                                                                                                                                                     |
+| Container fails to start on the probe mount                                     | `/var/lib/inspoter-metrics-agent/rootfs-probe` does not exist                                                       | Re-run the `install -d` command from step 1                                                                                                                                                                          |
+| `metrics push failed (4xx)` right after start                                   | Token invalid, revoked, or rotated                                                                                  | Issue or rotate a token in Settings → API Tokens and update `.env`                                                                                                                                                   |
+| Every push fails with `4xx`, but the same payload succeeds via `curl`           | A WAF in front of the dashboard blocks the agent's request                                                          | Run an agent built after the `User-Agent` fix; verify with `curl -A "inspoter-metrics-agent/0.1.0" ... -d '{}'` — a `400 INVALID_PAYLOAD` means the request reached the app, a `403` means the WAF is still blocking |
+| Repeated `4xx` with `SERVER_MATCH_AMBIGUOUS`                                    | Reported IPs match several servers in the workspace                                                                 | Report only the addresses that belong to this host; resolve duplicates in UI                                                                                                                                         |
+| `metrics push failed (5xx)` with `PROVIDER_INVENTORY_UNAVAILABLE`               | The dashboard could not read provider inventory                                                                     | Check the provider credential in the dashboard; the agent retries next cycle                                                                                                                                         |
+| `metrics push network error: ...`                                               | No outbound HTTPS, DNS failure, or TLS interception                                                                 | Verify egress and that the dashboard certificate chain is trusted                                                                                                                                                    |
+| Server shows `stale` in the dashboard                                           | No snapshot received for more than 180 seconds                                                                      | `docker compose logs` on the host; a container that is up and logging `4xx` is the common case — work the rows above                                                                                                 |
+| A rebuilt agent still misbehaves after redeploying                              | The host pulled the same published image; the fix is not in it yet                                                  | The image is built only by `release-metrics-agent.yml` on a **published GitHub release** — publish one, then `docker compose pull && docker compose up -d`                                                           |
+| Metrics look like container values, not host values                             | `/proc` mounts missing or overridden                                                                                | Use the bundled `compose.yml` mounts; do not change `HOST_PROC` in Docker                                                                                                                                            |
+| Disk total/available do not match `df /` on the host                            | The probe directory sits on a separate partition, not `/`                                                           | Compare `findmnt --target` for the probe path and `/`; move the probe directory onto the root filesystem                                                                                                             |
+| Two hosts share one server entry, metrics keep flipping                         | Identical `SERVER_IPS`, or NAT-only hosts with equal hostname                                                       | Give each host its own `SERVER_IPS`; give NAT-only hosts distinct hostnames                                                                                                                                          |
+| A duplicate server entry appeared after an IP change                            | The new address was reported without the old one, so the host looked new                                            | Keep using the new entry and delete the stale one from the Servers page; next time add the new address before removing the old one                                                                                   |
+| A new server entry appears every time the agent container is recreated          | Agent ran without `uts: host`, so it reported the container ID as hostname (NAT-only hosts are matched by hostname) | Use the current `compose.yml` (`uts: host`) or set `SERVER_HOSTNAME`; then delete the stray entries from the Servers page                                                                                            |
+| `docker compose up` fails with `conflicting options: hostname and the UTS mode` | `hostname:` added to a `compose.yml` that has `uts: host`                                                           | Remove `hostname:`; use `SERVER_HOSTNAME` if you need a different name                                                                                                                                               |
 
 ## Related documentation
 

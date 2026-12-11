@@ -2,6 +2,10 @@ services:
   metrics-agent:
     image: ghcr.io/biggora/inspoter-metrics-agent:${AGENT_TAG}
     restart: unless-stopped
+    # Share only the host's UTS namespace so the hostname is the host's, not the
+    # container ID. cap_drop ALL still prevents changing it. Cannot be combined
+    # with `hostname:`; use SERVER_HOSTNAME to override the name instead.
+    uts: host
     read_only: true
     cap_drop:
       - ALL
@@ -21,3 +25,4 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN}
       SERVER_IPS: ${SERVER_IPS}
       METRICS_INTERVAL: ${METRICS_INTERVAL:-60}
+      SERVER_HOSTNAME: ${SERVER_HOSTNAME:-}

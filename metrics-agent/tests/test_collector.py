@@ -60,7 +60,7 @@ class CollectorTests(unittest.TestCase):
         payload = collector.collect_metrics()
 
         self.assertEqual(payload["schemaVersion"], 1)
-        self.assertEqual(payload["agentVersion"], "0.2.0")
+        self.assertEqual(payload["agentVersion"], "0.3.0")
         self.assertTrue(payload["capturedAt"].endswith("Z"))
         self.assertEqual(payload["hostname"], "test-host-01")
         self.assertEqual(payload["ips"], ["203.0.113.20", "2001:db8::1"])
