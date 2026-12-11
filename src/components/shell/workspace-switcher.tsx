@@ -143,7 +143,7 @@ export function WorkspaceSwitcher({
       const workspace = await workspacesApi.create(trimmed);
       toast.success(t("workspaceCreated"));
       setCreateOpen(false);
-      router.push(`/w/${workspace.slug}/management`);
+      router.push(`/w/${workspace.slug}/dashboards`);
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors?.name) {
         setError(err.fieldErrors.name);

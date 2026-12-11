@@ -30,8 +30,8 @@ export async function login(
   password: string = OPERATOR_PASSWORD,
 ) {
   await submitLoginForm(page, username, password);
-  // Sign-in pushes /management, which hops through the legacy redirect to
-  // /w/<slug>/management. Waiting for the bare /management would return while
+  // Sign-in pushes /dashboards, which hops through the legacy redirect to
+  // /w/<slug>/dashboards. Waiting for the bare /dashboards would return while
   // the router still shows the hop, before the workspace shell has rendered.
-  await page.waitForURL(/\/w\/[^/]+\/management/);
+  await page.waitForURL(/\/w\/[^/]+\/dashboards/);
 }

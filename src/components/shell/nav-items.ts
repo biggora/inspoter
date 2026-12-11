@@ -8,8 +8,9 @@ export interface NavItem {
   icon: string;
 }
 
-// Management is the workspace home. It deliberately has no visibility key: it
-// must stay available even when an owner hides every configurable section.
+// Management has no visibility key: it must stay available even when an owner
+// hides every configurable section. Rendered in the bottom group, before
+// Settings.
 export const MANAGEMENT_NAV_ITEM: NavItem = {
   href: "/management",
   labelKey: "navManagement",

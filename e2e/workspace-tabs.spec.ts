@@ -155,7 +155,7 @@ async function visit(
 // own workspace, "home").
 async function signIn(page: Page): Promise<Workspace> {
   await login(page);
-  await expect(page).toHaveURL(/\/w\/[^/]+\/management$/);
+  await expect(page).toHaveURL(/\/w\/[^/]+\/dashboards$/);
   const trigger = page.locator("button[data-workspace-id]");
   const id = await trigger.getAttribute("data-workspace-id");
   if (!id) throw new Error("The home workspace id is required.");
@@ -520,17 +520,17 @@ test.describe("legacy URLs (AC-WS-014)", () => {
     }
   });
 
-  test("login and the root entry points end on the workspace management page", async ({
+  test("login and the root entry points end on the workspace dashboards page", async ({
     page,
   }) => {
     const home = await signIn(page);
-    await expect(page).toHaveURL(atPath(`/w/${home.slug}/management`));
+    await expect(page).toHaveURL(atPath(`/w/${home.slug}/dashboards`));
 
     await page.goto("/");
-    await expect(page).toHaveURL(atPath(`/w/${home.slug}/management`));
+    await expect(page).toHaveURL(atPath(`/w/${home.slug}/dashboards`));
 
     await page.goto("/ru");
-    await expect(page).toHaveURL(atPath(`/ru/w/${home.slug}/management`));
+    await expect(page).toHaveURL(atPath(`/ru/w/${home.slug}/dashboards`));
   });
 
   test("an operator without any membership is sent to /no-workspace", async ({
@@ -632,7 +632,7 @@ test.describe("unknown and foreign workspaces (AC-WS-013)", () => {
 
     await expectWorkspaceNotFound(page, "/w/nope/notes");
     await page.getByRole("link", { name: "Go to my workspace" }).click();
-    await expect(page).toHaveURL(atPath(`/w/${a.slug}/management`));
+    await expect(page).toHaveURL(atPath(`/w/${a.slug}/dashboards`));
   });
 
   test("an unknown section inside a member workspace gets the global 404, not the workspace one", async ({
@@ -649,7 +649,7 @@ test.describe("unknown and foreign workspaces (AC-WS-013)", () => {
     ).toHaveCount(0);
   });
 
-  test("the workspace root opens the management page", async ({
+  test("the workspace root opens the dashboards page", async ({
     page,
     testData,
   }) => {
@@ -657,9 +657,9 @@ test.describe("unknown and foreign workspaces (AC-WS-013)", () => {
     const a = await createWorkspace(page, home.id, testData.name("Root A"));
 
     await page.goto(`/w/${a.slug}`);
-    await expect(page).toHaveURL(atPath(`/w/${a.slug}/management`));
+    await expect(page).toHaveURL(atPath(`/w/${a.slug}/dashboards`));
     await page.goto(`/ru/w/${a.slug}`);
-    await expect(page).toHaveURL(atPath(`/ru/w/${a.slug}/management`));
+    await expect(page).toHaveURL(atPath(`/ru/w/${a.slug}/dashboards`));
   });
 });
 
@@ -765,7 +765,7 @@ for (const locale of LOCALES) {
       }
     });
 
-    test("creating a workspace from the switcher opens its management page", async ({
+    test("creating a workspace from the switcher opens its dashboards page", async ({
       page,
       testData,
     }) => {
@@ -794,7 +794,7 @@ for (const locale of LOCALES) {
       await expect(page).toHaveURL(
         (url) =>
           url.pathname.startsWith(`${locale.prefix}/w/`) &&
-          url.pathname.endsWith("/management") &&
+          url.pathname.endsWith("/dashboards") &&
           !url.pathname.includes(`/w/${a.slug}/`),
       );
       await expect(
@@ -889,7 +889,7 @@ for (const locale of LOCALES) {
 
       await expect(page).toHaveURL(
         (url) =>
-          /^\/(?:ru\/)?w\/[^/]+\/management$/.test(url.pathname) &&
+          /^\/(?:ru\/)?w\/[^/]+\/dashboards$/.test(url.pathname) &&
           url.pathname.startsWith(locale.prefix || "/") &&
           !url.pathname.includes(`/w/${b.slug}/`),
       );

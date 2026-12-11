@@ -6,7 +6,7 @@ import { MarketingHomePage } from "@/components/marketing/marketing-home-page";
 export default async function Home() {
   const cookieStore = await cookies();
   if (cookieStore.has("session")) {
-    redirect({ href: "/management", locale: await getLocale() });
+    redirect({ href: "/dashboards", locale: await getLocale() });
   }
   return <MarketingHomePage />;
 }
