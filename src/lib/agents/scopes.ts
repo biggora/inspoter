@@ -8,10 +8,14 @@ import {
 
 // These permissions deliberately do not enter MCP_SCOPES. MCP scopes are
 // bearer-token permissions and therefore define the public protocol surface;
-// agent-only scopes only exist inside an AgentRun snapshot.
+// agent-only scopes only exist inside an AgentRun snapshot. apps:read and
+// apps:write (FR-AGT-004) are the agent half of the app-connection gates: they
+// switch the app tools on, the agent's appConnectionIds say on which.
 export const AGENT_ONLY_SCOPES = [
   "management:read",
   "management:write",
+  "apps:read",
+  "apps:write",
 ] as const;
 
 const AGENT_ONLY_SCOPE_SET: ReadonlySet<string> = new Set(AGENT_ONLY_SCOPES);

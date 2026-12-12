@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   AlertCategorySource,
   AppIntegration,
+  AssistantAccess,
   CalendarLinkTargetType,
   DecisionActionType,
   DecisionActorKind,
@@ -688,6 +689,9 @@ const appConnectionSchema = z.object({
   secretData: z.record(z.string(), z.unknown()),
   maskedHint: z.string(),
   allowInsecureTls: z.boolean(),
+  // Absent in archives written before FR-AGT-004; restored as NONE, and clamped
+  // to the app's ceiling on import.
+  agentAccess: z.enum(AssistantAccess).optional(),
   isValid: z.boolean().nullable(),
   lastCheckedAt: isoDate.nullable(),
   lastError: z.string().nullable(),

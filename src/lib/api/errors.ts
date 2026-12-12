@@ -29,6 +29,7 @@ import {
   AgentLimitReachedError,
   AgentNameConflictError,
   AgentNotFoundError,
+  AppConnectionNotInWorkspaceError,
   SkillNotInWorkspaceError,
 } from "@/lib/services/agents";
 import {
@@ -72,6 +73,7 @@ import {
   WebhookTokenRevokedError,
 } from "@/lib/services/webhookTokens";
 import { jsonResponse } from "@/lib/api/response";
+import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 import { logError } from "@/lib/services/logs";
 import { MessageNameConflictError } from "@/lib/services/messages";
 import {
@@ -284,6 +286,21 @@ export function toErrorResponse(
     return jsonResponse(
       { error: error.code, message: error.message },
       { status: 409 },
+    );
+  }
+  // One answer for an unknown and a foreign connection id, so the response
+  // cannot be used to probe another workspace.
+  if (error instanceof AppConnectionNotInWorkspaceError) {
+    return jsonResponse(
+      {
+        error: [
+          {
+            path: ["appConnectionIds"],
+            message: VALIDATION_MESSAGES.agent.appConnectionNotFound,
+          },
+        ],
+      },
+      { status: 400 },
     );
   }
   // 400, not 404: the skill is fine, the tool list it was given is not — and

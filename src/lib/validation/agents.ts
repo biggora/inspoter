@@ -26,6 +26,7 @@ export const AGENT_MAX_TOKENS_MAX = 200_000;
 export const AGENT_TIMEOUT_SECONDS_MIN = 30;
 export const AGENT_TIMEOUT_SECONDS_MAX = 1_800;
 export const AGENT_MAX_SKILLS = 20;
+export const AGENT_MAX_APP_CONNECTIONS = 50;
 
 export const SKILL_NAME_MAX = 80;
 export const SKILL_DESCRIPTION_MAX = 200;
@@ -59,6 +60,15 @@ const scopesSchema = z
     error: () => M.scopeDuplicated,
   });
 
+// Shape only: that every id is a connection of this workspace is the service's
+// check, and it reports an unknown and a foreign id identically.
+const appConnectionIdsSchema = z
+  .array(z.string().min(1, { error: () => M.appConnectionIdInvalid }))
+  .max(AGENT_MAX_APP_CONNECTIONS, { error: () => M.appConnectionsTooMany })
+  .refine((values) => new Set(values).size === values.length, {
+    error: () => M.appConnectionDuplicated,
+  });
+
 const maxStepsSchema = z
   .number()
   .int()
@@ -83,6 +93,7 @@ export const agentCreateSchema = z
     description: descriptionSchema.optional(),
     instructions: instructionsSchema,
     scopes: scopesSchema.optional(),
+    appConnectionIds: appConnectionIdsSchema.optional(),
     maxSteps: maxStepsSchema.optional(),
     maxTokens: maxTokensSchema.optional(),
     timeoutSeconds: timeoutSecondsSchema.optional(),
@@ -97,6 +108,7 @@ export const agentUpdateSchema = z
     description: descriptionSchema.optional(),
     instructions: instructionsSchema.optional(),
     scopes: scopesSchema.optional(),
+    appConnectionIds: appConnectionIdsSchema.optional(),
     maxSteps: maxStepsSchema.optional(),
     maxTokens: maxTokensSchema.optional(),
     timeoutSeconds: timeoutSecondsSchema.optional(),

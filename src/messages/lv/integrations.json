@@ -59,6 +59,7 @@
     "savedToast": "Savienojums saglabāts",
     "deletedToast": "Savienojums dzēsts",
     "saveError": "Neizdevās saglabāt savienojumu.",
+    "agentAccessBadge": "Asistents: {level}",
     "deleteError": "Neizdevās dzēst savienojumu.",
     "encryptionMissing": "Akreditācijas datus nevar saglabāt: serverī nav konfigurēts CREDENTIAL_ENCRYPTION_KEY.",
     "deleteConfirmTitle": "Dzēst “{label}”?",
@@ -94,7 +95,16 @@
       "allowInsecureTlsHint": "Lietotnēm jūsu tīklā ar savu sertifikātu. Sertifikāts netiek pārbaudīts.",
       "saveButton": "Saglabāt",
       "savingLabel": "Saglabā…",
-      "cancelButton": "Atcelt"
+      "cancelButton": "Atcelt",
+      "agentAccess": {
+        "label": "Asistenta piekļuve",
+        "NONE": "Izslēgta",
+        "READ": "Lasīšana",
+        "WRITE": "Lasīšana un rakstīšana",
+        "hint": "Ļauj lietotnē iebūvētajiem aģentiem izmantot šo savienojumu. Aģentam ir vajadzīga arī atļauja “Lietotnes”, un tam savos piekļuves iestatījumos jānorāda šis savienojums.",
+        "seerrWriteWarning": "Pieprasījumi tiek veikti ar Seerr administratora API atslēgu un tiek apstiprināti uzreiz.",
+        "noTools": "Šai lietotnei asistentam vēl nav rīku."
+      }
     }
   },
   "apps": {

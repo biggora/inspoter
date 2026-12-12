@@ -22,6 +22,10 @@ import type { AgentScheduleSummary } from "@/lib/services/agent-schedules";
 import type { SkillSummary } from "@/lib/services/skills";
 import { agentsApi, ApiError } from "./api";
 import { AgentDialog, type AgentDialogState } from "./agent-dialog";
+import {
+  AgentAppsField,
+  type AgentAppConnectionOption,
+} from "./agent-apps-field";
 import { AgentScopesField } from "./agent-scopes-field";
 import { AgentSchedulesCard } from "./agent-schedules-card";
 import { RunDialog } from "./run-dialog";
@@ -30,12 +34,14 @@ interface AgentDetailViewProps {
   agent: AgentDetail;
   skills: SkillSummary[];
   schedules: AgentScheduleSummary[];
+  appConnections: AgentAppConnectionOption[];
 }
 
 export function AgentDetailView({
   agent,
   skills,
   schedules,
+  appConnections,
 }: AgentDetailViewProps) {
   const t = useTranslations("agents");
   const router = useRouter();
@@ -43,6 +49,9 @@ export function AgentDetailView({
   const [runOpen, setRunOpen] = useState(false);
 
   const [scopes, setScopes] = useState<AgentScope[]>(agent.scopes);
+  const [appConnectionIds, setAppConnectionIds] = useState<string[]>(
+    agent.appConnectionIds,
+  );
   const [savingScopes, setSavingScopes] = useState(false);
 
   const [attached, setAttached] = useState<string[]>(
@@ -56,7 +65,10 @@ export function AgentDetailView({
   async function saveScopes() {
     setSavingScopes(true);
     try {
-      await agentsApi.update(agent.id, { scopes });
+      // The connection ids are sent even when apps:read is unticked: the
+      // resolver ignores them without the scope, and keeping them spares the
+      // operator re-picking after a re-tick.
+      await agentsApi.update(agent.id, { scopes, appConnectionIds });
       toast.success(t("accessSavedToast"));
       router.refresh();
     } catch (err) {
@@ -144,6 +156,14 @@ export function AgentDetailView({
                 onChange={setScopes}
                 disabled={savingScopes}
               />
+              {scopes.includes("apps:read") && (
+                <AgentAppsField
+                  connections={appConnections}
+                  value={appConnectionIds}
+                  onChange={setAppConnectionIds}
+                  disabled={savingScopes}
+                />
+              )}
               <div>
                 <Button
                   type="button"

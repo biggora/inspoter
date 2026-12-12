@@ -4,6 +4,7 @@ import {
   secretFieldMessage,
   updateAppConnectionSchema,
 } from "@/lib/validation/app-connections";
+import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 import * as appConnectionsService from "@/lib/services/app-connections";
 import { EncryptionNotConfiguredError } from "@/lib/services/credentials";
 import { toErrorResponse } from "@/lib/api/errors";
@@ -51,6 +52,19 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
     if (error instanceof appConnectionsService.AppConnectionNotFoundError) {
       return jsonResponse({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof appConnectionsService.AppConnectionAccessError) {
+      return jsonResponse(
+        {
+          error: [
+            {
+              path: ["agentAccess"],
+              message: VALIDATION_MESSAGES.appConnection.agentAccessTooHigh,
+            },
+          ],
+        },
+        { status: 400 },
+      );
     }
     if (error instanceof appConnectionsService.AppConnectionSecretError) {
       return jsonResponse(

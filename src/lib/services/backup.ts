@@ -44,6 +44,7 @@ import type {
   DecisionEvent,
 } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { clampAssistantAccess } from "@/lib/agents/app-access";
 import { env } from "@/lib/config/env";
 import { normalizeLabelName } from "@/lib/label-normalization";
 import {
@@ -908,6 +909,7 @@ function toAppConnectionRecord(row: AppConnection): BackupAppConnectionRecord {
     secretData: decryptProviderCredentialSecret(row),
     maskedHint: row.maskedHint,
     allowInsecureTls: row.allowInsecureTls,
+    agentAccess: row.agentAccess,
     isValid: row.isValid,
     lastCheckedAt: isoOrNull(row.lastCheckedAt),
     lastError: row.lastError,
@@ -2728,6 +2730,11 @@ export async function importWorkspace(
             authTag: secret.authTag,
             maskedHint: row.maskedHint,
             allowInsecureTls: row.allowInsecureTls,
+            // An archive must not grant more than the app supports today.
+            agentAccess: clampAssistantAccess(
+              row.app,
+              row.agentAccess ?? "NONE",
+            ),
             isValid: row.isValid,
             lastCheckedAt: row.lastCheckedAt,
             lastError: row.lastError,

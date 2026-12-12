@@ -59,6 +59,7 @@
     "savedToast": "Connection saved",
     "deletedToast": "Connection deleted",
     "saveError": "Failed to save the connection.",
+    "agentAccessBadge": "Assistant: {level}",
     "deleteError": "Failed to delete the connection.",
     "encryptionMissing": "Credentials cannot be stored: CREDENTIAL_ENCRYPTION_KEY is not configured on the server.",
     "deleteConfirmTitle": "Delete {label}?",
@@ -94,7 +95,16 @@
       "allowInsecureTlsHint": "For apps on your network with their own certificate. The certificate is not verified.",
       "saveButton": "Save",
       "savingLabel": "Saving…",
-      "cancelButton": "Cancel"
+      "cancelButton": "Cancel",
+      "agentAccess": {
+        "label": "Assistant access",
+        "NONE": "Off",
+        "READ": "Read",
+        "WRITE": "Read and write",
+        "hint": "Lets in-app agents use this connection. An agent also needs the “Apps” permission and must list this connection in its access settings.",
+        "seerrWriteWarning": "Requests are made with Seerr’s admin API key and are approved immediately.",
+        "noTools": "The assistant has no tools for this app yet."
+      }
     }
   },
   "apps": {

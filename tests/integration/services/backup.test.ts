@@ -30,6 +30,7 @@ import * as monitorServicesService from "@/lib/services/services";
 import * as webhookTokensService from "@/lib/services/webhookTokens";
 import * as outgoingWebhooksService from "@/lib/services/outgoingWebhooks";
 import * as credentialsService from "@/lib/services/credentials";
+import * as appConnectionsService from "@/lib/services/app-connections";
 import {
   requireWorkspaceOwner,
   WorkspaceOwnerRequiredError,
@@ -1212,5 +1213,81 @@ describe("backup service", () => {
       status: "REJECTED",
       executionStatus: "NONE",
     });
+  });
+});
+
+describe("FR-AGT-004 assistant access in backups", () => {
+  const connection = {
+    app: "SEERR" as const,
+    label: `Requests ${RUN_ID}`,
+    baseUrl: "http://nas.lan:5055",
+    apiKey: "seerr-key",
+    allowInsecureTls: false,
+  };
+
+  async function exportConnections(workspaceId: string) {
+    const { buffer } = await backupService.exportWorkspace(workspaceId, {
+      passphrase: PASSPHRASE,
+      sections: ["providers"],
+    });
+    return openArchive(buffer, PASSPHRASE) as BackupPayloadV1;
+  }
+
+  async function restore(payload: BackupPayloadV1, workspaceId: string) {
+    await backupService.importWorkspace(workspaceId, {
+      mode: "replace",
+      passphrase: PASSPHRASE,
+      file: sealArchive(payload, PASSPHRASE),
+    });
+    return db.appConnection.findMany({ where: { workspaceId } });
+  }
+
+  it("round-trips agentAccess", async () => {
+    const source = await createWorkspaceFor("access-source");
+    const target = await createWorkspaceFor("access-target");
+    await appConnectionsService.create(source.id, {
+      ...connection,
+      agentAccess: "WRITE",
+    });
+
+    const payload = await exportConnections(source.id);
+    expect(payload.data.appConnections?.[0].agentAccess).toBe("WRITE");
+    const rows = await restore(payload, target.id);
+    expect(rows.map((row) => row.agentAccess)).toEqual(["WRITE"]);
+  });
+
+  it("restores an archive without the field as NONE", async () => {
+    const source = await createWorkspaceFor("access-legacy-source");
+    const target = await createWorkspaceFor("access-legacy-target");
+    await appConnectionsService.create(source.id, {
+      ...connection,
+      agentAccess: "READ",
+    });
+
+    const payload = await exportConnections(source.id);
+    for (const row of payload.data.appConnections ?? []) {
+      delete row.agentAccess;
+    }
+    const rows = await restore(payload, target.id);
+    expect(rows.map((row) => row.agentAccess)).toEqual(["NONE"]);
+  });
+
+  it("clamps an archive that grants more than the app supports", async () => {
+    const source = await createWorkspaceFor("access-clamp-source");
+    const target = await createWorkspaceFor("access-clamp-target");
+    await appConnectionsService.create(source.id, {
+      app: "RADARR",
+      label: `Movies ${RUN_ID}`,
+      baseUrl: "http://nas.lan:7878",
+      apiKey: "radarr-key",
+      allowInsecureTls: false,
+    });
+
+    const payload = await exportConnections(source.id);
+    for (const row of payload.data.appConnections ?? []) {
+      row.agentAccess = "WRITE";
+    }
+    const rows = await restore(payload, target.id);
+    expect(rows.map((row) => row.agentAccess)).toEqual(["READ"]);
   });
 });

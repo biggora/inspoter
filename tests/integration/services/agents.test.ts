@@ -208,3 +208,120 @@ describe("setAgentSkills", () => {
     expect(after.isActive).toBe(true);
   });
 });
+
+// A bare row is enough: the agent service only asks whether the id exists in
+// the workspace, never for the secret.
+async function makeConnection(id: string, label: string) {
+  const row = await db.appConnection.create({
+    data: {
+      workspaceId: id,
+      app: "SEERR",
+      label,
+      baseUrl: "http://nas.lan:5055",
+      encryptedData: "x",
+      iv: "x",
+      authTag: "x",
+      maskedHint: "",
+    },
+  });
+  return row.id;
+}
+
+describe("agent app connections (FR-AGT-004 gate 3)", () => {
+  beforeEach(async () => {
+    await db.appConnection.deleteMany({
+      where: { workspaceId: { in: [workspaceId, otherWorkspaceId] } },
+    });
+  });
+
+  it("defaults to no connections and saves the workspace's own ids", async () => {
+    const own = await makeConnection(workspaceId, "Requests");
+    const created = await agentsService.createAgent(workspaceId, {
+      name: "Requester",
+      instructions: "Check the queue.",
+      scopes: ["apps:read"],
+    });
+    expect(created.appConnectionIds).toEqual([]);
+    expect(created.scopes).toEqual(["apps:read"]);
+
+    const updated = await agentsService.updateAgent(workspaceId, created.id, {
+      appConnectionIds: [own],
+    });
+    expect(updated.appConnectionIds).toEqual([own]);
+    expect(
+      (await agentsService.listAgents(workspaceId))[0].appConnectionIds,
+    ).toEqual([own]);
+
+    const created2 = await agentsService.createAgent(workspaceId, {
+      name: "Second",
+      instructions: "Check it.",
+      appConnectionIds: [own],
+    });
+    expect(created2.appConnectionIds).toEqual([own]);
+  });
+
+  it("answers an unknown id and another workspace's id identically", async () => {
+    const foreign = await makeConnection(otherWorkspaceId, "Foreign");
+    const agent = await makeAgent(workspaceId, "Probe");
+    const rejection = agentsService.AppConnectionNotInWorkspaceError;
+
+    const errors: unknown[] = [];
+    for (const id of ["does-not-exist", foreign]) {
+      errors.push(
+        await agentsService
+          .updateAgent(workspaceId, agent.id, { appConnectionIds: [id] })
+          .catch((error: unknown) => error),
+        await agentsService
+          .createAgent(workspaceId, {
+            name: `Probe ${id.slice(0, 6)}`,
+            instructions: "Check.",
+            appConnectionIds: [id],
+          })
+          .catch((error: unknown) => error),
+      );
+    }
+    for (const error of errors) expect(error).toBeInstanceOf(rejection);
+    expect(new Set(errors.map((e) => (e as Error).message)).size).toBe(1);
+    expect(
+      (await agentsService.getAgent(workspaceId, agent.id)).appConnectionIds,
+    ).toEqual([]);
+  });
+
+  it("does not check the access level at save", async () => {
+    const own = await makeConnection(workspaceId, "Closed");
+    const agent = await makeAgent(workspaceId, "Closed target");
+    await expect(
+      agentsService.updateAgent(workspaceId, agent.id, {
+        appConnectionIds: [own],
+      }),
+    ).resolves.toMatchObject({ appConnectionIds: [own] });
+  });
+
+  it("drops the id of a deleted connection from every DTO, without a cascade", async () => {
+    const keep = await makeConnection(workspaceId, "Keep");
+    const gone = await makeConnection(workspaceId, "Gone");
+    const agent = await agentsService.createAgent(workspaceId, {
+      name: "Two targets",
+      instructions: "Check.",
+      appConnectionIds: [keep, gone],
+    });
+    await db.appConnection.delete({ where: { id: gone } });
+
+    expect(
+      (await agentsService.getAgent(workspaceId, agent.id)).appConnectionIds,
+    ).toEqual([keep]);
+    expect(
+      (await agentsService.listAgents(workspaceId))[0].appConnectionIds,
+    ).toEqual([keep]);
+    // Stored as written; only the read filters.
+    expect(
+      (await db.agent.findUniqueOrThrow({ where: { id: agent.id } }))
+        .appConnectionIds,
+    ).toEqual([keep, gone]);
+    // A later save through the DTO would not resubmit the stale id.
+    const saved = await agentsService.updateAgent(workspaceId, agent.id, {
+      appConnectionIds: [keep],
+    });
+    expect(saved.appConnectionIds).toEqual([keep]);
+  });
+});

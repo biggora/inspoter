@@ -35,7 +35,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import type { AppIntegration } from "@/generated/prisma/client";
+import type {
+  AppIntegration,
+  AssistantAccess,
+} from "@/generated/prisma/client";
+import {
+  assistantAccessOptions,
+  clampAssistantAccess,
+} from "@/lib/agents/app-access";
 import { APP_META, INTEGRATION_APPS } from "@/lib/dashboards/integrations/meta";
 import {
   ApiError,
@@ -83,6 +90,9 @@ export function AppConnectionDialog({
   const [allowInsecureTls, setAllowInsecureTls] = useState(
     existing?.allowInsecureTls ?? false,
   );
+  const [agentAccess, setAgentAccess] = useState<AssistantAccess>(
+    existing?.agentAccess ?? "NONE",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -106,6 +116,7 @@ export function AppConnectionDialog({
           baseUrl,
           publicUrl,
           allowInsecureTls,
+          agentAccess,
           ...(apiKey ? { apiKey } : {}),
           ...(password ? { password } : {}),
           ...(clearProxy
@@ -128,6 +139,7 @@ export function AppConnectionDialog({
           baseUrl,
           ...(publicUrl ? { publicUrl } : {}),
           allowInsecureTls,
+          agentAccess,
           ...(showApiKey && apiKey ? { apiKey } : {}),
           ...(showUsername && username ? { username } : {}),
           ...(showPassword && password ? { password } : {}),
@@ -165,6 +177,16 @@ export function AppConnectionDialog({
       : tDialog("secretKeepHintNoValue");
   }
 
+  const accessOptions = assistantAccessOptions(app);
+  const accessItems = Object.fromEntries(
+    accessOptions.map((value) => [value, tDialog(`agentAccess.${value}`)]),
+  );
+
+  function changeApp(value: AppIntegration) {
+    setApp(value);
+    setAgentAccess((current) => clampAssistantAccess(value, current));
+  }
+
   const appItems = Object.fromEntries(
     INTEGRATION_APPS.map((value) => [value, APP_META[value].label]),
   );
@@ -189,7 +211,7 @@ export function AppConnectionDialog({
               </FieldLabel>
               <Select
                 value={app}
-                onValueChange={(value) => setApp(value as AppIntegration)}
+                onValueChange={(value) => changeApp(value as AppIntegration)}
                 items={appItems}
                 disabled={editing}
               >
@@ -384,6 +406,53 @@ export function AppConnectionDialog({
                 </Field>
               )}
             </FieldSet>
+
+            {accessOptions.length > 1 ? (
+              <Field data-invalid={!!errors.agentAccess || undefined}>
+                <FieldLabel htmlFor={`${baseId}-agent-access`}>
+                  {tDialog("agentAccess.label")}
+                </FieldLabel>
+                <Select
+                  value={agentAccess}
+                  onValueChange={(value) =>
+                    setAgentAccess(value as AssistantAccess)
+                  }
+                  items={accessItems}
+                >
+                  <SelectTrigger
+                    id={`${baseId}-agent-access`}
+                    className="w-full"
+                    aria-invalid={!!errors.agentAccess || undefined}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {accessOptions.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {tDialog(`agentAccess.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  {tDialog("agentAccess.hint")}
+                </FieldDescription>
+                <FieldError>{errors.agentAccess}</FieldError>
+                {app === "SEERR" && agentAccess === "WRITE" && (
+                  <Alert variant="warning">
+                    <AlertDescription>
+                      {tDialog("agentAccess.seerrWriteWarning")}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </Field>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                {tDialog("agentAccess.noTools")}
+              </p>
+            )}
 
             <Field orientation="horizontal">
               <Checkbox

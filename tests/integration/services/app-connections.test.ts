@@ -191,3 +191,75 @@ describe("app connections: backup and restore", () => {
     expect(labels).toEqual(["Keep"]);
   });
 });
+
+describe("app connections: assistant access", () => {
+  const seerr = {
+    app: "SEERR" as const,
+    label: "Requests",
+    baseUrl: "http://nas.lan:5055",
+    apiKey: API_KEY,
+    allowInsecureTls: false,
+  };
+
+  it("defaults to NONE", async () => {
+    const ws = await workspace("access-default");
+    const created = await appConnections.create(ws.id, radarr);
+    expect(created.agentAccess).toBe("NONE");
+    expect((await appConnections.list(ws.id))[0].agentAccess).toBe("NONE");
+  });
+
+  it("accepts a level within the app's ceiling", async () => {
+    const ws = await workspace("access-ok");
+    const created = await appConnections.create(ws.id, {
+      ...seerr,
+      agentAccess: "WRITE",
+    });
+    expect(created.agentAccess).toBe("WRITE");
+    const read = await appConnections.create(ws.id, {
+      ...radarr,
+      label: "Read only",
+      agentAccess: "READ",
+    });
+    expect(read.agentAccess).toBe("READ");
+  });
+
+  it("rejects a level above the ceiling on create", async () => {
+    const ws = await workspace("access-create-rejected");
+    await expect(
+      appConnections.create(ws.id, { ...radarr, agentAccess: "WRITE" }),
+    ).rejects.toBeInstanceOf(appConnections.AppConnectionAccessError);
+    await expect(
+      appConnections.create(ws.id, {
+        app: "ADGUARD",
+        label: "DNS",
+        baseUrl: "http://nas.lan:3000",
+        allowInsecureTls: false,
+        agentAccess: "READ",
+      }),
+    ).rejects.toBeInstanceOf(appConnections.AppConnectionAccessError);
+    expect(await appConnections.list(ws.id)).toEqual([]);
+  });
+
+  it("updates the level, rejects one above the ceiling, and keeps it when the field is absent", async () => {
+    const ws = await workspace("access-update");
+    const { id } = await appConnections.create(ws.id, {
+      ...radarr,
+      agentAccess: "READ",
+    });
+
+    await expect(
+      appConnections.update(ws.id, id, { agentAccess: "WRITE" }),
+    ).rejects.toBeInstanceOf(appConnections.AppConnectionAccessError);
+
+    const renamed = await appConnections.update(ws.id, id, { label: "Films" });
+    expect(renamed.agentAccess).toBe("READ");
+
+    const closed = await appConnections.update(ws.id, id, {
+      agentAccess: "NONE",
+    });
+    expect(closed.agentAccess).toBe("NONE");
+    expect(
+      (await db.appConnection.findUniqueOrThrow({ where: { id } })).agentAccess,
+    ).toBe("NONE");
+  });
+});

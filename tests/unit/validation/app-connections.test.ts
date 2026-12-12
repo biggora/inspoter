@@ -174,3 +174,35 @@ describe("updateAppConnectionSchema", () => {
     expect(updateAppConnectionSchema.parse({ app: "SONARR" })).toEqual({});
   });
 });
+
+describe("agentAccess", () => {
+  const valid = {
+    app: "SEERR",
+    label: "Requests",
+    baseUrl: "http://nas.lan:5055",
+    apiKey: "key",
+  };
+
+  it("is optional on create (the service defaults it to NONE)", () => {
+    expect(createAppConnectionSchema.parse(valid).agentAccess).toBeUndefined();
+  });
+
+  it.each(["NONE", "READ", "WRITE"])("accepts %s", (agentAccess) => {
+    expect(
+      createAppConnectionSchema.parse({ ...valid, agentAccess }).agentAccess,
+    ).toBe(agentAccess);
+    expect(updateAppConnectionSchema.parse({ agentAccess })).toEqual({
+      agentAccess,
+    });
+  });
+
+  it("rejects an unknown level on create and update", () => {
+    expect(
+      createAppConnectionSchema.safeParse({ ...valid, agentAccess: "ADMIN" })
+        .success,
+    ).toBe(false);
+    expect(
+      updateAppConnectionSchema.safeParse({ agentAccess: "read" }).success,
+    ).toBe(false);
+  });
+});

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAuthWithWorkspaceHeader } from "@/lib/auth/dal";
 import { createAppConnectionSchema } from "@/lib/validation/app-connections";
+import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 import * as appConnectionsService from "@/lib/services/app-connections";
 import { EncryptionNotConfiguredError } from "@/lib/services/credentials";
 import { toErrorResponse } from "@/lib/api/errors";
@@ -50,6 +51,19 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof EncryptionNotConfiguredError) {
       return jsonResponse({ error: error.message }, { status: 503 });
+    }
+    if (error instanceof appConnectionsService.AppConnectionAccessError) {
+      return jsonResponse(
+        {
+          error: [
+            {
+              path: ["agentAccess"],
+              message: VALIDATION_MESSAGES.appConnection.agentAccessTooHigh,
+            },
+          ],
+        },
+        { status: 400 },
+      );
     }
     return toErrorResponse(error, workspace.id);
   }
