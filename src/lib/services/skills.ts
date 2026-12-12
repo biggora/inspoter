@@ -105,7 +105,16 @@ const ORDER_BY = [
 async function assertToolsExist(toolNames: readonly string[]): Promise<void> {
   if (toolNames.length === 0) return;
   const { findTool } = await import("@/lib/mcp/server");
-  const unknown = toolNames.filter((name) => findTool(name) === undefined);
+  const { managementAgentTools } =
+    await import("@/lib/agents/management-tools");
+  const { APP_TOOL_NAMES } = await import("@/lib/agents/integrations/catalog");
+  const known = new Set<string>([
+    ...managementAgentTools.map((tool) => tool.name),
+    ...APP_TOOL_NAMES,
+  ]);
+  const unknown = toolNames.filter(
+    (name) => findTool(name) === undefined && !known.has(name),
+  );
   if (unknown.length > 0) throw new SkillToolUnknownError(unknown);
 }
 

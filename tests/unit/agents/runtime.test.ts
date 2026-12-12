@@ -23,30 +23,34 @@ vi.mock("@/lib/config/env", () => ({
 // vi.hoisted so the doubles exist before the hoisted vi.mock factories run,
 // and so each keeps its own argument types — a `(...args: unknown[])` shim
 // would erase them and leave `mock.calls` untyped.
-const { chat, invoke, runsService } = vi.hoisted(() => ({
-  chat: vi.fn<(...args: unknown[]) => unknown>(),
-  invoke: vi.fn<(args: unknown, ctx: unknown) => unknown>(),
-  runsService: {
-    loadRunState: vi.fn<(claim: unknown) => unknown>(),
-    renewAgentRunLease: vi.fn<(claim: unknown) => Promise<boolean>>(),
-    isCancelRequested: vi.fn<(claim: unknown) => Promise<boolean>>(),
-    appendStep: vi.fn<
-      (
-        claim: unknown,
-        step: {
-          index: number;
-          kind: string;
-          isError?: boolean;
-          resultText?: string | null;
-        },
-      ) => Promise<void>
-    >(),
-    completeRun: vi.fn<(claim: unknown, outcome: unknown) => Promise<void>>(),
-    failRun: vi.fn<(claim: unknown, error: unknown) => Promise<void>>(),
-    markCancelled: vi.fn<(claim: unknown) => Promise<void>>(),
-    emitRunReport: vi.fn<(claim: unknown) => Promise<void>>(),
-  },
-}));
+const { chat, invoke, resolveIntegrationToolset, runsService } = vi.hoisted(
+  () => ({
+    chat: vi.fn<(...args: unknown[]) => unknown>(),
+    resolveIntegrationToolset:
+      vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
+    invoke: vi.fn<(args: unknown, ctx: unknown) => unknown>(),
+    runsService: {
+      loadRunState: vi.fn<(claim: unknown) => unknown>(),
+      renewAgentRunLease: vi.fn<(claim: unknown) => Promise<boolean>>(),
+      isCancelRequested: vi.fn<(claim: unknown) => Promise<boolean>>(),
+      appendStep: vi.fn<
+        (
+          claim: unknown,
+          step: {
+            index: number;
+            kind: string;
+            isError?: boolean;
+            resultText?: string | null;
+          },
+        ) => Promise<void>
+      >(),
+      completeRun: vi.fn<(claim: unknown, outcome: unknown) => Promise<void>>(),
+      failRun: vi.fn<(claim: unknown, error: unknown) => Promise<void>>(),
+      markCancelled: vi.fn<(claim: unknown) => Promise<void>>(),
+      emitRunReport: vi.fn<(claim: unknown) => Promise<void>>(),
+    },
+  }),
+);
 
 const finalizeExecutiveBriefGenerationForRun = vi.hoisted(() =>
   vi.fn<
@@ -59,6 +63,10 @@ const finalizeExecutiveBriefGenerationForRun = vi.hoisted(() =>
 );
 
 vi.mock("@/lib/services/llm", () => ({ chat }));
+
+vi.mock("@/lib/agents/integrations/resolve", () => ({
+  resolveIntegrationToolset,
+}));
 
 vi.mock("@/lib/services/executive-briefs", () => ({
   finalizeExecutiveBriefGenerationForRun,
@@ -156,11 +164,99 @@ beforeEach(() => {
   vi.clearAllMocks();
   finalizeExecutiveBriefGenerationForRun.mockResolvedValue(undefined);
   runsService.loadRunState.mockResolvedValue(state());
+  resolveIntegrationToolset.mockResolvedValue([]);
   runsService.renewAgentRunLease.mockResolvedValue(true);
   runsService.isCancelRequested.mockResolvedValue(false);
 });
 
 describe("executeAgentRun", () => {
+  async function offeredTools(skillToolNames: string[]) {
+    resolveIntegrationToolset.mockResolvedValue([
+      {
+        name: "seerr_requests_list",
+        scope: "apps:read",
+        readOnly: true,
+        definition: {
+          name: "seerr_requests_list",
+          description: "List requests",
+          inputSchema: { type: "object" },
+        },
+        invoke: vi.fn(),
+      },
+    ]);
+    runsService.loadRunState.mockResolvedValue(
+      state({
+        skills: [
+          {
+            name: "Focus",
+            description: "d",
+            instructions: "i",
+            toolNames: skillToolNames,
+          },
+        ],
+      }),
+    );
+    chat.mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+    await executeAgentRun(CLAIM);
+    const request = chat.mock.calls[0][2] as LlmChatRequest;
+    return request.tools?.map((t) => t.name);
+  }
+
+  it("lets a skill's tool list filter out an app tool", async () => {
+    expect(await offeredTools(["logs_search"])).toEqual(["logs_search"]);
+  });
+
+  it("keeps an app tool a skill's tool list names", async () => {
+    expect(await offeredTools(["logs_search", "seerr_requests_list"])).toEqual([
+      "logs_search",
+      "seerr_requests_list",
+    ]);
+  });
+
+  it("offers a resolved integration tool to the model and can call it", async () => {
+    const integrationInvoke = vi.fn(async () => textResult("{}"));
+    resolveIntegrationToolset.mockResolvedValue([
+      {
+        name: "seerr_requests_list",
+        scope: "apps:read",
+        readOnly: true,
+        definition: {
+          name: "seerr_requests_list",
+          description: "List requests",
+          inputSchema: { type: "object" },
+        },
+        invoke: integrationInvoke,
+      },
+    ]);
+    runsService.loadRunState.mockResolvedValue(
+      state({ integrations: { apps: [] } }),
+    );
+    chat
+      .mockResolvedValueOnce(
+        answer({
+          stopReason: "tool_calls",
+          toolCalls: [
+            { id: "c1", name: "seerr_requests_list", arguments: "{}" },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+
+    const outcome = await executeAgentRun(CLAIM);
+
+    expect(outcome.status).toBe("SUCCEEDED");
+    expect(resolveIntegrationToolset).toHaveBeenCalledWith("workspace-1", {
+      apps: [],
+    });
+    const request = chat.mock.calls[0][2] as LlmChatRequest;
+    expect(request.tools?.map((tool) => tool.name)).toEqual([
+      "logs_search",
+      "seerr_requests_list",
+    ]);
+    expect(integrationInvoke).toHaveBeenCalledTimes(1);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it("runs a tool, feeds the result back, and completes on the prose turn", async () => {
     chat
       .mockResolvedValueOnce(

@@ -140,6 +140,16 @@ describe("skill CRUD", () => {
     });
     expect(skill.toolNames).toEqual(["logs_search"]);
   });
+
+  it("accepts a management agent tool name", async () => {
+    const skill = await skillsService.createSkill(workspaceId, {
+      name: "Brief reader",
+      description: "…",
+      instructions: "…",
+      toolNames: ["management_snapshot_get"],
+    });
+    expect(skill.toolNames).toEqual(["management_snapshot_get"]);
+  });
 });
 
 describe("setAgentSkills", () => {

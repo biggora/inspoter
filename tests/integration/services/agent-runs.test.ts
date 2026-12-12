@@ -5,6 +5,9 @@ import * as agentsService from "@/lib/services/agents";
 import * as skillsService from "@/lib/services/skills";
 import * as schedulesService from "@/lib/services/agent-schedules";
 import * as runsService from "@/lib/services/agent-runs";
+import { resolveIntegrationToolset } from "@/lib/agents/integrations/resolve";
+import type { AppToolDefinition } from "@/lib/agents/integrations/catalog";
+import type { AgentToolBinding } from "@/lib/agents/tools";
 
 // The claim queue. Everything here turns on the optimistic update counting
 // exactly one changed row, and on every timestamp coming from an injected
@@ -109,6 +112,197 @@ describe("createRun", () => {
     });
     expect(row.nextAttemptAt.getTime()).toBe(future.getTime());
     expect(await runsService.claimDueAgentRuns(5)).toEqual([]);
+  });
+});
+
+async function makeConnection(
+  id: string,
+  app: "SEERR" | "RADARR",
+  agentAccess: "NONE" | "READ" | "WRITE",
+) {
+  const row = await db.appConnection.create({
+    data: {
+      workspaceId: id,
+      app,
+      label: `${app} box`,
+      baseUrl: "http://nas.lan:5055",
+      encryptedData: "x",
+      iv: "x",
+      authTag: "x",
+      maskedHint: "",
+      agentAccess,
+    },
+  });
+  return row.id;
+}
+
+describe("createRun integration snapshot", () => {
+  beforeEach(async () => {
+    await db.appConnection.deleteMany({
+      where: { workspaceId: { in: [workspaceId, otherWorkspaceId] } },
+    });
+  });
+
+  async function agentWith(
+    scopes: ("logs:read" | "apps:read" | "apps:write")[],
+    appConnectionIds: string[],
+  ) {
+    return agentsService.createAgent(workspaceId, {
+      name: `Requester ${randomUUID()}`,
+      instructions: "Check the queue.",
+      scopes,
+      appConnectionIds,
+    });
+  }
+
+  async function snapshotOf(runId: string) {
+    const row = await db.agentRun.findFirstOrThrow({
+      where: { id: runId },
+      select: { snapshotIntegrations: true },
+    });
+    return row.snapshotIntegrations;
+  }
+
+  it("stores READ for an apps:read agent on a WRITE connection", async () => {
+    const seerr = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const agent = await agentWith(["apps:read"], [seerr]);
+    const run = await runsService.createManualRun(workspaceId, agent.id, null);
+    expect(await snapshotOf(run!.id)).toEqual({
+      apps: [{ id: seerr, app: "SEERR", label: "SEERR box", access: "READ" }],
+    });
+  });
+
+  it("stores WRITE for a MANUAL run and READ for a SCHEDULE run", async () => {
+    const seerr = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const agent = await agentWith(["apps:write"], [seerr]);
+    const manual = await runsService.createManualRun(
+      workspaceId,
+      agent.id,
+      null,
+    );
+    const scheduled = await runsService.createRun(workspaceId, {
+      agentId: agent.id,
+      trigger: "SCHEDULE",
+      idempotencyKey: `schedule:${randomUUID()}`,
+    });
+    expect(await snapshotOf(manual!.id)).toMatchObject({
+      apps: [{ id: seerr, access: "WRITE" }],
+    });
+    expect(await snapshotOf(scheduled!.id)).toMatchObject({
+      apps: [{ id: seerr, access: "READ" }],
+    });
+  });
+
+  it("clamps to the app ceiling and skips connections left at NONE", async () => {
+    const radarr = await makeConnection(workspaceId, "RADARR", "WRITE");
+    const closed = await makeConnection(workspaceId, "SEERR", "NONE");
+    const agent = await agentWith(["apps:write"], [radarr, closed]);
+    const run = await runsService.createManualRun(workspaceId, agent.id, null);
+    expect(await snapshotOf(run!.id)).toMatchObject({
+      apps: [{ id: radarr, app: "RADARR", access: "READ" }],
+    });
+  });
+
+  it("leaves out a foreign-workspace and a deleted connection", async () => {
+    const own = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const doomed = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const foreign = await makeConnection(otherWorkspaceId, "SEERR", "WRITE");
+    const agent = await agentWith(["apps:write"], [own, doomed]);
+    // The service rejects a foreign id, so plant it directly, as a stale or
+    // tampered row would carry it.
+    await db.agent.update({
+      where: { id: agent.id },
+      data: { appConnectionIds: [own, doomed, foreign] },
+    });
+    await db.appConnection.delete({ where: { id: doomed } });
+    const run = await runsService.createManualRun(workspaceId, agent.id, null);
+    const stored = (await snapshotOf(run!.id)) as { apps: { id: string }[] };
+    expect(stored.apps.map((app) => app.id)).toEqual([own]);
+  });
+
+  it("stores no apps for an agent without an apps scope", async () => {
+    const seerr = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const agent = await agentWith(["logs:read"], [seerr]);
+    const run = await runsService.createManualRun(workspaceId, agent.id, null);
+    expect(await snapshotOf(run!.id)).toEqual({ apps: [] });
+  });
+
+  it("is not changed by raising the connection or the agent afterwards", async () => {
+    const seerr = await makeConnection(workspaceId, "SEERR", "READ");
+    const agent = await agentWith(["apps:read"], [seerr]);
+    await runsService.createManualRun(workspaceId, agent.id, null);
+
+    await db.appConnection.update({
+      where: { id: seerr },
+      data: { agentAccess: "WRITE" },
+    });
+    await agentsService.updateAgent(workspaceId, agent.id, {
+      scopes: ["apps:write"],
+    });
+
+    const claimed = await runsService.claimDueAgentRuns(5);
+    const state = await runsService.loadRunState(claimed[0]);
+    expect(state.integrations).toEqual({
+      apps: [{ id: seerr, app: "SEERR", label: "SEERR box", access: "READ" }],
+    });
+  });
+
+  it("narrows the toolset when the connection is lowered or deleted after creation", async () => {
+    const seerr = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const agent = await agentWith(["apps:write"], [seerr]);
+    await runsService.createManualRun(workspaceId, agent.id, null);
+    const claimed = await runsService.claimDueAgentRuns(5);
+    const { integrations } = await runsService.loadRunState(claimed[0]);
+
+    const bind = (name: string) => ({ name }) as unknown as AgentToolBinding;
+    const catalog: AppToolDefinition[] = [
+      {
+        name: "fake_read",
+        apps: ["SEERR"],
+        access: "READ",
+        bind: () => bind("fake_read"),
+      },
+      {
+        name: "fake_write",
+        apps: ["SEERR"],
+        access: "WRITE",
+        bind: () => bind("fake_write"),
+      },
+    ];
+    const resolve = async (ws: string) =>
+      (await resolveIntegrationToolset(ws, integrations, catalog)).map(
+        (tool) => tool.name,
+      );
+
+    expect(await resolve(workspaceId)).toEqual(["fake_read", "fake_write"]);
+
+    await db.appConnection.update({
+      where: { id: seerr },
+      data: { agentAccess: "READ" },
+    });
+    expect(await resolve(workspaceId)).toEqual(["fake_read"]);
+    expect(await resolve(otherWorkspaceId)).toEqual([]);
+
+    await db.appConnection.delete({ where: { id: seerr } });
+    expect(await resolve(workspaceId)).toEqual([]);
+  });
+
+  it("reads back as an empty snapshot for a legacy row and via getRunDetail", async () => {
+    const seerr = await makeConnection(workspaceId, "SEERR", "WRITE");
+    const agent = await agentWith(["apps:write"], [seerr]);
+    const run = await runsService.createManualRun(workspaceId, agent.id, null);
+    const detail = await runsService.getRunDetail(workspaceId, run!.id);
+    expect(detail.integrations).toEqual([
+      { id: seerr, app: "SEERR", label: "SEERR box", access: "WRITE" },
+    ]);
+
+    await db.agentRun.update({
+      where: { id: run!.id },
+      data: { snapshotIntegrations: {} },
+    });
+    expect(
+      (await runsService.getRunDetail(workspaceId, run!.id)).integrations,
+    ).toEqual([]);
   });
 });
 

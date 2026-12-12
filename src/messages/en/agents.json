@@ -161,6 +161,8 @@
   "stepToolCall": "Tool",
   "stepNoOutput": "No output",
   "runErrorTitle": "Error",
+  "runAppsTitle": "Apps this run could use",
+  "runAppsDescription": "Captured when the run was created. Later changes to a connection don't widen what this run may do.",
   "runPendingHint": "Waiting for the scheduler to pick this run up.",
   "schedulesTitle": "Schedules",
   "schedulesDescription": "A schedule queues a run at its time. A missed occurrence is not caught up — the next run is the next one due.",

@@ -161,6 +161,8 @@
   "stepToolCall": "Rīks",
   "stepNoOutput": "Nav izvades",
   "runErrorTitle": "Kļūda",
+  "runAppsTitle": "Lietotnes, kas šai izpildei bija pieejamas",
+  "runAppsDescription": "Fiksēts izpildes izveides brīdī. Vēlākas savienojuma izmaiņas nepaplašina šīs izpildes tiesības.",
   "runPendingHint": "Gaida, kad plānotājs paņems šo izpildi.",
   "schedulesTitle": "Grafiki",
   "schedulesDescription": "Grafiks ievieto izpildi rindā tam noteiktajā laikā. Izlaists gadījums netiek panākts — nākamā izpilde ir nākamā paredzētā.",

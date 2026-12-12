@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { PageBody } from "@/components/shell/page-body";
 import { PageHeader } from "@/components/shell/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { APP_META } from "@/lib/dashboards/integrations/meta";
 import type { AgentRunDetail } from "@/lib/services/agent-runs";
 import { agentRunsApi, ApiError } from "./api";
 import { RunStatusBadge } from "./run-status-badge";
@@ -126,6 +128,35 @@ export function RunDetailView({ run: initial, backHref }: RunDetailViewProps) {
                 <p className="text-destructive text-sm whitespace-pre-wrap">
                   {run.lastError}
                 </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {run.integrations.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("runAppsTitle")}</CardTitle>
+                <CardDescription>{t("runAppsDescription")}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="flex flex-col gap-2">
+                  {[...run.integrations]
+                    .sort((a, b) => a.label.localeCompare(b.label))
+                    .map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex flex-wrap items-center gap-2 text-sm"
+                      >
+                        <span className="font-medium">{item.label}</span>
+                        <span className="text-muted-foreground">
+                          ({APP_META[item.app].label})
+                        </span>
+                        <Badge variant="outline">
+                          {t(`appAccess${item.access}`)}
+                        </Badge>
+                      </li>
+                    ))}
+                </ul>
               </CardContent>
             </Card>
           ) : null}

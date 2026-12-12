@@ -18,6 +18,7 @@ import { buildChatHistory } from "@/lib/agents/chat-context";
 import { retrieveNoteContext } from "@/lib/services/note-rag";
 import { finalizeExecutiveBriefGenerationForRun } from "@/lib/services/executive-briefs";
 import { hasAgentScope } from "@/lib/agents/scopes";
+import { resolveIntegrationToolset } from "@/lib/agents/integrations/resolve";
 import { Prisma } from "@/generated/prisma/client";
 import {
   buildAgentMockTurns,
@@ -85,7 +86,16 @@ export async function executeAgentRun(
   // A skill narrows the toolset only when it says so; several skills union
   // their lists, and a skill with no list means "no opinion".
   const allowNames = state.skills.flatMap((skill) => skill.toolNames);
-  const toolset = buildAgentToolset(state.scopes, allowNames);
+  const allow = allowNames.length ? new Set(allowNames) : null;
+  // App tools are resolved from the run's own snapshot (and only narrowed by
+  // the live connections); a skill's list filters them like any other tool.
+  const integrationTools = (
+    await resolveIntegrationToolset(claim.workspaceId, state.integrations)
+  ).filter((tool) => !allow || allow.has(tool.name));
+  const toolset = [
+    ...buildAgentToolset(state.scopes, allowNames),
+    ...integrationTools,
+  ];
   const toolsByName = new Map<string, AgentToolBinding>(
     toolset.map((tool) => [tool.name, tool]),
   );

@@ -3,6 +3,12 @@ import { Prisma, type AgentRunStatus } from "@/generated/prisma/client";
 import { env } from "@/lib/config/env";
 import { db } from "@/lib/db";
 import { parseAgentScopes, type AgentScope } from "@/lib/agents/scopes";
+import {
+  effectiveAccess,
+  parseIntegrationSnapshot,
+  scopeAccessLevel,
+  type IntegrationSnapshot,
+} from "@/lib/agents/integrations/access";
 import { emitWebhookEvent } from "@/lib/services/webhook-events";
 
 // Sole Prisma caller for AgentRun and AgentRunStep.
@@ -124,6 +130,8 @@ export interface AgentRunStepView {
 export interface AgentRunDetail extends AgentRunSummary {
   input: string | null;
   scopes: AgentScope[];
+  /** The app connections the run could use, with the access it was granted. */
+  integrations: IntegrationSnapshot["apps"];
   steps: AgentRunStepView[];
   cancelRequestedAt: Date | null;
 }
@@ -208,6 +216,7 @@ export async function createRun(
       name: true,
       instructions: true,
       scopes: true,
+      appConnectionIds: true,
       maxSteps: true,
       maxTokens: true,
       timeoutSeconds: true,
@@ -242,6 +251,32 @@ export async function createRun(
       toolNames: link.skill.toolNames,
     }));
 
+  // The ids on the agent may be stale (a connection deleted since), so the
+  // query is what filters them. No scope or no target means no query at all.
+  const snapshotIntegrations: IntegrationSnapshot = { apps: [] };
+  const scopeLevel = scopeAccessLevel(parseAgentScopes(agent.scopes));
+  if (scopeLevel !== "NONE" && agent.appConnectionIds.length > 0) {
+    const connections = await db.appConnection.findMany({
+      where: { workspaceId, id: { in: agent.appConnectionIds } },
+      select: { id: true, app: true, label: true, agentAccess: true },
+    });
+    for (const connection of connections) {
+      const access = effectiveAccess({
+        scopeLevel,
+        connectionAccess: connection.agentAccess,
+        app: connection.app,
+        trigger: input.trigger,
+      });
+      if (access === "NONE") continue;
+      snapshotIntegrations.apps.push({
+        id: connection.id,
+        app: connection.app,
+        label: connection.label,
+        access,
+      });
+    }
+  }
+
   const now = runtime.now();
   try {
     const created = await db.agentRun.create({
@@ -268,6 +303,7 @@ export async function createRun(
         snapshotInstructions: agent.instructions,
         snapshotScopes: agent.scopes,
         snapshotSkills: snapshotSkills as unknown as Prisma.InputJsonValue,
+        snapshotIntegrations,
         snapshotMaxSteps: agent.maxSteps,
         snapshotMaxTokens: agent.maxTokens,
         snapshotTimeoutSeconds: agent.timeoutSeconds,
@@ -440,6 +476,7 @@ export interface AgentRunExecutionState {
   instructions: string;
   scopes: AgentScope[];
   skills: AgentRunSnapshotSkill[];
+  integrations: IntegrationSnapshot;
   maxSteps: number;
   maxTokens: number;
   timeoutSeconds: number;
@@ -464,6 +501,7 @@ export async function loadRunState(
       snapshotInstructions: true,
       snapshotScopes: true,
       snapshotSkills: true,
+      snapshotIntegrations: true,
       snapshotMaxSteps: true,
       snapshotMaxTokens: true,
       snapshotTimeoutSeconds: true,
@@ -483,6 +521,7 @@ export async function loadRunState(
     instructions: run.snapshotInstructions,
     scopes: parseAgentScopes(run.snapshotScopes),
     skills: run.snapshotSkills as unknown as AgentRunSnapshotSkill[],
+    integrations: parseIntegrationSnapshot(run.snapshotIntegrations),
     maxSteps: run.snapshotMaxSteps,
     maxTokens: run.snapshotMaxTokens,
     timeoutSeconds: run.snapshotTimeoutSeconds,
@@ -831,6 +870,7 @@ export async function getRunDetail(
       ...SUMMARY_SELECT,
       input: true,
       snapshotScopes: true,
+      snapshotIntegrations: true,
       cancelRequestedAt: true,
       steps: {
         select: {
@@ -852,11 +892,19 @@ export async function getRunDetail(
   });
   if (!run) throw new AgentRunNotFoundError();
 
-  const { input, snapshotScopes, cancelRequestedAt, steps, ...summary } = run;
+  const {
+    input,
+    snapshotScopes,
+    snapshotIntegrations,
+    cancelRequestedAt,
+    steps,
+    ...summary
+  } = run;
   return {
     ...toSummary(summary),
     input,
     scopes: parseAgentScopes(snapshotScopes),
+    integrations: parseIntegrationSnapshot(snapshotIntegrations).apps,
     cancelRequestedAt,
     steps,
   };
@@ -872,6 +920,7 @@ export async function listConversationRuns(
       ...SUMMARY_SELECT,
       input: true,
       snapshotScopes: true,
+      snapshotIntegrations: true,
       cancelRequestedAt: true,
       steps: {
         select: {
@@ -893,11 +942,19 @@ export async function listConversationRuns(
     orderBy: { conversationSequence: "asc" },
   });
   return rows.map((run) => {
-    const { input, snapshotScopes, cancelRequestedAt, steps, ...summary } = run;
+    const {
+      input,
+      snapshotScopes,
+      snapshotIntegrations,
+      cancelRequestedAt,
+      steps,
+      ...summary
+    } = run;
     return {
       ...toSummary(summary),
       input,
       scopes: parseAgentScopes(snapshotScopes),
+      integrations: parseIntegrationSnapshot(snapshotIntegrations).apps,
       cancelRequestedAt,
       steps,
     };

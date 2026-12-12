@@ -2349,6 +2349,11 @@ model AgentRun {
   snapshotInstructions   String
   snapshotScopes         String[] @default([])
   snapshotSkills         Json     @default("[]")
+  // Narrow-only snapshot of the app connections this run may use (FR-AGT-004,
+  // AC-AGT-014): { apps: [{ id, app, label, access }] } with the effective
+  // access already computed. Never holds a secret or a base URL. The default
+  // reads as "no apps" (src/lib/agents/integrations/access.ts fails closed).
+  snapshotIntegrations   Json     @default("{}")
   snapshotMaxSteps       Int
   snapshotMaxTokens      Int
   snapshotTimeoutSeconds Int
