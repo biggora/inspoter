@@ -342,7 +342,8 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
   `AppIntegration` не подходит: `INTEGRATION_MODULES` — исчерпывающий
   `Record<AppIntegration, IntegrationModule>` (`registry.ts:32`), это потащило бы
   probe/resolve виджета. Переиспользуются шифрование (член union
-  `{ type: "MCP_SERVER"; token: string; headerName?: string }`, прецедент
+  `{ type: "MCP_SERVER"; token: string }` (`headerName` — обычная колонка,
+  не секрет), прецедент
   `credentials.ts:28-39`) и сетевая политика.
 - **Транспорт.** Только Streamable HTTP. stdio исключён:
   1. исполняемый файл запускался бы по настройке, которую меняет любой член
@@ -393,7 +394,8 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
   сохраняется в `toolCatalog`, прогоны берут сохранённые схемы. Сервер не может
   подсунуть новый инструмент посреди прогона.
 - **Allowlist.** Оператор включает инструменты поштучно и классифицирует их как
-  read или write. `annotations.readOnlyHint` только предзаполняет выбор (это
+  read или write. `readOnlyHint` (плоский, как и `destructiveHint`) только
+  предзаполняет выбор (это
   недоверенная подсказка). По умолчанию всё выключено. `schemaHash`
   (sha256 от name + description + inputSchema) фиксируется при включении. Если
   при обновлении хэш изменился (rug-pull), инструмент выключается с отметкой
@@ -488,15 +490,19 @@ model McpServerConnection {
   label            String
   prefix           String          // ^[a-z][a-z0-9]{1,11}$, tool-name prefix
   url              String          // http(s) Streamable HTTP endpoint
-  encryptedData    String          // { type: "MCP_SERVER", token, headerName? }
+  headerName       String?         // обычная колонка; null = Authorization: Bearer
+  encryptedData    String          // { type: "MCP_SERVER", token }
   iv               String
   authTag          String
   maskedHint       String
   allowInsecureTls Boolean         @default(false)
   agentAccess      AssistantAccess @default(NONE)
-  // [{ name, description(≤1000), inputSchema(≤16 KB), annotations, schemaHash }]
+  // [{ name, description(≤1000), inputSchema(≤16 KB | null), readOnlyHint?,
+  //    destructiveHint?, schemaHash, enableable, reason? }]. Подсказки не входят
+  //    в schemaHash и лишь предзаполняют класс read/write.
   toolCatalog      Json            @default("[]")
-  // Operator allowlist: [{ name, access: "READ"|"WRITE", schemaHash }]
+  // Operator allowlist: [{ name, access: "READ"|"WRITE", schemaHash,
+  //   state: "ACTIVE"|"CHANGED" }]. CHANGED автоматически не включается никогда.
   enabledTools     Json            @default("[]")
   toolsRefreshedAt DateTime?
   isValid          Boolean?
@@ -518,11 +524,27 @@ Prisma-вызыватель модели и зеркалит `app-connections.ts
 
 1. Оператор сохраняет сервер и жмёт «Проверить». Выполняются `initialize` и
    `tools/list` (пагинация, не больше 200 инструментов). Каталог сохраняется, в
-   `isValid`/`lastError` пишется код.
+   `isValid`/`lastError` пишется код. Сбой проверки меняет только поля
+   статуса (`isValid`, `lastError`, `lastCheckedAt`): каталог и allowlist
+   остаются. Успех пересчитывает allowlist: исчезнувший инструмент или другой
+   `schemaHash` → `CHANGED`; `missingTools` — отдельный массив в detail.
 2. Оператор включает инструменты и назначает класс read/write. Описание
-   показывается с пометкой «text from the server».
+   показывается с пометкой «text from the server». `PUT /[id]/tools` —
+   полная замена списка; `schemaHash` каждого элемента должен совпасть с
+   сохранённым каталогом (иначе `MCP_TOOL_CHANGED`, неизвестный инструмент —
+   `MCP_TOOL_UNKNOWN`). Повторно одобряется только так, с новым хэшем.
+   Смена URL на другой origin требует нового токена в том же запросе
+   (`MCP_TOKEN_REQUIRED`); любая смена URL очищает каталог и allowlist.
+   Маршруты: `GET`/`POST` `/api/mcp-servers`; `GET`/`PATCH`/`DELETE`
+   `/api/mcp-servers/[id]`; `POST /[id]/refresh`; `PUT /[id]/tools`.
 3. `createRun` снапшотит включённые инструменты (`exposedName`, `schemaHash`)
-   для серверов из `Agent.mcpServerIds` с учётом гейтов.
+   для серверов из `Agent.mcpServerIds` с учётом гейтов. **Для B2:** набор
+   строится только из `getResolved()` (ACTIVE и хэш совпадает с каталогом);
+   `exposedName` считается по всем именам каталога. B2 связывает по
+   снапшоту исходного `name` + `schemaHash`, а не выводит имя заново из
+   `exposedName`. Инструменты, чьи `exposedName` совпали после суффиксации
+   (враждебный список), помечаются `enableable: false`, причина `NAME_CONFLICT`
+   (считается при чтении, не хранится); прочие причины: `INVALID_SCHEMA`.
 4. Резолвер строит binding-и из сохранённой схемы. `invoke`:
    - write: журнал §4.d → кэп → live-перепроверка;
    - ленивый `connect`;
@@ -608,6 +630,7 @@ POD-Studio:
 | Внешний bearer → LAN | `apps:*` agent-only (§4.b) |
 | Атрибуция | `recordActivity(workspaceId, { operatorId: ctx.tokenId /* agent:<runId> */, operatorName: ctx.tokenName, action: "request" /* метка «Request» */, entityType: "app_connection", entityId, entityLabel: label, details })` (`activity.ts:413-438`). `details` несёт исход (`requested`, `already_requested`, `refused` и т. д.). Действие для внешних MCP-инструментов (`mcp_server`) выберет B2. Норма `agent:<runId>` (`runtime.ts:105`, `architecture.md:1664`). Имя параметра `callerFor` (`runtime.ts:49-53`) не трогается |
 | Удаление или restore соединения | Мёртвые id в `Agent.*Ids` отбрасываются: доступ закрывается. Прогон объясняется снапшотом |
+| Перенацеливание сохранённого секрета | MCP: смена origin без нового токена → `MCP_TOKEN_REQUIRED`. **Существующий пробел (не исправлен):** `app-connections.update()` оставляет сохранённый секрет при смене `baseUrl`, так что участник workspace может направить ключ на свой хост и нажать «Проверить» |
 
 ## 9. Срезы реализации
 
@@ -620,7 +643,10 @@ POD-Studio:
     восстанавливаются с выключенным доступом.
   - `McpServerConnection` бэкапится как `appConnections` (`:869`), секрет
     перешифровывается; `toolCatalog` не экспортируется, `enabledTools`
-    экспортируется.
+    экспортируется. При restore каталог и статус проверки сбрасываются
+    (`toolCatalog: []`, `isValid: null`), даже если архив их содержит: текст
+    каталога из архива нельзя сверить с хэшем, поэтому allowlist снова
+    становится ACTIVE только после «Проверить» при совпадении живого хэша.
   - `Agent.*Ids` не бэкапятся (`:698-699`).
 - **i18n** в `src/messages/{en,ru,lv}`: в `agents.json` — `domainApps`, цели и
   предупреждение §7.3; в `integrations.json` — доступ ассистента и раздел MCP

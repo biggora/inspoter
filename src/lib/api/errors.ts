@@ -30,8 +30,17 @@ import {
   AgentNameConflictError,
   AgentNotFoundError,
   AppConnectionNotInWorkspaceError,
+  McpServerNotInWorkspaceError,
   SkillNotInWorkspaceError,
 } from "@/lib/services/agents";
+import {
+  McpCredentialsUnavailableError,
+  McpPrefixConflictError,
+  McpServerNotFoundError,
+  McpTokenRequiredError,
+  McpToolChangedError,
+  McpToolUnknownError,
+} from "@/lib/services/mcp-servers";
 import {
   AgentInactiveError,
   AgentRunNotCancellableError,
@@ -300,6 +309,43 @@ export function toErrorResponse(
           },
         ],
       },
+      { status: 400 },
+    );
+  }
+  if (error instanceof McpServerNotInWorkspaceError) {
+    return jsonResponse(
+      {
+        error: [
+          {
+            path: ["mcpServerIds"],
+            message: VALIDATION_MESSAGES.agent.mcpServerNotFound,
+          },
+        ],
+      },
+      { status: 400 },
+    );
+  }
+  if (error instanceof McpServerNotFoundError) {
+    return jsonResponse({ error: error.code }, { status: 404 });
+  }
+  if (
+    error instanceof McpPrefixConflictError ||
+    error instanceof McpTokenRequiredError ||
+    error instanceof McpCredentialsUnavailableError
+  ) {
+    return jsonResponse({ error: error.code }, { status: 409 });
+  }
+  // 409: the tool exists but is not what the operator approved; 400: it is not
+  // offered at all. Both name the tools so the form can point at them.
+  if (error instanceof McpToolChangedError) {
+    return jsonResponse(
+      { error: error.code, changedTools: error.changedTools },
+      { status: 409 },
+    );
+  }
+  if (error instanceof McpToolUnknownError) {
+    return jsonResponse(
+      { error: error.code, unknownTools: error.unknownTools },
       { status: 400 },
     );
   }

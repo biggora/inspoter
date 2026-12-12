@@ -26,6 +26,10 @@ import {
   AgentAppsField,
   type AgentAppConnectionOption,
 } from "./agent-apps-field";
+import {
+  AgentMcpServersField,
+  type AgentMcpServerOption,
+} from "./agent-mcp-servers-field";
 import { AgentScopesField } from "./agent-scopes-field";
 import { AgentSchedulesCard } from "./agent-schedules-card";
 import { RunDialog } from "./run-dialog";
@@ -35,6 +39,7 @@ interface AgentDetailViewProps {
   skills: SkillSummary[];
   schedules: AgentScheduleSummary[];
   appConnections: AgentAppConnectionOption[];
+  mcpServers?: AgentMcpServerOption[];
 }
 
 export function AgentDetailView({
@@ -42,6 +47,7 @@ export function AgentDetailView({
   skills,
   schedules,
   appConnections,
+  mcpServers = [],
 }: AgentDetailViewProps) {
   const t = useTranslations("agents");
   const router = useRouter();
@@ -51,6 +57,9 @@ export function AgentDetailView({
   const [scopes, setScopes] = useState<AgentScope[]>(agent.scopes);
   const [appConnectionIds, setAppConnectionIds] = useState<string[]>(
     agent.appConnectionIds,
+  );
+  const [mcpServerIds, setMcpServerIds] = useState<string[]>(
+    agent.mcpServerIds,
   );
   const [savingScopes, setSavingScopes] = useState(false);
 
@@ -68,7 +77,11 @@ export function AgentDetailView({
       // The connection ids are sent even when apps:read is unticked: the
       // resolver ignores them without the scope, and keeping them spares the
       // operator re-picking after a re-tick.
-      await agentsApi.update(agent.id, { scopes, appConnectionIds });
+      await agentsApi.update(agent.id, {
+        scopes,
+        appConnectionIds,
+        mcpServerIds,
+      });
       toast.success(t("accessSavedToast"));
       router.refresh();
     } catch (err) {
@@ -161,6 +174,14 @@ export function AgentDetailView({
                   connections={appConnections}
                   value={appConnectionIds}
                   onChange={setAppConnectionIds}
+                  disabled={savingScopes}
+                />
+              )}
+              {scopes.includes("apps:read") && (
+                <AgentMcpServersField
+                  servers={mcpServers}
+                  value={mcpServerIds}
+                  onChange={setMcpServerIds}
                   disabled={savingScopes}
                 />
               )}

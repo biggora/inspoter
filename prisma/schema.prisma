@@ -126,6 +126,7 @@ model Workspace {
   providerBindings          ProviderResourceBinding[]
   credentials               ProviderCredential[]
   appConnections            AppConnection[]
+  mcpServerConnections      McpServerConnection[]
   services                  Service[]
   serviceChecks             ServiceCheck[]
   serviceLabels             ServiceLabel[]
@@ -1636,6 +1637,42 @@ model AppConnection {
   @@index([workspaceId, app])
 }
 
+// An external MCP server (Streamable HTTP) whose tools in-app agents may call
+// (FR-AGT-004, slice B1). The token is AES-256-GCM encrypted; the catalog is
+// what the server last listed, `enabledTools` is the operator's allowlist.
+model McpServerConnection {
+  id               String          @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  label            String
+  // Tool-name prefix, ^[a-z][a-z0-9]{1,11}$ (src/lib/agents/integrations/mcp/naming.ts).
+  prefix           String
+  url              String
+  // Not a secret: shown in the UI. Null means "Authorization: Bearer".
+  headerName       String?
+  // AES-256-GCM payload of { type: "MCP_SERVER", token }.
+  encryptedData    String
+  iv               String
+  authTag          String
+  maskedHint       String
+  allowInsecureTls Boolean         @default(false)
+  agentAccess      AssistantAccess @default(NONE)
+  // Normalised tool catalog from the last refresh (naming.ts CatalogEntry[]).
+  toolCatalog      Json            @default("[]")
+  // Operator allowlist: [{ name, access: "READ"|"WRITE", schemaHash, state }].
+  enabledTools     Json            @default("[]")
+  toolsRefreshedAt DateTime?
+  isValid          Boolean?
+  lastCheckedAt    DateTime?
+  // Stable McpErrorCode of the last failed refresh, never a message.
+  lastError        String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, prefix])
+}
+
 // --- Provider listing cache (ADR-004 amendment) ---
 // A non-authoritative read cache of one credential's listing, so a page
 // render costs a constant number of SQL queries instead of an N+1 fan-out
@@ -2219,6 +2256,8 @@ model Agent {
   // Target AppConnection ids for the apps:* scopes. No FK, like `scopes`: an id
   // of a deleted connection is filtered out on read (services/agents.ts).
   appConnectionIds   String[]  @default([])
+  // Target McpServerConnection ids; no FK, filtered on read like the above.
+  mcpServerIds       String[]  @default([])
   // Per-agent ceilings, each clamped again by an AGENT_* env ceiling at run
   // time so one workspace cannot configure its way out of the envelope.
   maxSteps           Int       @default(8)

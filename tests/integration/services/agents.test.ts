@@ -335,3 +335,110 @@ describe("agent app connections (FR-AGT-004 gate 3)", () => {
     expect(saved.appConnectionIds).toEqual([keep]);
   });
 });
+
+// A bare row again: the agent service only asks whether the id exists here.
+async function makeMcpServer(id: string, prefix: string) {
+  const row = await db.mcpServerConnection.create({
+    data: {
+      workspaceId: id,
+      label: `Server ${prefix}`,
+      prefix,
+      url: "http://127.0.0.1:1/mcp",
+      encryptedData: "x",
+      iv: "x",
+      authTag: "x",
+      maskedHint: "",
+    },
+  });
+  return row.id;
+}
+
+describe("agent MCP servers (slice B1)", () => {
+  beforeEach(async () => {
+    await db.mcpServerConnection.deleteMany({
+      where: { workspaceId: { in: [workspaceId, otherWorkspaceId] } },
+    });
+    await db.appConnection.deleteMany({
+      where: { workspaceId: { in: [workspaceId, otherWorkspaceId] } },
+    });
+  });
+
+  it("defaults to no servers and saves the workspace's own ids", async () => {
+    const own = await makeMcpServer(workspaceId, "own");
+    const created = await agentsService.createAgent(workspaceId, {
+      name: "Mcp user",
+      instructions: "Use it.",
+    });
+    expect(created.mcpServerIds).toEqual([]);
+
+    const updated = await agentsService.updateAgent(workspaceId, created.id, {
+      mcpServerIds: [own],
+    });
+    expect(updated.mcpServerIds).toEqual([own]);
+    expect(updated.appConnectionIds).toEqual([]);
+    expect(
+      (await agentsService.listAgents(workspaceId))[0].mcpServerIds,
+    ).toEqual([own]);
+
+    const created2 = await agentsService.createAgent(workspaceId, {
+      name: "Mcp user 2",
+      instructions: "Use it.",
+      mcpServerIds: [own],
+    });
+    expect(created2.mcpServerIds).toEqual([own]);
+  });
+
+  it("answers an unknown id, another workspace's id and an app connection's id identically", async () => {
+    const foreign = await makeMcpServer(otherWorkspaceId, "foreign");
+    const app = await makeConnection(workspaceId, "Not an MCP server");
+    const agent = await makeAgent(workspaceId, "Mcp probe");
+    const rejection = agentsService.McpServerNotInWorkspaceError;
+
+    const errors: unknown[] = [];
+    for (const id of ["does-not-exist", foreign, app]) {
+      errors.push(
+        await agentsService
+          .updateAgent(workspaceId, agent.id, { mcpServerIds: [id] })
+          .catch((error: unknown) => error),
+        await agentsService
+          .createAgent(workspaceId, {
+            name: `Mcp probe ${id.slice(0, 6)}`,
+            instructions: "Check.",
+            mcpServerIds: [id],
+          })
+          .catch((error: unknown) => error),
+      );
+    }
+    for (const error of errors) expect(error).toBeInstanceOf(rejection);
+    expect(new Set(errors.map((e) => (e as Error).message)).size).toBe(1);
+    expect(
+      (await agentsService.getAgent(workspaceId, agent.id)).mcpServerIds,
+    ).toEqual([]);
+  });
+
+  it("drops the id of a deleted server from every DTO, without a cascade", async () => {
+    const keep = await makeMcpServer(workspaceId, "keep");
+    const gone = await makeMcpServer(workspaceId, "gone");
+    const agent = await agentsService.createAgent(workspaceId, {
+      name: "Two servers",
+      instructions: "Check.",
+      mcpServerIds: [keep, gone],
+    });
+    await db.mcpServerConnection.delete({ where: { id: gone } });
+
+    expect(
+      (await agentsService.getAgent(workspaceId, agent.id)).mcpServerIds,
+    ).toEqual([keep]);
+    expect(
+      (await agentsService.listAgents(workspaceId))[0].mcpServerIds,
+    ).toEqual([keep]);
+    expect(
+      (await db.agent.findUniqueOrThrow({ where: { id: agent.id } }))
+        .mcpServerIds,
+    ).toEqual([keep, gone]);
+    const saved = await agentsService.updateAgent(workspaceId, agent.id, {
+      mcpServerIds: [keep],
+    });
+    expect(saved.mcpServerIds).toEqual([keep]);
+  });
+});

@@ -191,7 +191,11 @@
     "intervalTooShort": "Interval must be at least 5 minutes",
     "minuteOfDayRange": "Time of day must be between 00:00 and 23:59",
     "daysOfWeekInvalid": "The same weekday is listed twice",
-    "scheduleFieldsRequired": "Fill in the fields this schedule kind needs"
+    "scheduleFieldsRequired": "Fill in the fields this schedule kind needs",
+    "mcpServerIdInvalid": "Pick an MCP server from the list",
+    "mcpServerDuplicated": "The same MCP server is listed twice",
+    "mcpServersTooMany": "An agent may target at most 50 MCP servers",
+    "mcpServerNotFound": "One of the selected MCP servers does not exist"
   },
   "appConnection": {
     "labelRequired": "Enter a name for the connection.",
@@ -207,5 +211,20 @@
     "proxyUsernameRequired": "Enter the proxy username.",
     "proxyPasswordRequired": "Enter the proxy password.",
     "proxyConflict": "The app's own sign-in uses the Authorization header, so it cannot be combined with a proxy credential. Use a bypass route for the API in the proxy instead."
+  },
+  "mcpServer": {
+    "labelRequired": "Enter a name for the server.",
+    "labelTooLong": "The name is too long (80 characters at most).",
+    "prefixInvalid": "Use 2 to 12 lowercase letters or digits, starting with a letter.",
+    "urlInvalid": "Enter the server address as an http:// or https:// URL, without a username, password or fragment.",
+    "tokenRequired": "Enter the access token.",
+    "tokenTooLong": "The token is too long (4096 characters at most).",
+    "tokenInvalid": "The token can only contain visible ASCII characters, without spaces.",
+    "headerNameInvalid": "Enter a valid HTTP header name (letters, digits and !#$%&'*+.^_`|~-, up to 64 characters).",
+    "headerNameReserved": "This header name is reserved and cannot carry the token.",
+    "agentAccessInvalid": "Choose No access, Read or Read and write.",
+    "toolsInvalid": "The tool list is not valid.",
+    "toolsTooMany": "At most 200 tools can be enabled.",
+    "toolDuplicated": "The same tool is listed twice."
   }
 }

@@ -27,6 +27,7 @@ export const AGENT_TIMEOUT_SECONDS_MIN = 30;
 export const AGENT_TIMEOUT_SECONDS_MAX = 1_800;
 export const AGENT_MAX_SKILLS = 20;
 export const AGENT_MAX_APP_CONNECTIONS = 50;
+export const AGENT_MAX_MCP_SERVERS = 50;
 
 export const SKILL_NAME_MAX = 80;
 export const SKILL_DESCRIPTION_MAX = 200;
@@ -69,6 +70,14 @@ const appConnectionIdsSchema = z
     error: () => M.appConnectionDuplicated,
   });
 
+// Same rule as appConnectionIds, for the MCP servers an agent may call.
+const mcpServerIdsSchema = z
+  .array(z.string().min(1, { error: () => M.mcpServerIdInvalid }))
+  .max(AGENT_MAX_MCP_SERVERS, { error: () => M.mcpServersTooMany })
+  .refine((values) => new Set(values).size === values.length, {
+    error: () => M.mcpServerDuplicated,
+  });
+
 const maxStepsSchema = z
   .number()
   .int()
@@ -94,6 +103,7 @@ export const agentCreateSchema = z
     instructions: instructionsSchema,
     scopes: scopesSchema.optional(),
     appConnectionIds: appConnectionIdsSchema.optional(),
+    mcpServerIds: mcpServerIdsSchema.optional(),
     maxSteps: maxStepsSchema.optional(),
     maxTokens: maxTokensSchema.optional(),
     timeoutSeconds: timeoutSecondsSchema.optional(),
@@ -109,6 +119,7 @@ export const agentUpdateSchema = z
     instructions: instructionsSchema.optional(),
     scopes: scopesSchema.optional(),
     appConnectionIds: appConnectionIdsSchema.optional(),
+    mcpServerIds: mcpServerIdsSchema.optional(),
     maxSteps: maxStepsSchema.optional(),
     maxTokens: maxTokensSchema.optional(),
     timeoutSeconds: timeoutSecondsSchema.optional(),
