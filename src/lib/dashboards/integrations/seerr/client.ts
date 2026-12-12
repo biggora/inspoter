@@ -35,7 +35,10 @@ const META_TTL = { successTtlMs: 24 * 60 * 60_000, errorTtlMs: 10 * 60_000 };
 /** Enough for every widget on the connection: their `limit` is at most 10. */
 export const REQUEST_PAGE_SIZE = 10;
 
-function get<T>(client: ConnectionClient, request: ClientRequest): Promise<T> {
+export function get<T>(
+  client: ConnectionClient,
+  request: ClientRequest,
+): Promise<T> {
   return client.json<T>({
     ...request,
     method: "GET",

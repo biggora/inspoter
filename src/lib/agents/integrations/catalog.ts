@@ -1,8 +1,15 @@
 import type { AppIntegration } from "@/generated/prisma/client";
+import { qbittorrentTorrentsListTool } from "@/lib/agents/integrations/apps/qbittorrent-tools";
+import {
+  seerrMediaSearchTool,
+  seerrMediaStatusTool,
+  seerrRequestsListTool,
+} from "@/lib/agents/integrations/apps/seerr-tools";
+import { arrQueueListTool } from "@/lib/agents/integrations/apps/servarr-tools";
 import type { AgentToolBinding } from "@/lib/agents/tools";
 
-// The app tools an agent run may be offered (plan section 4.c). Slice A1 fills
-// the list; until then it is empty and no run gets an app tool.
+// The app tools an agent run may be offered (plan section 4.c). Slice A1: the
+// five read tools; writes arrive with A2.
 
 /** One connection the run may use, as the snapshot stored it. */
 export interface RunAppConnection {
@@ -27,7 +34,13 @@ export interface AppToolDefinition {
   bind(connections: readonly RunAppConnection[]): AgentToolBinding;
 }
 
-export const APP_TOOL_CATALOG: readonly AppToolDefinition[] = [];
+export const APP_TOOL_CATALOG: readonly AppToolDefinition[] = [
+  seerrMediaSearchTool,
+  seerrMediaStatusTool,
+  seerrRequestsListTool,
+  arrQueueListTool,
+  qbittorrentTorrentsListTool,
+];
 
 export const APP_TOOL_NAMES: readonly string[] = APP_TOOL_CATALOG.map(
   (tool) => tool.name,

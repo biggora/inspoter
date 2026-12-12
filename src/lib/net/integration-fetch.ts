@@ -144,6 +144,9 @@ export function buildIntegrationUrl(
     if (value === undefined || value === null) continue;
     url.searchParams.set(key, String(value));
   }
+  // Seerr's search takes `%20` for a space and `%2A` for `*` (not `+`); both
+  // are lossless, since a literal `+` is already `%2B`.
+  url.search = url.search.replace(/\+/g, "%20").replace(/\*/g, "%2A");
   return url;
 }
 
