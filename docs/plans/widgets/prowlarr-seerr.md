@@ -1116,6 +1116,277 @@ reverse proxy on 2026-12-11. Concrete addresses are left out on purpose.
   `/api/v1/request?take=10&skip=0&sort=added&filter=all`, `/api/v1/movie/{tmdbId}`,
   `/api/v1/tv/{tmdbId}`.
 
+## 9. Agent actions (slice A0, 2026-12-12)
+
+Scope: what Seerr does for the three calls the in-app agent will make (search,
+status, create request; plan `agent-app-integrations-and-mcp-client.md` §4.f
+and §6). Method: Seerr source read at commit `a60e1da` (all files were reachable
+at that commit; the `v3.5.2` fallback was not needed). Links below are pinned to
+the full SHA and give line ranges at that commit; `B` = `server/`.
+
+**Nothing here was exercised against a live instance.** There were no
+credentials and no `POST` was ever sent to a real Seerr; every statement is a
+reading of the code. A claim that depends on a library not read
+(`express-openapi-validator`, TypeORM, axios) is marked **[unverified]** with the
+reason.
+
+### 9.1 Search
+
+- **Route:** `GET /api/v1/search`, behind `isAuthenticated()`
+  ([routes/index.ts L157](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/index.ts#L157),
+  [routes/search.ts L11-61](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L11-L61)).
+- **Parameters** ([seerr-api.yml L5513-5536](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/seerr-api.yml#L5513-L5536);
+  handler reads at [search.ts L12-33](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L12-L33)):
+  `query` (string, required), `page` (number, spec default 1), `language`
+  (string, default is the caller's locale). The handler does
+  `Number(req.query.page)` ([L31](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L31)) and
+  `queryString.toLowerCase()` ([L13](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L13)), so an
+  absent `page` is `NaN` unless the OpenAPI validator fills the spec default, and
+  an absent `query` throws before the `try`. A request validator **is** mounted
+  ([index.ts L239-244](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/index.ts#L239-L244), `validateRequests: true`),
+  but what it returns for a missing `query`, and whether it applies
+  `default: 1`, depends on its library: **[unverified]**. Always send `query`
+  and `page=1`.
+- **Encoding.** No custom query parser or decoder was found in the files read (`index.ts`
+  has only body parsers, [L175-176](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/index.ts#L175-L176)).
+  The only encoding helper is in the Seerr **web client**: it builds the search
+  URL with `encodeURIComponent` and additionally percent-encodes `( ) ! *`
+  ([useDiscover.ts L38-53, L81-86](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/src/hooks/useDiscover.ts#L38-L53)),
+  which `encodeURIComponent` leaves alone. The source gives no reason for it
+  (**[unverified]** why). Inspoter should do the same: `encodeURIComponent` plus
+  those four characters, spaces as `%20`. Whether `+` for a space works was not
+  checked.
+- **Id lookup shortcut:** a query matching `tmdb:<digits>` skips TMDB search and
+  returns the movie, TV show and person with that id
+  ([lib/search.ts L45-80](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/lib/search.ts#L45-L80),
+  [search.ts L17-25](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L17-L25)).
+- **Response** (`200`,
+  [search.ts L44-49](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L44-L49)):
+  `{ page, totalPages, totalResults, results[] }`. Items by `mediaType`
+  ([models/Search.ts L13-L69](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/models/Search.ts#L13-L69)):
+  - `movie`: `id` (= TMDB id), `title`, `originalTitle`, `releaseDate`,
+    `overview`, `posterPath`, `voteAverage`, `mediaInfo?`
+    ([L29-37, L71-91](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/models/Search.ts#L29-L91));
+  - `tv`: `id`, `name`, `originalName`, `firstAirDate`, `overview`,
+    `posterPath`, `mediaInfo?`
+    ([L39-45, L93-113](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/models/Search.ts#L39-L113));
+  - **`person`** and **`collection`** items also appear in `results`
+    ([L47-67, L69](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/models/Search.ts#L47-L69)); the tool must keep only
+    `movie` and `tv`.
+- **`mediaInfo`** is a `Media` row ([Media.ts L37-96](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L37-L96),
+  `getRelatedMedia`): present only when Seerr already knows the title (matched by
+  `tmdbId` + `mediaType`), **absent otherwise** (treat as status UNKNOWN). It
+  carries `status` and `status4k` ([Media.ts L135-141](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L135-L141)).
+  This query joins only watchlists ([L53-58](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L53-L58)),
+  so `requests` is not loaded; per-season rows are an eager relation
+  ([L151-155](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L151-L155)) and TypeORM does not apply
+  eager relations to query-builder reads, so `mediaInfo.seasons` is probably
+  missing from search results (**[unverified]**: TypeORM behaviour, not read).
+  The entity also carries `serviceUrl`, `mediaUrl`, `ratingKey` and similar
+  fields ([L191-255](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L191-L255)): narrow before the
+  model sees it.
+- **Failures:** a TMDB error inside `searchMulti` is swallowed and becomes
+  `200` with empty `results`
+  ([themoviedb/index.ts L203-223](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/api/themoviedb/index.ts#L203-L223));
+  other errors give `500 { message: "Unable to retrieve search results." }`
+  ([search.ts L56-59](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/search.ts#L56-L59)). An empty list is
+  therefore not proof that nothing matches.
+
+### 9.2 Media status
+
+- **Where it lives.** `GET /api/v1/movie/{tmdbId}` and `GET /api/v1/tv/{tmdbId}`
+  return the TMDB details plus `mediaInfo` (the `Media` row, `requests` filtered
+  through `Media.filter`)
+  ([movie.ts L25-41](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/movie.ts#L25-L41),
+  [tv.ts L33-45](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/tv.ts#L33-L45),
+  [models/Movie.ts L83, L147](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/models/Movie.ts#L83),
+  [models/Tv.ts L112, L226](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/models/Tv.ts#L112)).
+  **`mediaInfo` is absent when Seerr has no row for the title** (the mapper
+  passes `undefined` through): that means "never requested, never scanned", not
+  an error.
+- **Fields.** `mediaInfo.status` (regular) and `mediaInfo.status4k` (4K), both
+  `MediaStatus`, default `UNKNOWN`
+  ([Media.ts L135-141](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L135-L141)). The agent
+  requests non-4K only, so `status` is the field to read.
+- **`MediaStatus` enum** ([constants/media.ts L14-22](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/constants/media.ts#L14-L22)):
+  1 UNKNOWN, 2 PENDING, 3 PROCESSING, 4 PARTIALLY_AVAILABLE, 5 AVAILABLE,
+  6 BLOCKLISTED, 7 DELETED (matches §2.2 above). `MediaRequestStatus`
+  ([L1-7](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/constants/media.ts#L1-L7)): 1 PENDING, 2 APPROVED,
+  3 DECLINED, 4 FAILED, 5 COMPLETED.
+- **TV per season.** Two places on the `/tv/{id}` response:
+  - `mediaInfo.seasons[]`: `{ seasonNumber, status, status4k }`, the seasons
+    Seerr tracks
+    ([Season.ts L18-25](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Season.ts#L18-L25); loaded eagerly,
+    [Media.ts L151-155](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L151-L155));
+  - `mediaInfo.requests[]` (`getMedia` loads the relation,
+    [Media.ts L98-115](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/Media.ts#L98-L115)) with each request's
+    own `status` and `is4k`; the request-level `seasons[]`
+    ([SeasonRequest.ts L18-22](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/SeasonRequest.ts#L18-L22)) are
+    an eager relation of `MediaRequest`
+    ([MediaRequest.ts L562-566](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L562-L566)), but
+    that they come back populated inside `mediaInfo.requests` was not
+    confirmed (**[unverified]**: TypeORM nested eager loading, not read).
+  - The top-level `seasons[]` of the response are TMDB's season list, not
+    availability.
+  - Requests inside `mediaInfo` expose `requestedBy` as a user object (email,
+    tokens), see §2.3; the tool must not forward it.
+
+### 9.3 Create request
+
+- **Route:** `POST /api/v1/request`, JSON body, behind `isAuthenticated()`
+  ([routes/index.ts L159](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/index.ts#L159),
+  [request.ts L313-346](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L313-L346)). Without
+  `req.user` it answers `401` ([L317-322](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L317-L322)).
+- **Body type** ([requestInterfaces.ts L16-30](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/interfaces/api/requestInterfaces.ts#L16-L30)):
+  `mediaType: "movie" | "tv"`, `mediaId: number` (TMDB id),
+  `tvdbId?: number`, `seasons?: number[] | "all"`, `is4k?: boolean`,
+  `serverId?`, `profileId?`, `profileName?`, `rootFolder?`, `languageProfileId?`,
+  `userId?`, `tags?: number[]`, `ignoreQuota?: boolean`. The OpenAPI spec lists
+  `required: [mediaType, mediaId]` and `seasons` as `number[]` (each `>= 0`) or
+  the string `all` ([seerr-api.yml L6593-6638](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/seerr-api.yml#L6593-L6638)); the
+  validator mounted at [index.ts L239-244](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/index.ts#L239-L244) checks
+  bodies against it (exact `400` shape **[unverified]**: library not read). Send
+  JSON numbers, not numeric strings.
+- **Movie:** `{ "mediaType": "movie", "mediaId": <tmdbId> }` is enough
+  ([MediaRequest.ts L332-378](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L332-L378)).
+- **TV:** `{ "mediaType": "tv", "mediaId": <tmdbId>, "seasons": [1,2] | "all" }`.
+  **`seasons` is required in practice although the type and spec call it
+  optional**: when it is missing, `requestedSeasons` is `undefined` and
+  `.filter` throws a `TypeError`, which falls to the `500` default
+  ([MediaRequest.ts L383-394, L434](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L383-L394),
+  [request.ts L341-342](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L341-L342)).
+  `"all"` expands to every TMDB season except season 0 and seasons with no
+  episodes ([L383-391](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L383-L391)); an explicit
+  season 0 is dropped unless the instance enables special episodes
+  ([L392-394](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L392-L394)). Season numbers are
+  not checked against TMDB (no such check in the code read).
+- **Not needed for v1:** `is4k` is normalised to `false` when absent
+  ([L56](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L56)). `serverId`, `profileId`,
+  `rootFolder`, `languageProfileId` and `tags` are used only for callers with
+  `MANAGE_REQUESTS` or `REQUEST_ADVANCED` and otherwise ignored; when omitted,
+  the default server, profile and override rules apply
+  ([L265-330](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L265-L330)). `userId` needs
+  `MANAGE_USERS` or `MANAGE_REQUESTS`, else `RequestPermissionError`
+  ([L87-101](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L87-L101)). Do not send
+  `userId` or `ignoreQuota`.
+- **Success:** `201` with the saved `MediaRequest` as JSON
+  ([request.ts L323-325](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L323-L325)): `id`,
+  `status`, `type`, `is4k`, `media`, `seasons[]` (the seasons actually created),
+  `requestedBy` (a **full user object** with email and tokens, so the tool must
+  narrow it to `id`, `status`, `type`, and `seasons[].seasonNumber`).
+- **Error shapes.** Errors from the route go through the error handler as
+  `{ message, errors }` ([index.ts L271-287](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/index.ts#L271-L287)); the
+  auth middleware answers differently, `403 { status, error }`
+  ([auth.ts L48-52](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/middleware/auth.ts#L48-L52)). Other unmapped
+  failures, including an unknown TMDB id, are `500` with the thrown message
+  ([request.ts L341-342](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L341-L342),
+  [MediaRequest.ts L169-172](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L169-L172)).
+
+### 9.4 Duplicates and other refusals
+
+Status mapping is in
+[request.ts L331-343](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L331-L343).
+
+| Situation | Result | Source |
+| --- | --- | --- |
+| Movie, an existing request for the same title and `is4k` whose status is **not DECLINED or COMPLETED** (so PENDING, APPROVED **or FAILED**) | `409` `DuplicateMediaRequestError`, message `"Request for this media already exists."` | [MediaRequest.ts L218-246](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L218-L246) |
+| Movie already **AVAILABLE** but with no active request (for instance found by a library scan) | **No refusal in `createRequest`** as far as the code read shows: the duplicate test looks only at requests, never at `media.status`. A new APPROVED request is created and handed to Radarr. Behaviour past that point (Radarr's own answer for a movie it already has) is **[unverified]** | [MediaRequest.ts L190-263](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L190-L263), [sub.ts L451-466](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L451-L466) |
+| The duplicate test inspects `existing[0]` only, and the query has no `ORDER BY` | With several historical requests the verdict depends on row order | [L218-246](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L218-L246) |
+| Media is **BLOCKLISTED** (`status` 6) | `403` `BlocklistedMediaError`, `"This media is blocklisted."` | [L191-199](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L191-L199), [request.ts L339-340](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L339-L340) |
+| TV, some requested seasons already requested or tracked | **Trimmed, not rejected:** those seasons are dropped; the request is created for the rest (code comment: "throw out any duplicates but still approve the request"). The `201` body lists the seasons that survived | [L396-436, L489-508](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L396-L436) |
+| TV, **every** requested season already requested or tracked | `NoSeasonsAvailableError` `"No seasons available to request"` mapped to **HTTP `202`** with body `{ message }`; **no request is created** | [L438-439](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L438-L439), [request.ts L337-338](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/request.ts#L337-L338) |
+| What counts as "already there" for TV | Seasons of any request of the same `is4k` whose status is not DECLINED or COMPLETED (so FAILED requests block too), plus any `mediaInfo.seasons` row whose status is not UNKNOWN or DELETED (so PENDING, PROCESSING, PARTIALLY_AVAILABLE, AVAILABLE) | [L401-432](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L401-L432) |
+| Caller lacks `REQUEST` (or `REQUEST_MOVIE` / `REQUEST_TV`) | `403` `RequestPermissionError` `"You do not have permission to make movie requests."` / `"... series requests."` | [L107-139](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L107-L139) |
+| Quota exhausted | `403` `QuotaRestrictedError` `"Movie Quota exceeded."` / `"Series Quota exceeded."` | [L151-166, L440-446](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L151-L166) |
+| `seasons` missing for TV | `500` (`TypeError`), see 9.3 | [L383-394](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L383-L394) |
+
+Consequences for a client:
+
+- Only **`201`** means a request was created. `202` is a success status that
+  means "nothing created"; a client that treats every 2xx as created will
+  report a request that does not exist.
+- **`403` is ambiguous.** The auth middleware's `403` has `{ status, error }`
+  (bad key); permission, quota and blocklist refusals are `403 { message }`.
+  A blanket "403 means bad credentials" rule would lock a good connection on a
+  blocklisted title. Distinguish by body shape.
+- A pre-check against `mediaInfo.status` stays necessary for movies (the
+  table's AVAILABLE row). A FAILED movie request blocks a new one with `409`
+  until an operator deals with it.
+
+### 9.5 Auto-approval
+
+- For a movie the new request is `APPROVED` when the **authenticated** user
+  `hasPermission([AUTO_APPROVE (or AUTO_APPROVE_4K), AUTO_APPROVE_MOVIE (or
+  _4K_MOVIE), MANAGE_REQUESTS], { type: 'or' })`
+  ([MediaRequest.ts L340-353](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L340-L353));
+  for TV the same with `AUTO_APPROVE_TV`
+  ([L455-468](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L455-L468)), and each created
+  `SeasonRequest` gets the same status
+  ([L489-508](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L489-L508)). The check is made on
+  the caller, not on a `userId` override.
+- `ADMIN` is not in that list. It passes because `hasPermission` returns `true`
+  for any array check when the ADMIN bit is set
+  ([permissions.ts L47-62](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/lib/permissions.ts#L47-L62),
+  [User.ts L188-193](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/User.ts#L188-L193)). The OpenAPI text for
+  `POST /request` says only "ADMIN or AUTO_APPROVE"
+  ([seerr-api.yml L6587-6590](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/seerr-api.yml#L6587-L6590)), which is stale
+  next to the code.
+- **So an admin-key request is created `APPROVED`**, with `modifiedBy` set to
+  the caller ([L354-367](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L354-L367)).
+  On insert the subscriber calls `sendToRadarr` / `sendToSonarr` for APPROVED
+  requests ([MediaRequestSubscriber.ts L1196-1210](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L1196-L1210),
+  [L264-271, L568-575](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L264-L271)).
+- **The hand-off is detached.** The `addMovie` / `addSeries` call is "run
+  asynchronously so we don't wait for it" and is not awaited
+  ([L464-466](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L464-L466),
+  [L817](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L817)). On failure the
+  request is flipped to `FAILED` afterwards
+  ([L488-505](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L488-L505)); with no
+  server configured it is marked `FAILED` immediately, or `COMPLETED` if the
+  media is already AVAILABLE
+  ([L220-261](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/subscriber/MediaRequestSubscriber.ts#L220-L261)). So
+  `201` with `status: 2` means "approved and queued", **not** "Radarr/Sonarr
+  accepted it"; a later `GET /request` may show `status: 4`.
+- **Quota for admin:** `getQuota` gives a limit of 0 (unrestricted) to anyone with
+  `MANAGE_USERS`, which includes ADMIN
+  ([User.ts L285-296, L319-321](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/User.ts#L285-L296)), so
+  `Quota exceeded` cannot occur for the admin key. `ignoreQuota` is a separate
+  opt-out that needs `MANAGE_REQUESTS`
+  ([MediaRequest.ts L141-167](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/entity/MediaRequest.ts#L141-L167)); do not
+  send it.
+
+### 9.6 API-key identity
+
+- `checkUser` runs on every `/api/v1` route
+  ([routes/index.ts L48](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/index.ts#L48)). When `X-API-Key`
+  equals `settings.main.apiKey`, the user is `id = 1` unless `X-API-User` names
+  another id; the row is loaded with `findOne`
+  ([auth.ts L13-30](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/middleware/auth.ts#L13-L30)). Inspoter never sends
+  `X-API-User`, so it is user 1. If that row were missing, `req.user` stays unset
+  and every route answers `403 { status, error }`
+  ([auth.ts L43-58](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/middleware/auth.ts#L43-L58)).
+- User 1 is the first account, created with `Permission.ADMIN`
+  ([routes/auth.ts L102-108](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/auth.ts#L102-L108); the same grant
+  appears at L381 and L413) and treated as the owner: it cannot be deleted
+  ([user/index.ts L635-640](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/user/index.ts#L635-L640)), and only
+  the owner may modify it or grant ADMIN
+  ([L515-522, L578-584](https://github.com/seerr-team/seerr/blob/a60e1da63d94d28c417141ce49eeb25faaaf4b5a/server/routes/user/index.ts#L515-L522)). Whether the
+  owner can later remove its own ADMIN bit was not checked: **[unverified]**. The
+  plan should assume ADMIN and not rely on it silently (read the first
+  `/auth/me` response: `permissions` is on the user object).
+
+### 9.7 Still unverified
+
+| Item | Why |
+| --- | --- |
+| What the OpenAPI validator answers for a missing `query` and whether it applies `page` default 1 | `express-openapi-validator` not read; send both always |
+| Exact `400` body for a malformed `POST /request` | same |
+| Why the web client over-encodes `( ) ! *` and whether `+` works as a space | no comment in source; follow the client's encoding |
+| Whether `mediaInfo.seasons` / `mediaInfo.requests[].seasons` are populated in the search and detail responses | depends on TypeORM eager/nested-eager semantics; the tool should read them defensively |
+| Behaviour when the movie is already AVAILABLE and a request is posted anyway (Radarr's answer) | the code path past `addMovie` was not traced; the status pre-check avoids it |
+| Whether the owner can strip its own ADMIN bit | only partial reading of `routes/user` |
+| Everything at runtime (timings, real payloads) | nothing was run, by design |
+
 ---
 
 ## Appendix: source index

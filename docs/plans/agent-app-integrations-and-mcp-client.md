@@ -13,6 +13,10 @@
 документами `docs/plans/widgets/*.md`, поэтому фактом не считается. Context7 в
 этой сессии был недоступен. Утверждения о MCP SDK опираются только на
 установленные `.d.ts` (§4.h).
+Утверждения о Seerr (поиск, статус, создание запроса, дубликаты, auto-approve)
+подтверждены чтением исходников на pinned commit в срезе A0:
+`docs/plans/widgets/prowlarr-seerr.md` §9 (далее `[PS]` §9). Живой экземпляр не
+опрашивался.
 
 ## 1. Цель и сценарий
 
@@ -264,9 +268,10 @@ interface IntegrationSnapshot {
 4. идемпотентность (§4.d);
 5. Activity (§8).
 
-Описание `seerr_request_create` честно говорит: запрос идёт админ-ключом и,
-вероятно, сразу одобряется и уходит в Radarr/Sonarr. Это **UNVERIFIED**,
-проверяется в срезе A0 (**открытый вопрос №4**).
+Описание `seerr_request_create` честно говорит: запрос идёт админ-ключом, создаётся
+сразу в статусе `APPROVED` и уходит в Radarr/Sonarr (`[PS]` §9.5; **открытый
+вопрос №4**). Передача в Radarr/Sonarr фоновая: `201` не значит, что приложение
+запрос приняло, позже статус может стать `FAILED`.
 
 **Фаза 3** (только `CHAT`):
 
@@ -290,14 +295,14 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
 требует `AppConnection.agentDefaults Json?` (`qualityProfileId`,
 `rootFolderPath`), которые заполняются один раз в диалоге соединения.
 
-**Seerr: запись и поиск в источниках отсутствуют.**
+**Seerr: запись и поиск в исследовании виджета отсутствовали, подтверждены срезом A0.**
 
 - `prowlarr-seerr.md:438-439`: «Not building: … creating requests, search».
 - `arr-media.md:15`: мутирующие действия вне v1.
 
-Поэтому `GET /api/v1/search` и `POST /api/v1/request` — **UNVERIFIED**. Срез A0
-подтверждает их по исходникам Seerr на том же pinned commit, что и
-исследование виджета, до любого кода записи. Авторизация — `X-Api-Key` через
+Поэтому `GET /api/v1/search` и `POST /api/v1/request` подтверждал срез A0 по
+исходникам Seerr на том же pinned commit (`a60e1da`), что и исследование
+виджета, до любого кода записи: `[PS]` §9.1, §9.3. Авторизация — `X-Api-Key` через
 `apiKeyHeaders` (`core/auth.ts:7-13`). `X-API-User` не отправлять
 (`seerr/client.ts:18-19`).
 
@@ -425,10 +430,10 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
 
 | Инструмент | App | R/W | Scope | Идемпотентность | Upstream endpoint + источник |
 | --- | --- | --- | --- | --- | --- |
-| `seerr_media_search` | Seerr | read | `apps:read` | чтение, `cached` 60 s по `query:page` | `GET /api/v1/search?query=&page=` — **UNVERIFIED** (поиск: «Not building», `[PS]:438`) |
-| `seerr_media_status` | Seerr | read | `apps:read` | чтение без кэша, под `guardAuth` | `GET /api/v1/movie/{tmdbId}` / `GET /api/v1/tv/{tmdbId}` — `[PS]:117`, `seerr/client.ts:255-269`. Где в ответе статус медиа (`mediaInfo`?) — **UNVERIFIED** |
+| `seerr_media_search` | Seerr | read | `apps:read` | чтение, `cached` 60 s по `query:page` | `GET /api/v1/search?query=&page=1` — `[PS]` §9.1. `page` слать всегда; `query` — `encodeURIComponent` плюс `( ) ! *`, пробел как `%20`. Ответ `{ page, totalPages, totalResults, results[] }`; брать только `mediaType` `movie` и `tv` (в списке бывают `person`, `collection`): `id` (= tmdbId), `title` / `name`, `releaseDate` / `firstAirDate`, `mediaInfo?.status`. `mediaInfo` нет, если Seerr не знает тайтл (= UNKNOWN). Ошибка TMDB даёт `200` с пустым списком, это не «ничего не найдено». Остальные поля `mediaInfo` (URL-ы, `ratingKey`) не пропускать. Ответ на пропущенный `query` / `page` — **UNVERIFIED** (валидатор Seerr) |
+| `seerr_media_status` | Seerr | read | `apps:read` | чтение без кэша, под `guardAuth` | `GET /api/v1/movie/{tmdbId}` / `GET /api/v1/tv/{tmdbId}` — `[PS]:117`, `seerr/client.ts:255-269`. Статус — `mediaInfo.status` (4K: `status4k`), значения 1-7 выше; **`mediaInfo` отсутствует**, если Seerr не знает тайтл (= UNKNOWN, не ошибка). Сезоны tv: `mediaInfo.seasons[]` `{ seasonNumber, status }`; верхнеуровневый `seasons[]` — список TMDB, не доступность. `mediaInfo.requests[].requestedBy` несёт email и токены, не пропускать. Заполнены ли `requests[].seasons` — **UNVERIFIED**. `[PS]` §9.2 |
 | `seerr_requests_list` | Seerr | read | `apps:read` | чтение, `loadRequests` (`seerr/client.ts:199-216`) | `GET /api/v1/request?take&skip&sort&filter` — `[PS]:116, 122-123` |
-| `seerr_request_create` | Seerr | **write** | `apps:write` | (1) журнал §4.d; (2) **movie:** статус ∈ {2, 3, 4, 5} → `already_requested` / `already_available` без POST; **tv:** без POST только при 5 (AVAILABLE). 2-4 у сериала не означает, что запрошены именно эти сезоны (`[PS]:987-989`), поэтому дальше опора на (1) и (3); (3) ответ «дубликат» на POST (код **UNVERIFIED**) → перепроверка, успех; (4) после успеха `invalidateConnectionCache` | `POST /api/v1/request` `{ mediaType, mediaId, seasons }` — **UNVERIFIED** целиком. Для `tv` поле `seasons` обязательно (форма **UNVERIFIED**). `is4k` в v1 не передаётся |
+| `seerr_request_create` | Seerr | **write** | `apps:write` | (1) журнал §4.d; (2) **movie:** статус ∈ {2, 3, 4, 5, 6} → `already_requested` / `already_available` / `blocklisted` без POST. Проверка обязательна: Seerr не отклоняет фильм со статусом 5 без активного запроса, он создаст новый (`[PS]` §9.4); **tv:** без POST только при 5 (AVAILABLE). 2-4 у сериала не означает, что запрошены именно эти сезоны (`[PS]:987-989`); уже запрошенные сезоны Seerr отбрасывает сам, частичный дубликат даёт `201` только с оставшимися, поэтому в отчёт идут `seasons[].seasonNumber` из ответа, не из аргументов; (3) ответы на POST: `409` «Request for this media already exists.» (movie, в том числе при FAILED-запросе) → перепроверка, `already_requested`, успех; `202` `{ message: "No seasons available to request" }` (tv, все сезоны уже есть) → «ничего не создано», успех. **Созданным считать только `201`**; (4) после успеха `invalidateConnectionCache` | `POST /api/v1/request`, JSON: movie `{ mediaType: "movie", mediaId: <tmdbId> }`; tv `{ mediaType: "tv", mediaId: <tmdbId>, seasons: number[] \| "all" }`. Для `tv` `seasons` обязателен (без него `500`); `"all"` без сезона 0 и сезонов без серий. `is4k`, `serverId`, `profileId`, `rootFolder`, `languageProfileId`, `userId`, `ignoreQuota` в v1 не передаются. Успех — `201` с полным `MediaRequest` (`requestedBy` с email и токенами): сужать до `id`, `status`, `type`, `seasons[].seasonNumber`. Отказы `403 { message }` (права, квота, blocklist) не путать с `403 { status, error }` от middleware (неверный ключ): иначе `AUTH_FAILED` запрёт здоровое соединение. `[PS]` §9.3-9.4 |
 | `arr_queue_list` | Radarr / Sonarr / Lidarr | read | `apps:read` | чтение, `cached` 30 s | `GET {api}/queue?page=1&pageSize=N&sortKey=timeleft&sortDirection=ascending&include…` — `[AM]:153`, `servarr/client.ts:168-189` |
 | `qbittorrent_torrents_list` | qBittorrent | read | `apps:read` | чтение, `cached` 20 s, сессия общая с виджетом | `GET /api/v2/sync/maindata?rid=0` — `[QB]:96`, `qbittorrent/client.ts:205-209`. Сужение: name, progress, state, eta, dlspeed, топ 20 |
 | `radarr_movie_add` (A3, условно) | Radarr | write | `apps:write` | журнал + lookup по tmdbId: «уже в библиотеке» = успех; без defaults инструмента нет | lookup/add/qualityprofile — **UNVERIFIED**; `rootfolder` дорог (`[AM]:159`) |
@@ -442,7 +447,7 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
 - удаление и approve/decline.
 
 Ответ `seerr_request_create`:
-`{ outcome: "requested" | "already_requested" | "already_available" | "already_done_in_earlier_attempt" | "uncertain_earlier_attempt", mediaType, tmdbId, title, connection: label }`.
+`{ outcome: "requested" | "already_requested" | "already_available" | "blocklisted" | "refused" | "already_done_in_earlier_attempt" | "uncertain_earlier_attempt", mediaType, tmdbId, title, seasons?: number[] /* из ответа 201, не из ввода */, connection: label }`.
 
 ## 7. Маршрут B — внешний MCP-клиент
 
@@ -621,9 +626,9 @@ POD-Studio:
 | 0 | Нормативные документы | `docs/prd.md`, `docs/architecture.md` §7I, `docs/test-plan.md` §17, `docs/design.md` | §2 закрыт; FR-AGT-004..006 и AC-AGT-009..014 приняты владельцем | ревью |
 | F1 | Гейты 2 и 3 | `schema.prisma` (`AssistantAccess`, `AppConnection.agentAccess`, `Agent.appConnectionIds`); `src/lib/agents/scopes.ts`; `src/lib/validation/{app-connections,agents}.ts`; сервисы `app-connections`, `agents`; `app-connection-dialog.tsx`; `agent-detail-view.tsx`; backup; i18n | По умолчанию Off и пусто. `WRITE` отклоняется для app без write-инструментов. Чужой id цели → non-disclosing отказ. Архив без поля → NONE | unit: `tests/unit/validation/app-connections.test.ts` (сущ.), `tests/unit/validation/agents.test.ts` (сущ.), `tests/unit/agents/scopes.test.ts` (нов.; `apps:*` вне `MCP_SCOPES`). integration: `tests/integration/services/app-connections.test.ts` (сущ.), `agents.test.ts` (сущ.; ids, изоляция), `backup.test.ts` (сущ.; round-trip) |
 | F2 | Снапшот + резолвер | `agent-runs.ts` (`createRun`, `loadRunState`, `getRunDetail`); `src/lib/agents/integrations/resolve.ts`; `runtime.ts` (вызов + `dispose`); `skills.ts`; страница прогона | AC-AGT-009, AC-AGT-014. Отзыв после создания прогона убирает инструменты, расширения нет | unit: `tests/unit/agents/integration-toolset.test.ts` (нов.; матрица §5, порядок, `allowNames`, SCHEDULE). integration: `tests/integration/services/agent-runs.test.ts` (сущ.; снапшот, сужение при live-отзыве) |
-| A0 | Исследование | раздел «Agent actions» с source-тегами в `docs/plans/widgets/prowlarr-seerr.md` | `search`, `POST request`, статус в `/movie/{id}`, код дубликата и auto-approve админ-ключа подтверждены источником или помечены, а §6 поправлен | без кода |
+| A0 | Исследование — **выполнено 2026-12-12** | раздел «Agent actions» (§9) с source-тегами в `docs/plans/widgets/prowlarr-seerr.md` | `search`, `POST request`, статус в `/movie/{id}`, код дубликата и auto-approve админ-ключа подтверждены источником или помечены, а §6 поправлен | без кода |
 | A1 | Чтение | `src/lib/agents/integrations/apps/{seerr,servarr,qbittorrent}-tools.ts`, `catalog.ts` | Суженные ответы. Enum `connectionId` только из разрешённых. Кэш общий с виджетами | unit `tests/unit/agents/app-tools.test.ts` (нов.) на fetch-стабе по образцу `seerr.test.ts`: форма запроса, только GET, payload-scan, regex имён, чужой `connectionId` → ошибка без запроса |
-| A2 | `seerr_request_create` | `apps/seerr-actions.ts`; `core/client.ts` (`invalidateConnectionCache`, отдельный коммит); write-обёртка (журнал, кэп, live-проверка, Activity); MOCK-ветка | AC-AGT-010, AC-AGT-011, AC-AGT-013 | unit `tests/unit/agents/app-write.test.ts` (нов.): movie «уже запрошен» → без POST; tv PARTIALLY_AVAILABLE → POST идёт; тот же `argsJson` → без вызова; 6-я запись → `WRITE_LIMIT_REACHED`; кэш сброшен, сессии и latch целы; 403 → latch. integration `tests/integration/services/agent-app-actions.test.ts` (нов.): журнал по реальным `AgentRunStep` после `failRun(retryable)`, строка Activity. e2e `e2e/agents-apps.spec.ts` (нов.): соединение WRITE, агент с `apps:write`, чат с маркером → **два шага TOOL_CALL**, стаб получил ровно один POST |
+| A2 | `seerr_request_create` | `apps/seerr-actions.ts`; `core/client.ts` (`invalidateConnectionCache`, отдельный коммит); write-обёртка (журнал, кэп, live-проверка, Activity); MOCK-ветка | AC-AGT-010, AC-AGT-011, AC-AGT-013 | unit `tests/unit/agents/app-write.test.ts` (нов.): movie «уже запрошен» → без POST; tv PARTIALLY_AVAILABLE → POST идёт; тот же `argsJson` → без вызова; 6-я запись → `WRITE_LIMIT_REACHED`; кэш сброшен, сессии и latch целы; 401 и `403 { status, error }` (middleware) → `AUTH_FAILED` и latch; `403 { message }` (права, квота, blocklist) → результат `refused` с текстом, latch **не** ставится; `202` (все сезоны уже есть) → `already_requested` без ошибки. integration `tests/integration/services/agent-app-actions.test.ts` (нов.): журнал по реальным `AgentRunStep` после `failRun(retryable)`, строка Activity. e2e `e2e/agents-apps.spec.ts` (нов.): соединение WRITE, агент с `apps:write`, чат с маркером → **два шага TOOL_CALL**, стаб получил ровно один POST |
 | A3 | (условно) Radarr/Sonarr add | `apps/servarr-actions.ts`; `AppConnection.agentDefaults`; диалог (профили и папки по кнопке) | Без defaults инструмента нет. «Уже в библиотеке» = успех | как A2 |
 | B0 | Клиент + сеть | `package.json` (выбор §4.h), `src/lib/net/mcp-fetch.ts`, `guarded-fetch.ts` (`signal`) | Выбор SDK задокументирован. Cross-origin → `MCP_PROTOCOL`. > 1 MiB → `MCP_TOO_LARGE`. Отмена работает | unit `tests/unit/net/mcp-fetch.test.ts` (нов.), контракт `tests/unit/agents/mcp-client-contract.test.ts` (нов.) против in-process сервера, повторяющего поведение DueNoted из §7.4 (только JSON, без сессии, без ping) |
 | B1 | Регистрация серверов | `schema.prisma` (`McpServerConnection`, `Agent.mcpServerIds`); `src/lib/services/mcp-servers.ts`; `src/app/api/mcp-servers/**`; UI в `/settings/integrations`; credentials union; backup; i18n | Секрет не возвращается. Discovery по кнопке. Allowlist по умолчанию пуст. Изменённый хэш выключает инструмент | unit `tests/unit/agents/mcp-naming.test.ts` (нов.; 64, коллизии, `__`, хэш). integration `tests/integration/services/mcp-servers.test.ts` (нов.; изоляция, маска, rug-pull) + `backup.test.ts` (сущ.) |
@@ -645,9 +650,12 @@ POD-Studio:
    По умолчанию: **выбор в агенте**, пустой список — ни одной (§4.c).
 3. **Разрешать ли записи в прогонах по расписанию?**
    По умолчанию: **нет**, SCHEDULE только читает (§4.e).
-4. **Seerr-запрос под админ-ключом, вероятно, одобряется сразу (UNVERIFIED).
+4. **Seerr-запрос под админ-ключом одобряется сразу (подтверждено A0).
    Устраивает ли это?**
    По умолчанию: **принять**, предупредить в UI. Пересмотреть по итогам A0.
+   Итог A0 (`[PS]` §9.5): запрос создаётся `APPROVED` (ADMIN проходит проверку
+   `AUTO_APPROVE` / `MANAGE_REQUESTS`), квота админа не ограничивает, передача в
+   Radarr/Sonarr фоновая; вывод по умолчанию не меняется.
 5. **Нужно ли прямое добавление в Radarr/Sonarr без Seerr (A3)?**
    По умолчанию: **нет**.
 6. **Блокировать агента, у которого есть и чтение недоверенного контента, и
