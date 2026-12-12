@@ -23,6 +23,7 @@ import { StatusIndicator } from "@/components/ui/status-indicator";
 import { UsageMeter } from "@/components/ui/usage-meter";
 import { usageFromTotals } from "@/lib/format/bytes";
 import type { ServerStatus } from "@/lib/providers/servers/types";
+import { DeleteServerDialog } from "./delete-server-dialog";
 import { MetricsAgentDialog } from "./metrics-agent-dialog";
 import {
   formatCelsius,
@@ -39,6 +40,7 @@ import {
 import {
   fetchServers,
   refreshServers,
+  type AgentOnlyServerDto,
   type ProviderServerDto,
   type ServerDto,
 } from "./api";
@@ -61,6 +63,9 @@ export function ServersView() {
   const [enrollmentTarget, setEnrollmentTarget] = useState<{
     name: string;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AgentOnlyServerDto | null>(
+    null,
+  );
   const notificationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -183,6 +188,11 @@ export function ServersView() {
     setEnrollmentTarget({ name: server.name });
   }, []);
 
+  const handleDeleted = useCallback((localServerId: string) => {
+    setServers((prev) => prev.filter((s) => s.localServerId !== localServerId));
+    setDeleteTarget(null);
+  }, []);
+
   // Only the first load empties the page into a skeleton. A refresh over
   // inventory we already have keeps the cards and dims them instead
   // (design.md §4.4: retain confirmed data while a mutation/refresh runs).
@@ -276,6 +286,7 @@ export function ServersView() {
                   server={server}
                   onPowerAction={handlePowerAction}
                   onSetupMonitoring={handleSetupMonitoring}
+                  onDelete={setDeleteTarget}
                   error={cardErrors[server.localServerId]}
                 />
               ))}
@@ -303,6 +314,14 @@ export function ServersView() {
           serverName={enrollmentTarget.name}
         />
       )}
+
+      <DeleteServerDialog
+        server={deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onDeleted={handleDeleted}
+      />
     </PageBody>
   );
 }
@@ -311,11 +330,13 @@ function ServerCard({
   server,
   onPowerAction,
   onSetupMonitoring,
+  onDelete,
   error,
 }: {
   server: ServerDto;
   onPowerAction: (server: ProviderServerDto, action: PowerActionType) => void;
   onSetupMonitoring: (server: ServerDto) => void;
+  onDelete: (server: AgentOnlyServerDto) => void;
   error?: string;
 }) {
   const t = useTranslations("servers");
@@ -475,7 +496,8 @@ function ServerCard({
       </CardContent>
 
       {((isProvider && server.powerActionsAvailable) ||
-        metrics.state === "not_configured") && (
+        metrics.state === "not_configured" ||
+        !isProvider) && (
         <CardFooter className="flex-wrap gap-2">
           {isProvider && server.powerActionsAvailable && (
             <ServerPowerActions
@@ -496,6 +518,20 @@ function ServerCard({
                 data-icon="inline-start"
               />
               {t("setupMonitoring")}
+            </Button>
+          )}
+          {!isProvider && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onDelete(server)}
+            >
+              <Icon
+                name="ri-delete-bin-line"
+                aria-hidden
+                data-icon="inline-start"
+              />
+              {t("deleteServerButton")}
             </Button>
           )}
         </CardFooter>

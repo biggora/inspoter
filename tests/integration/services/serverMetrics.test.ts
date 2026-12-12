@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import * as webhookTokensService from "@/lib/services/webhookTokens";
 import * as serverMetricsService from "@/lib/services/serverMetrics";
+import * as serversService from "@/lib/services/servers";
 import { validateMetricsPayload } from "@/lib/validation/server-metrics";
 import type { ParsedMetricsPayload } from "@/lib/validation/server-metrics";
 
@@ -708,4 +709,52 @@ describe("processMetricsIngestion() CPU temperature", () => {
     expect(state.snapshot.cpuTemperatureCelsius).toBeNull();
     expect(state.samples.map((s) => s.cpuTemperatureCelsius)).toEqual([null]);
   });
+});
+
+// There is no tombstone: deleting an agent-only server removes the row, so an
+// agent that keeps pushing enrolls again as a new entry.
+describe("processMetricsIngestion() after deleteAgentServer()", () => {
+  let ctx: serverMetricsService.MetricsTokenContext;
+
+  beforeAll(async () => {
+    const created = await webhookTokensService.create(
+      workspaceId,
+      `${NAME_PREFIX}-reenroll`,
+    );
+    ctx = { tokenId: created.id, workspaceId };
+  });
+
+  it.each([
+    ["a NAT-only host", "reenroll-nat-host", "10.1.0.5"],
+    ["a global-IPv4 host", "reenroll-global-host", "31.0.0.7"],
+  ])(
+    "re-enrolls %s as a new server on its next push",
+    async (_label, hostname, ip) => {
+      const first = await serverMetricsService.processMetricsIngestion(
+        ctx,
+        parsePayload({
+          hostname,
+          ips: [ip],
+          capturedAt: new Date(Date.now() - 60_000).toISOString(),
+        }),
+      );
+      expect(first).toMatchObject({ status: 201, code: "AGENT_ENROLLED" });
+
+      await serversService.deleteAgentServer(workspaceId, first.localServerId);
+      expect(
+        await db.localServer.count({ where: { id: first.localServerId } }),
+      ).toBe(0);
+
+      const second = await serverMetricsService.processMetricsIngestion(
+        ctx,
+        parsePayload({
+          hostname,
+          ips: [ip],
+          capturedAt: new Date().toISOString(),
+        }),
+      );
+      expect(second).toMatchObject({ status: 201, code: "AGENT_ENROLLED" });
+      expect(second.localServerId).not.toBe(first.localServerId);
+    },
+  );
 });

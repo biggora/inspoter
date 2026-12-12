@@ -90,5 +90,13 @@
   "noHistoryTitle": "Vēl nav vēstures",
   "noHistoryDescription": "Aģents šajā diapazonā nav nosūtījis metrikas. Izvēlieties citu diapazonu vai gaidiet, kamēr uzkrājas dati.",
   "noHistoryNoAgentDescription": "Pievienojiet metriku aģentu — vēsture parādīsies dažu minūšu laikā pēc pirmā datu sūtījuma.",
-  "historyLoadError": "Neizdevās ielādēt metriku vēsturi"
+  "historyLoadError": "Neizdevās ielādēt metriku vēsturi",
+  "deleteServerButton": "Dzēst",
+  "deleteServerTitle": "Dzēst {name}?",
+  "deleteServerDescription": "Serveris tiks dzēsts kopā ar tā pašreizējām metrikām, metriku vēsturi un ierakstītajām adresēm. Šo darbību nevar atsaukt.",
+  "deleteServerLiveWarning": "Aģents šajā hostā joprojām sūta metrikas. Ja to vispirms neapturēsiet, nākamajā sūtījumā (aptuveni pēc minūtes) tas atkal reģistrēsies kā jauns serveris.",
+  "deleteServerConfirm": "Dzēst serveri",
+  "deletingServer": "Dzēš…",
+  "serverDeletedToast": "{name} dzēsts",
+  "deleteServerError": "Neizdevās dzēst serveri"
 }

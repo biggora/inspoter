@@ -589,3 +589,153 @@ describe("power()", () => {
     });
   });
 });
+
+describe("deleteAgentServer()", () => {
+  async function createAgentServer(
+    targetWorkspaceId: string,
+    displayName: string,
+  ) {
+    const server = await db.localServer.create({
+      data: {
+        workspaceId: targetWorkspaceId,
+        origin: "AGENT",
+        displayName,
+        hostname: displayName,
+      },
+    });
+    await db.localServerAddress.create({
+      data: {
+        workspaceId: targetWorkspaceId,
+        localServerId: server.id,
+        address: "10.9.0.5",
+        family: "IPV4",
+        scope: "PRIVATE",
+        source: "AGENT",
+      },
+    });
+    await db.serverMetricSnapshot.create({
+      data: {
+        localServerId: server.id,
+        workspaceId: targetWorkspaceId,
+        schemaVersion: 1,
+        agentVersion: "1.0.0",
+        hostname: displayName,
+        capturedAt: new Date(),
+        receivedAt: new Date(),
+        cpuUsagePercent: 1,
+        load1: 0,
+        load5: 0,
+        load15: 0,
+        memoryTotalBytes: 1000n,
+        memoryAvailableBytes: 500n,
+        swapTotalBytes: 0n,
+        swapFreeBytes: 0n,
+        filesystemTotalBytes: 2000n,
+        filesystemAvailableBytes: 1000n,
+        uptimeSeconds: 60n,
+      },
+    });
+    await db.serverMetricSample.create({
+      data: {
+        localServerId: server.id,
+        workspaceId: targetWorkspaceId,
+        capturedAt: new Date(),
+        cpuUsagePercent: 1,
+        load1: 0,
+        load5: 0,
+        load15: 0,
+        memoryTotalBytes: 1000n,
+        memoryAvailableBytes: 500n,
+        swapTotalBytes: 0n,
+        swapFreeBytes: 0n,
+        filesystemTotalBytes: 2000n,
+        filesystemAvailableBytes: 1000n,
+        uptimeSeconds: 60n,
+      },
+    });
+    return server;
+  }
+
+  async function countRows(id: string) {
+    return {
+      server: await db.localServer.count({ where: { id } }),
+      addresses: await db.localServerAddress.count({
+        where: { localServerId: id },
+      }),
+      snapshots: await db.serverMetricSnapshot.count({
+        where: { localServerId: id },
+      }),
+      samples: await db.serverMetricSample.count({
+        where: { localServerId: id },
+      }),
+    };
+  }
+
+  it("removes the agent-only server with its addresses, snapshot and samples, leaving other servers intact", async () => {
+    const target = await createAgentServer(workspaceId, "delete-me");
+    const other = await createAgentServer(workspaceId, "keep-me");
+
+    const result = await serversService.deleteAgentServer(
+      workspaceId,
+      target.id,
+    );
+
+    expect(result).toEqual({ name: "delete-me" });
+    expect(await countRows(target.id)).toEqual({
+      server: 0,
+      addresses: 0,
+      snapshots: 0,
+      samples: 0,
+    });
+    expect(await countRows(other.id)).toEqual({
+      server: 1,
+      addresses: 1,
+      snapshots: 1,
+      samples: 1,
+    });
+  });
+
+  it("refuses a provider-origin server and leaves it untouched", async () => {
+    const composed = await serversService.getComposedServer(
+      workspaceId,
+      mockCredentialId,
+      "srv-01",
+    );
+    expectProviderDto(composed);
+
+    await expect(
+      serversService.deleteAgentServer(workspaceId, composed.localServerId),
+    ).rejects.toBeInstanceOf(serversService.ServerNotDeletableError);
+    expect(
+      await db.localServer.count({ where: { id: composed.localServerId } }),
+    ).toBe(1);
+  });
+
+  it("throws ServerNotFoundError for an unknown id", async () => {
+    await expect(
+      serversService.deleteAgentServer(workspaceId, "does-not-exist"),
+    ).rejects.toBeInstanceOf(serversService.ServerNotFoundError);
+  });
+
+  it("throws ServerNotFoundError for another workspace's server and keeps it", async () => {
+    const otherWorkspace = await db.workspace.create({
+      data: {
+        name: "Other Workspace",
+        slug: `test-${WORKSPACE_NAME_PREFIX}-other`,
+        updatedAt: new Date(),
+      },
+    });
+    try {
+      const foreign = await createAgentServer(otherWorkspace.id, "foreign");
+
+      await expect(
+        serversService.deleteAgentServer(workspaceId, foreign.id),
+      ).rejects.toBeInstanceOf(serversService.ServerNotFoundError);
+      expect((await countRows(foreign.id)).server).toBe(1);
+    } finally {
+      await db.workspace
+        .delete({ where: { id: otherWorkspace.id } })
+        .catch(() => {});
+    }
+  });
+});
