@@ -4,8 +4,14 @@ import {
   clearIntegrationState,
   createConnectionClient,
   invalidateConnection,
+  invalidateConnectionCache,
   type ResolvedConnection,
 } from "@/lib/dashboards/integrations/core/client";
+import {
+  assertNotLatched,
+  latchAuthFailure,
+} from "@/lib/dashboards/integrations/core/auth-latch";
+import { sessionKey } from "@/lib/dashboards/integrations/core/session";
 import { IntegrationError } from "@/lib/dashboards/integrations/core/errors";
 import { appLink } from "@/lib/dashboards/integrations/core/links";
 import {
@@ -86,6 +92,25 @@ describe("connection client cache", () => {
     await client.cached("a", load);
     expect(load).toHaveBeenCalledTimes(2);
     expect(client.session.get()).toBeNull();
+  });
+
+  it("invalidateConnectionCache drops cached entries but keeps sessions and latches", async () => {
+    const client = createConnectionClient(connection());
+    const load = vi.fn().mockResolvedValue(1);
+    await client.cached("a", load);
+    client.session.set("SID", 60_000);
+
+    invalidateConnectionCache("conn-1");
+
+    expect(client.session.get()).toBe("SID");
+    await client.cached("a", load);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    latchAuthFailure(sessionKey("conn-1", 1));
+    invalidateConnectionCache("conn-1");
+    expect(() => assertNotLatched(sessionKey("conn-1", 1))).toThrow(
+      IntegrationError,
+    );
   });
 
   it("caches a typed failure briefly and a rejected login for long", async () => {
