@@ -519,6 +519,24 @@ input. Closing a sheet, picker, or dialog restores focus to its exact opener.
 
 **Exclusions:** acknowledge, resolve, mute, snooze, escalation workflow, outbound notification setup, and ingest administration.
 
+## 5.8 Assistant access to self-hosted apps and MCP servers (PLANNED, 2026-12-12)
+
+**Route and scope:** /settings/integrations (connections and MCP servers) and /agents/[id] (the agent's grant); active-workspace records. Trace: AC-AGT-009..014, D-25. Not implemented; the design is `docs/plans/agent-app-integrations-and-mcp-client.md` and every capability starts off.
+
+**Assistant access (app-connection dialog):** one select, "Assistant access", with Off, Read, and Read and write; the default is Off. Read and write appears only for an app that has write tools; for any other app the select stops at Read. A Seerr connection shows a warning beside the select: a request the assistant makes is made under the connection's admin key.
+
+**Agent grant (agent detail):** a "Self-hosted apps" row in the scope list with Read and Write choices, where Write implies Read. Below it, an "Apps this agent may use" multi-select that lists only connections whose Assistant access is not Off and starts empty; an empty selection means no app is reachable.
+
+**MCP servers (/settings/integrations):** a section beside the app connections. Add and edit a server (label, prefix, URL, token); the token is never shown again after saving. A "Check / Refresh tools" button discovers the server's tools on demand. Each tool row has an enable toggle and a Read or Write class, both off by default. When a tool's name, description or schema changes after it was enabled, the row shows a "changed" state and the tool stays disabled until the operator enables it again. Descriptions supplied by a server are labelled as text from the server and are never presented as Inspoter copy.
+
+**Combination warning:** an agent that holds an untrusted-content scope (`mail:read`, `messages:read`, `logs:read`) together with an external write shows a warning on the agent. It informs and does not block (D-25).
+
+**States:** per-connection and per-server pending, error and unreachable states reuse the existing integrations dialog patterns; a server with no discovered tools shows an empty state that points to "Check / Refresh tools".
+
+**Accessibility and mobile:** the selects and toggles are native or labelled controls with visible names; the "changed" state is text, not colour alone. Dialogs become sheets below 640px, as elsewhere.
+
+**Acceptance:** the access levels and the agent grant satisfy AC-AGT-009..010; the per-tool enable and the "changed" state satisfy AC-AGT-012.
+
 ## 6. Cross-cutting verification contract
 
 Test every protected route at 375px and 1440px in the normative light theme. Verify no body-level horizontal overflow, correct 256/64/56 shell geometry, Russian visible copy, Remix-only outline icons, keyboard operability, accessible names, reduced motion, and shared states.

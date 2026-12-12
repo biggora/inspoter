@@ -1,9 +1,9 @@
 # Product Requirements Document — inspoter
 
-**Version:** v3.24
+**Version:** v3.25
 **Status:** The workspace of a browser tab moves into the URL (`/w/<slug>`); tabs become independent
 **Owner:** Product Analyst
-**Date:** 2026-10-12
+**Date:** 2026-12-12
 **Source of truth for:** architect, ui-ux-designer, planner, tester
 **Traces to:** `docs/idea.md` (verbatim product brief), `docs/progress.md` (Decisions log through Q-1…Q-13, 2026-07-14), the verbatim Mail-label request recorded in `specs/mail-label-filtering-plan.md` v0.3, `specs/prototype/`, `specs/inspot-design/`, and `specs/ui.md` (normative design inputs per Q-3), and the approved `docs/plans/workspace-in-url.md` v3 (Q-16 operator decisions, §11)
 
@@ -802,7 +802,7 @@ FR-MSG-004 and FR-CNT-006 opened Messages and Contacts to an API token. This sec
 - Acceptance Criteria:
   - **AC-AGT-001** (Scoped token access): Given a request to either surface, When it presents no token, an unknown or revoked token, a channel-scoped webhook token, or a token carrying no MCP scope, Then it is rejected with `401` and a bearer challenge; When the token's scopes lack the operation's requirement, Then it is rejected with `403` — and in both cases nothing is read or written.
   - **AC-AGT-002** (Workspace isolation): Given an identifier belonging to another workspace, When it is used against either surface, Then the response is a non-disclosing `404` (REST) or a tool error (MCP), and no record is read or modified in either workspace.
-  - **AC-AGT-003** (Surface parity): Given an operation published on both surfaces, When it is invoked through MCP and through `/api/v1`, Then both reach the same service function and produce the same change, including the outgoing webhooks a kanban card write raises.
+  - **AC-AGT-003** (Surface parity): Given an operation published on both surfaces, When it is invoked through MCP and through `/api/v1`, Then both reach the same service function and produce the same change, including the outgoing webhooks a kanban card write raises. **Carve-out (2026-12-12, FR-AGT-004):** the `apps:read` and `apps:write` tools are agent-only. They are published on neither surface, are not subject to this parity rule, and add no REST counterpart; FR-MGT-002 / AC-MGT-005 is the precedent for agent-only tools.
   - **AC-AGT-004** (Attribution): Given a write through the REST family, Then it is journalled in `Activity` under the token's id and name; Given a row that records its own author — a kanban comment or a message — Then it carries the token's id and name, and a message additionally carries `MessageOrigin.AGENT`.
 
 **FR-AGT-002: What a token may not do**
@@ -820,6 +820,30 @@ FR-MSG-004 and FR-CNT-006 opened Messages and Contacts to an API token. This sec
 - Priority: Should Have
 - Acceptance Criteria:
   - **AC-AGT-008** (Documented surface): Given the specification, When the contract gate runs, Then the declared paths and methods match the pinned inventory exactly, every operation carries a unique operation id and bearer security, and the rendered reference at `/settings/api-docs` shows those paths and no others.
+
+**FR-AGT-004: In-app agents act in self-hosted apps (PLANNED, not yet implemented)**
+
+- Description: An in-app agent (`/agents`) may read from, and in v1 write to, the self-hosted apps the operator connected under `/settings/integrations` (for example Seerr, Radarr, Sonarr, qBittorrent), through agent-only tools under the new `apps:read` and `apps:write` scopes. Every capability is off by default and passes three operator gates: (1) the connection exists; (2) the connection's **Assistant access** is Off, Read, or Read and write — default Off, and Read and write is offered only for an app that has write tools; (3) the agent holds the scope and lists the connection among its target apps — default no scope and an empty list. Writes are possible only for in-app agents through these gates, never through a bearer token (§10). The agent never holds a credential; the model sees only a connection id and label and narrowed upstream answers. Design: `docs/plans/agent-app-integrations-and-mcp-client.md` (§4-§6); architecture: `docs/architecture.md` §7I.11. Source: operator request 2026-12-12, decisions in D-25.
+- Priority: Should Have
+- Acceptance Criteria:
+  - **AC-AGT-009** (Read gating): Given a connection whose Assistant access is Off, or an agent without `apps:read`, or an agent whose target apps do not include the connection, When a run's toolset is built, Then it contains no tool of that connection.
+  - **AC-AGT-010** (Write gating): Given a write tool, Then it is present in a run's toolset only when the connection's Assistant access is Read and write, the agent holds `apps:write`, the connection is one of the agent's targets, and the run's trigger is not `SCHEDULE`. Given a write about to execute, Then the connection's access is re-checked live, a revoked grant is refused, and no more than five writes execute in one run (the sixth is refused with a stable error code).
+  - **AC-AGT-011** (Idempotent write): Given a write repeated by a retry of the same run, Then the upstream app receives at most one effect and the model is told it succeeded or that the earlier outcome is uncertain, never that it failed.
+
+**FR-AGT-005: External MCP servers (PLANNED, not yet implemented)**
+
+- Description: An operator may register external MCP servers (Streamable HTTP only; no stdio) under `/settings/integrations`, discover their tools on demand, and enable each tool individually as read or write. Enabled tools join the same gates and scopes as FR-AGT-004. No code specific to any one external server is written in Inspoter. Source: operator request 2026-12-12; decisions in D-25.
+- Priority: Should Have
+- Acceptance Criteria:
+  - **AC-AGT-012** (Allowlisted tools only): Given an external server, When a run's toolset is built, Then the model sees only the tools the operator enabled, with all tools disabled by default; Given an enabled tool whose name, description or input schema later changes, Then it is disabled with a "changed" state until the operator enables it again, and a run never exposes it in the meantime.
+
+**FR-AGT-006: Visibility of app actions (PLANNED, not yet implemented)**
+
+- Description: What an agent did in a connected app, and what it was allowed to reach, is visible to the operator after the fact.
+- Priority: Should Have
+- Acceptance Criteria:
+  - **AC-AGT-013** (Write journal): Given an app or external-tool write performed by a run, Then an `Activity` row is recorded under the actor `agent:<runId>` naming the connection and the action.
+  - **AC-AGT-014** (Run explainability): Given a run, When its detail is opened, Then it lists the connections the run could use and the access level of each, as captured at run creation, even if a connection was later changed or deleted.
 
 **Known documentation gap:** Kanban and monitored Services have no feature requirements of their own in this document — they were built after v3.19 and were never written up. FR-AGT-001..003 describe only their agent surface. Writing the two feature sections is outstanding work, not a decision.
 
@@ -1026,6 +1050,7 @@ An all-at-once rollout would delay every provider until all credentials and acco
 | D-22 | **Q-14 (2026-07-18): Mail becomes a full multi-account IMAP/SMTP client** — accounts with app-passwords (no OAuth), folder/message sync, read/unread, delete/archive/move, attachments, compose/reply/forward. Q-5 and the Mail portions of D-4/D-5/HC-13/A-1 are superseded, not deleted. Webhook ingest keeps its contract via the system WEBHOOK mailbox. Rich-text compose, attachment forwarding, and OAuth remain out of scope; trade-offs recorded in §3.4 Known Limitations.                                                                                                                                                                                                                                                                                                                                                                                                                              | Q-14 binding user decision, 2026-07-18                                                                             | FR-MAIL-001..007, AC-MAIL-007..030, Out of Scope                                        |
 | D-23 | **Q-15 (2026-07-20), authorization amended 2026-07-24: Mail gains local workspace labels and automatic label rules.** Labels never synchronize to Gmail `X-GM-LABELS` or IMAP keywords. Any active-workspace member may manage definitions/rules and manually assign/remove labels or filter the list. A rule targets one account, one label, and INBOX-special-use incoming/imported mail only; supported predicates are exact sender and subject substring with AND semantics. Applied assignments survive rule edit/disable/delete. **Apply to existing mail** is optional, initially unchecked, uses the same INBOX eligibility, and is delivered through the durable Phase-5 backfill. Limits are 100 labels/workspace and 100 active rules/account. Regex/OR, nested labels, body matching, non-label actions, provider sync, and private labels are deferred. No unresolved question gates implementation. | Verbatim user request; approved `specs/mail-label-filtering-plan.md` v0.3; user authorization amendment 2026-07-24 | FR-MAIL-008..009, AC-MAIL-031..045, HC-16, Out of Scope                                 |
 | D-24 | **Q-16 (2026-10-12): the workspace of a browser tab lives in the URL.** The active workspace of a tab is the `/w/<slug>` path segment (slug, not id, after any locale prefix), and tabs are independent. Pages check membership and answer an unknown or foreign slug with a non-disclosing 404. `X-Inspoter-Workspace` becomes a membership-verified selector for browser APIs: `403 WORKSPACE_ACCESS_DENIED` for an unknown or foreign id, `400 WORKSPACE_CONTEXT_REQUIRED` when missing or malformed. It replaces the `409 WORKSPACE_CONTEXT_STALE` precondition. `Session.activeWorkspaceId` keeps only the last-used workspace. It is updated on every workspace page render and by `POST /api/workspaces/switch`, which remains. A URL without a prefix redirects by entity owner, then same-origin Referer, then last-used. The switcher opens the root of the same section in the other workspace. Help and API docs stay inside `/w`. (CURRENT since plan Slices 3 and 4: pages live under `/w/<slug>` and the `409 WORKSPACE_CONTEXT_STALE` guard is removed) | `docs/plans/workspace-in-url.md` v3 §11 (plan-local OQ-1…OQ-11, operator decisions 2026-10-12) | FR-WS-003, AC-WS-009..015, NFR-SEC-004, NFR-DESIGN-001, N-21 |
+| D-25 | **Operator decisions 2026-12-12 for agent app actions (plan §10, all defaults accepted) — PLANNED, not yet implemented.** (1) `apps:*` is agent-only, not on `/api/mcp` or `/api/v1`; (2) targets are chosen per agent, an empty list means none; (3) `SCHEDULE` runs have no write tools; (4) a Seerr request is made under the connection's admin key, the UI warns, revisit after slice A0; (5) no direct Radarr/Sonarr add in v1; (6) untrusted-content scopes combined with an external write give a warning, not a block; (7) write cap is 5 per run, a constant; (8) no interactive confirmation before slice B2; (9) POD-Studio: the Streamable HTTP transport is added in its own repository. | `docs/plans/agent-app-integrations-and-mcp-client.md` §4, §10 | FR-AGT-004..006, AC-AGT-009..014 |
 
 ### Residual risks
 
@@ -1060,6 +1085,8 @@ Explicitly **not** part of this work (prevents scope creep):
 - **OAuth mailbox authentication (Gmail/Google and similar).** Only IMAP/SMTP app-password credentials are supported under Q-14.
 - **Mail account management and server power actions through an API token.** Creating, editing, deleting or testing an IMAP/SMTP account would carry a password through an assistant's context, and starting or stopping a VPS is not something an agent should reach; both stay operator actions in the dashboard (FR-AGT-002).
 - **Cascading deletes through an API token.** A kanban board or column, a bookmark category, a Messages category or channel, and a mail account each take content the caller never saw; deleting them stays an operator decision (FR-AGT-002, generalizing AC-MSG-018).
+- **Writes to third-party self-hosted apps through an API token.** Writes to connected apps (Seerr, Radarr, Sonarr and similar) and to external MCP servers are possible only for in-app agents, through the three operator gates of FR-AGT-004; a bearer token reaches none of them, because a leaked token must not gain LAN-app administration (D-25).
+- Direct Radarr/Sonarr add, qBittorrent writes, Seerr delete/approve/decline, stdio MCP servers and interactive confirmation are not in v1 (plan §1, §10).
 - **POP3 mailbox access.** Only IMAP is supported for inbound synchronization.
 - **Provider-side mail labels.** Gmail `X-GM-LABELS`, IMAP keyword synchronization, and any remote mailbox mutation caused by an Inspoter label are excluded; labels are local workspace data.
 - **Advanced or private label models.** Nested labels and per-user private labels are excluded.
@@ -1146,7 +1173,7 @@ All IDs are stable and must not be renumbered, reused, or transferred. v3.21 has
 - Mail: AC-MAIL-001..054, with AC-MAIL-007..030 added by Q-14 (accounts 007..011, sync 012..017, actions 018..021, send 022..025, attachments 026..028, folders/switching 029..030), AC-MAIL-031..045 added by Q-15 (labels 031..038, automatic rules/backfill 039..045), and AC-MAIL-046..054 added by the mail AI amendment (summary 046, reply draft 047, rule suggestion and its confirmation 048..049, disabled layer 050, call limit 051, invalid answer 052, prompt truncation 053, active provider 054)
 - Contacts: AC-CNT-001..016 (records 001..004, labels/search 005..007, import/export 008..011, duplicates and merge 012..013, mail integration 014, agent API 015..016)
 - Messages: AC-MSG-001..021, with AC-MSG-008 INACTIVE under Q-8; AC-MSG-009..014 added by Q-4; AC-MSG-015..021 added by the agent-facing management API (scoped access 015, idempotent creation 016, agent origin 017, no destructive operations 018, webhook lifecycle 019, isolation 020, validation/limits 021)
-- Agent surface: AC-AGT-001..008 added by §3.14 (scoped access 001, isolation 002, surface parity 003, attribution 004, no cascading delete 005, no mail credentials 006, author-only comment deletion 007, documented surface 008)
+- Agent surface: AC-AGT-001..014 added by §3.14 (scoped access 001, isolation 002, surface parity 003, attribution 004, no cascading delete 005, no mail credentials 006, author-only comment deletion 007, documented surface 008; 009..011 self-hosted apps, 012 external MCP tools, 013..014 visibility — 009..014 planned)
 - Logs: AC-LOG-001..005
 - Alerts: AC-ALR-001..010, with AC-ALR-008 added by Q-7 and AC-ALR-009..010 added alongside the category-provenance work (case-folded category names, operator reassignment)
 - Webhook: AC-WH-001..011; Discord compatibility AC-WH-012..015
@@ -1172,6 +1199,7 @@ All IDs are stable and must not be renumbered, reused, or transferred. v3.21 has
 | FR-MSG-003 / AC-MSG-009..014        | Q-4; Q-8                                                                                                                                                                                                                             | Active; supersedes only the read-only Messages statement in `specs/ui.md`                                                                                                                                                                                                    |
 | FR-CNT-001..006 / AC-CNT-001..016   | User request 2026-08-12 («создать новый раздел контакты по такому же принципу как Google контакты и с поддержкой тех же форматов, а также самых популярных»); FR-WH-002 token model; `docs/architecture.md` §7C                      | Active; additive section, no existing contract changed. Trash with delayed purge, auto-collected "other contacts", contact-frequency ranking and CardDAV sync are out of scope (§10)                                                                                         |
 | FR-AGT-001..003 / AC-AGT-001..008   | User request 2026-08-23 («необходимо чтобы эти слои покрывали полноценную работу с kanban, bookmarks, contacts, messages, mail, services»); extends FR-MSG-004 and FR-CNT-006 to the remaining sections; `docs/architecture.md` §6.6 | Active; additive. No existing contract changed: AC-MSG-018's no-destructive-operations rule is generalized rather than relaxed, mail account credentials and server power actions stay out of scope (§10)                                                                    |
+| FR-AGT-004..006 / AC-AGT-009..014 | Operator request 2026-12-12 (agent actions in self-hosted apps and external MCP servers); D-25; `docs/plans/agent-app-integrations-and-mcp-client.md`; `docs/architecture.md` §7I.11 | PLANNED, not yet implemented. Additive; `apps:*` tools are agent-only, so AC-AGT-003 carries a carve-out and no token surface changes (§10) |
 | FR-MSG-004 / AC-MSG-015..021        | User request 2026-08-05 (управление разделом Messages через API для ИИ-агента); FR-WH-002 token model; `docs/architecture.md` §6.6                                                                                                   | Active; extends FR-MSG-001..003 to a token-authenticated caller without changing any existing contract; deletion and channel auto-create stay excluded (AC-MSG-003, Q-8/AC-MSG-006)                                                                                          |
 | FR-LOG-001..002                     | `docs/idea.md` Logs; `specs/ui.md` Logs                                                                                                                                                                                              | Active                                                                                                                                                                                                                                                                       |
 | FR-ALR-001..003 / AC-ALR-008        | `docs/idea.md` Alerts; `specs/ui.md` Alerts; Q-7                                                                                                                                                                                     | Active; acknowledge/resolve excluded                                                                                                                                                                                                                                         |
@@ -1204,6 +1232,13 @@ No active FR or NFR lacks a named source. The v2 English-only semantic of NFR-I1
 ---
 
 ## Appendix C — Changelog
+
+### v3.25 — 2026-12-12 (agent app actions and external MCP servers, planned)
+
+- Added §3.14 **FR-AGT-004..006** and **AC-AGT-009..014** (PLANNED, not yet implemented) from `docs/plans/agent-app-integrations-and-mcp-client.md`: in-app agents act in connected self-hosted apps and in external MCP servers through agent-only `apps:read` / `apps:write` scopes behind three operator gates, with a write journal and per-run explainability.
+- Recorded D-25 (operator decisions 2026-12-12, plan §10 defaults accepted). Added two §10 Out of Scope bullets: writes to third-party apps through an API token, and the v1 exclusions.
+- Added a carve-out to AC-AGT-003: `apps:*` tools are agent-only and exempt from surface parity.
+- No existing FR/AC/NFR ID was renumbered, reused, or retired. This revision does not recompute the unique-criteria total in Appendix B.
 
 ### v3.24 — 2026-10-12 (workspace in the URL, independent tabs)
 
