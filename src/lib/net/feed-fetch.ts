@@ -66,6 +66,8 @@ const MESSAGES = {
   protocol: "Feed URL must use http or https",
   blocked: HOST_NOT_ALLOWED,
   timeout: "Feed request timed out",
+  // fetchFeed passes no signal, so this cannot occur; same as a timeout.
+  aborted: "Feed request timed out",
   tls: "Could not reach the feed host",
   unreachable: "Could not reach the feed host",
   "redirect-limit": "Feed redirected too many times",

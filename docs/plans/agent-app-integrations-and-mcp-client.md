@@ -351,18 +351,33 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
   3. процесс пришлось бы поднимать на каждый прогон.
   
   Старый HTTP+SSE транспорт в v1 тоже не поддерживается.
-- **SDK и custom fetch.** Проверено по установленным файлам основной копии:
-  транзитивный `@modelcontextprotocol/sdk@1.32.1` даёт
-  `StreamableHTTPClientTransportOptions.fetch?: FetchLike`
-  (`node_modules/.pnpm/@modelcontextprotocol+sdk@1_*/…/dist/esm/client/streamableHttp.d.ts:81`),
-  `FetchLike = (url, init?) => Promise<Response>` (`…/shared/transport.d.ts:2`) и
-  `redirectPolicy` (`streamableHttp.d.ts:91`). В `@modelcontextprotocol/core@2.5.0`
-  клиентского транспорта нет. Имя v2-пакета клиента и наличие у него `fetch` —
-  **UNVERIFIED**. Срез B0 выбирает по порядку:
-  1. v2-клиент, если у него есть `fetch`;
-  2. прямая зависимость на `@modelcontextprotocol/sdk` 1.x (подтверждено);
-  3. ручной клиент на ~150 строк (initialize, notifications/initialized,
-     tools/list, tools/call, разбор JSON и SSE).
+- **SDK и custom fetch. Выбрано (B0):** `@modelcontextprotocol/client@2.5.0`
+  (точная версия, как `server`/`core` 2.5.0), `StreamableHTTPClientTransport`
+  с custom `fetch`, согласование версии — legacy (умолчание SDK,
+  `public-CDeESV79.mjs:2222`). Корневой экспорт без stdio. Проверено по
+  установленному `dist`:
+  - без `authProvider` 401 на POST — `SdkHttpError` со `status` 401, без
+    OAuth-обнаружения (`index.mjs:1784`); `UnauthorizedError` бросается только
+    при заданном `_authProvider` (`index.mjs:1735`); прочие не-2xx — тоже
+    `SdkHttpError` (`index.mjs:1782-1787`);
+  - POST не повторяется (повтор только при auth-retry, он требует `authProvider`);
+  - после `notifications/initialized` и ответа 202 SDK открывает GET-SSE
+    (`index.mjs:1792`); адаптер отвечает на GET локально `405`, без сети, иначе
+    долгий GET режется таймаутом и переподключается в цикле;
+  - в legacy-эре SDK **не отменяет fetch** по своему таймауту и по отмене
+    вызывающего (`requestAbort` не создаётся, `src-4TMN2cj3.mjs:6049, 6073-6086`):
+    он перестаёт ждать и шлёт `notifications/cancelled`. Отмена вызывающего
+    приходит как `RequestTimeout`, неотличимо от таймаута;
+  - поэтому у каждой операции (connect, `listTools`, `callTool`) свой
+    `AbortController`: fetch добавляет его к каждому запросу, по завершении
+    операции он срабатывает, брошенный запрос закрывается сразу, а его сбой
+    записывается только в свою операцию. `notifications/*` не привязаны к
+    операции. Отмену вызывающего клиент определяет по его собственному signal;
+  - ответ SSE >1 MiB обрывает чтение, но запрос SDK не отклоняет
+    (`index.mjs:1645-1660`): код берётся из состояния операции.
+  
+  Версия 1.x SDK и ручной клиент не понадобились. Не проверено на реальном
+  сервере: SSE-ответы, `Mcp-Session-Id`, согласование 2026-07-28 (**UNVERIFIED**).
 - **Сеть.** Адаптер `mcpFetch(url, init)` в `src/lib/net/mcp-fetch.ts`:
   - `Headers` → record, body не строкой → ошибка;
   - `refuseCrossOrigin: true`, `blockPrivate = env.INTEGRATIONS_BLOCK_PRIVATE`;
@@ -371,8 +386,8 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
   `guardedFetch` получает **одно** хирургическое изменение: опциональный
   `signal`, объединённый с его таймаутом через `AbortSignal.any`. Сейчас он
   создаёт свой (`guarded-fetch.ts:248`) и не видит отмену SDK. SDK читает тело
-  сам, поэтому кэп 1 MiB ставит считающий `TransformStream` вокруг
-  `response.body`, и SSE остаётся потоковым.
+  сам, поэтому кэп 1 MiB ставит считающий читатель вокруг `response.body`
+  (плюс проверка `content-length`), и SSE остаётся потоковым.
 - **Обнаружение и кэш.** `tools/list` вызывается только по действию оператора
   («Проверить / Обновить инструменты»), не на старте прогона. Результат
   сохраняется в `toolCatalog`, прогоны берут сохранённые схемы. Сервер не может
@@ -396,8 +411,11 @@ Radarr/Sonarr, профиль и папку. Поэтому v1 не нужны �
 - **Таймауты.** 30 s на вызов, 10 s на initialize. Одна сессия на сервер на
   прогон: создаётся лениво, закрывается в `dispose()`.
 - **Ошибки.** Модель получает только стабильные коды `MCP_UNREACHABLE |
-  MCP_TIMEOUT | MCP_AUTH_FAILED | MCP_PROTOCOL | MCP_TOO_LARGE`. URL и текст
-  транспорта не передаются. Содержимое `isError`-результата — обычный
+  MCP_TIMEOUT | MCP_AUTH_FAILED | MCP_PROTOCOL | MCP_TOO_LARGE | MCP_ABORTED`.
+  URL и текст транспорта не передаются. **Для B2:** запись могла дойти до
+  сервера не только при `MCP_TIMEOUT`: `MCP_ABORTED`, `MCP_TOO_LARGE`, обрыв
+  посреди тела и 5xx тоже приходят после выполненной записи. Множество «могло
+  случиться» шире `MCP_TIMEOUT`. Содержимое `isError`-результата — обычный
   недоверенный вывод.
 
 ## 5. Модель «опционально и настраиваемо»: три гейта
