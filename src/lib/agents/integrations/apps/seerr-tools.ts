@@ -33,7 +33,7 @@ const MEDIA_STATUS: Record<number, string> = {
   7: "DELETED",
 };
 
-const REQUEST_STATUS: Record<number, string> = {
+export const REQUEST_STATUS: Record<number, string> = {
   1: "PENDING",
   2: "APPROVED",
   3: "DECLINED",

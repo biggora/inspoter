@@ -105,6 +105,75 @@ describe("buildAgentMockTurns", () => {
     expect(turns[1].toolCalls).toBeUndefined();
   });
 
+  describe("[mock:apps:…] marker", () => {
+    const both = ["logs_search", "seerr_media_status", "seerr_request_create"];
+    const args = {
+      connectionId: "cmabc123",
+      mediaType: "movie",
+      tmdbId: 438631,
+    };
+
+    it("scripts a status check, a request and a report", () => {
+      const turns = buildAgentMockTurns({
+        agentName: "Night watch",
+        toolNames: both,
+        task: "Get Dune [mock:apps:cmabc123:438631]",
+      });
+
+      expect(turns).toHaveLength(3);
+      expect(turns[0].toolCalls).toEqual([
+        { name: "seerr_media_status", arguments: args },
+      ]);
+      expect(turns[1].toolCalls).toEqual([
+        { name: "seerr_request_create", arguments: args },
+      ]);
+      expect(turns[2].text).toBe("Night watch finished: requested 438631.");
+    });
+
+    it("falls through when the write tool is missing", () => {
+      const turns = buildAgentMockTurns({
+        agentName: "Night watch",
+        toolNames: ["logs_search", "seerr_media_status"],
+        task: "[mock:apps:cmabc123:438631]",
+      });
+      expect(turns).toHaveLength(2);
+      expect(turns[0].toolCalls).toEqual([
+        { name: "logs_search", arguments: {} },
+      ]);
+    });
+
+    it.each([
+      "[mock:apps:CMABC:438631]",
+      "[mock:apps:cmabc123:0]",
+      "[mock:apps:cmabc123:-4]",
+      "[mock:apps:cmabc123:4.5]",
+      "[mock:apps:cmabc123:99999999999999999999]",
+      "[mock:apps::438631]",
+      "[mock:apps:cmabc123]",
+    ])("keeps the default script for the malformed marker %s", (task) => {
+      const turns = buildAgentMockTurns({
+        agentName: "Night watch",
+        toolNames: both,
+        task,
+      });
+      expect(turns).toHaveLength(2);
+      expect(turns[0].toolCalls).toEqual([
+        { name: "logs_search", arguments: {} },
+      ]);
+    });
+
+    it("calls the first tool with {} when there is no marker", () => {
+      const turns = buildAgentMockTurns({
+        agentName: "Night watch",
+        toolNames: ["seerr_media_status", "seerr_request_create"],
+        task: "Get Dune",
+      });
+      expect(turns[0].toolCalls).toEqual([
+        { name: "seerr_media_status", arguments: {} },
+      ]);
+    });
+  });
+
   it("scripts a report alone when the agent has no tools", () => {
     const turns = buildAgentMockTurns({ agentName: "Talker", toolNames: [] });
     expect(turns).toHaveLength(1);

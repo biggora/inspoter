@@ -27,6 +27,7 @@
   "actionSync": "Sinhronizēt",
   "actionRevoke": "Atsaukt",
   "actionRotate": "Rotēt",
+  "actionRequest": "Pieprasījums",
   "entityBookmark": "Grāmatzīme",
   "entityCategory": "Kategorija",
   "entityKanbanBoard": "Kanban dēlis",

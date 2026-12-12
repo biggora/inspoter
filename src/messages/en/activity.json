@@ -27,6 +27,7 @@
   "actionSync": "Sync",
   "actionRevoke": "Revoke",
   "actionRotate": "Rotate",
+  "actionRequest": "Request",
   "entityBookmark": "Bookmark",
   "entityCategory": "Category",
   "entityKanbanBoard": "Kanban board",

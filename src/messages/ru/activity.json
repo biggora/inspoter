@@ -27,6 +27,7 @@
   "actionSync": "Синхронизация",
   "actionRevoke": "Отзыв",
   "actionRotate": "Ротация",
+  "actionRequest": "Заявка",
   "entityBookmark": "Закладка",
   "entityCategory": "Категория",
   "entityKanbanBoard": "Kanban-доска",

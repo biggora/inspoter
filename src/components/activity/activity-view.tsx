@@ -53,6 +53,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   sync: "actionSync",
   revoke: "actionRevoke",
   rotate: "actionRotate",
+  request: "actionRequest",
 };
 
 const ENTITY_TYPE_LABEL_KEYS: Record<string, string> = {

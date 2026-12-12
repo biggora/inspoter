@@ -477,6 +477,57 @@ describe("executeAgentRun", () => {
     );
   });
 
+  describe("lease renewal around tool calls", () => {
+    const toolTurn = (name: string) =>
+      answer({
+        stopReason: "tool_calls",
+        toolCalls: [{ id: "c1", name, arguments: "{}" }],
+      });
+    const appTool = (readOnly: boolean, toolInvoke: typeof invoke) => ({
+      name: "app_tool",
+      scope: readOnly ? "apps:read" : "apps:write",
+      readOnly,
+      definition: {
+        name: "app_tool",
+        description: "d",
+        inputSchema: { type: "object" },
+      },
+      invoke: toolInvoke,
+    });
+
+    it("renews the lease before a write tool and does not invoke it when that fails", async () => {
+      const write = vi.fn(async () => textResult("{}"));
+      resolveIntegrationToolset.mockResolvedValue([appTool(false, write)]);
+      runsService.loadRunState.mockResolvedValue(
+        state({ integrations: { apps: [] } }),
+      );
+      runsService.renewAgentRunLease
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+      chat.mockResolvedValueOnce(toolTurn("app_tool"));
+
+      await expect(executeAgentRun(CLAIM)).rejects.toThrow("lease lost");
+      expect(write).not.toHaveBeenCalled();
+      expect(runsService.renewAgentRunLease).toHaveBeenCalledTimes(2);
+    });
+
+    it("renews once per model step only for a read tool", async () => {
+      const read = vi.fn(async () => textResult("{}"));
+      resolveIntegrationToolset.mockResolvedValue([appTool(true, read)]);
+      runsService.loadRunState.mockResolvedValue(
+        state({ integrations: { apps: [] } }),
+      );
+      chat
+        .mockResolvedValueOnce(toolTurn("app_tool"))
+        .mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+
+      await executeAgentRun(CLAIM);
+      expect(read).toHaveBeenCalledTimes(1);
+      // Two model steps, no extra renewal for the read.
+      expect(runsService.renewAgentRunLease).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("aborts when another worker took the lease", async () => {
     runsService.renewAgentRunLease.mockResolvedValue(false);
 

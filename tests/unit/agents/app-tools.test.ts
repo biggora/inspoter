@@ -852,8 +852,8 @@ describe("bound definitions", () => {
     expect(second.definition.description).not.toContain("Movies");
   });
 
-  it("is read-only and in the apps:read scope for every tool", () => {
-    for (const tool of APP_TOOL_CATALOG) {
+  it("is read-only and in the apps:read scope for every read tool", () => {
+    for (const tool of APP_TOOL_CATALOG.filter((t) => t.access === "READ")) {
       const app = tool.apps[0];
       const id = Object.keys(CONNECTIONS).find(
         (key) => CONNECTIONS[key].app === app,
@@ -903,8 +903,17 @@ describe("shared cache with the widget", () => {
 describe("catalogue invariants", () => {
   const rank = { NONE: 0, READ: 1, WRITE: 2 } as const;
 
-  it("has the five read tools", () => {
-    expect(APP_TOOL_CATALOG.map((tool) => tool.name).sort()).toEqual([
+  it("has the five read tools, and Seerr's write tool", () => {
+    expect(
+      APP_TOOL_CATALOG.filter((tool) => tool.access === "WRITE").map(
+        (tool) => tool.name,
+      ),
+    ).toEqual(["seerr_request_create"]);
+    expect(
+      APP_TOOL_CATALOG.filter((tool) => tool.access === "READ")
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual([
       "arr_queue_list",
       "qbittorrent_torrents_list",
       "seerr_media_search",
@@ -933,12 +942,19 @@ describe("catalogue invariants", () => {
     }
   });
 
-  // SEERR's ceiling is WRITE but it only has read tools until slice A2 adds
-  // seerr_request_create; the check above is therefore ">= READ" for now.
-  it("only Seerr's ceiling exceeds what its tools need, until A2", () => {
+  it("every app whose ceiling is WRITE has at least one WRITE tool", () => {
     const writeApps = Object.entries(MAX_ASSISTANT_ACCESS)
       .filter(([, ceiling]) => ceiling === "WRITE")
       .map(([app]) => app);
     expect(writeApps).toEqual(["SEERR"]);
+    for (const app of writeApps) {
+      expect(
+        APP_TOOL_CATALOG.some(
+          (tool) =>
+            tool.access === "WRITE" &&
+            tool.apps.includes(app as AppIntegration),
+        ),
+      ).toBe(true);
+    }
   });
 });

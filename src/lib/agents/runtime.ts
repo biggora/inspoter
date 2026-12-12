@@ -346,6 +346,12 @@ async function runToolCall(
     };
   }
 
+  // A write can outlast the lease (a slow app, several writes in one turn); a
+  // run reclaimed meanwhile would lose the step that journals the write.
+  if (!tool.readOnly && !(await renewAgentRunLease(claim))) {
+    throw new AgentRunLeaseLostError();
+  }
+
   // `invoke` maps its own domain errors into an error result, so anything that
   // escapes it is genuinely unexpected — and still must not kill the run.
   let text: string;

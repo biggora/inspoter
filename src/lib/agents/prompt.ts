@@ -151,7 +151,40 @@ export function buildAgentMockTurns(
       { text: report },
     ];
   }
+  const target = parseMockAppsMarker(input.task);
+  if (
+    target &&
+    input.toolNames.includes("seerr_media_status") &&
+    input.toolNames.includes("seerr_request_create")
+  ) {
+    const args = { ...target, mediaType: "movie" };
+    return [
+      { toolCalls: [{ name: "seerr_media_status", arguments: args }] },
+      { toolCalls: [{ name: "seerr_request_create", arguments: args }] },
+      {
+        text: `${input.agentName} finished: requested ${target.tmdbId}.`,
+      },
+    ];
+  }
   return first
     ? [{ toolCalls: [{ name: first, arguments: {} }] }, { text: report }]
     : [{ text: report }];
+}
+
+const MOCK_APPS_MARKER = /\[mock:apps:([a-z0-9]{1,64}):(\d{1,15})\]/;
+
+/**
+ * `[mock:apps:<connectionId>:<tmdbId>]` in a task asks the MOCK script to
+ * exercise the Seerr tools. Without it an app tool is called with `{}`, which
+ * the tool rejects before any request — so a stray task can never write.
+ */
+function parseMockAppsMarker(
+  task: string | undefined,
+): { connectionId: string; tmdbId: number } | null {
+  const match = task ? MOCK_APPS_MARKER.exec(task) : null;
+  if (!match) return null;
+  const tmdbId = Number(match[2]);
+  return Number.isSafeInteger(tmdbId) && tmdbId > 0
+    ? { connectionId: match[1], tmdbId }
+    : null;
 }

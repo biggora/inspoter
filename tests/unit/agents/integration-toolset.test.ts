@@ -155,8 +155,8 @@ describe("APP_TOOL_NAMES", () => {
       ...ALL_TOOLS.map((tool) => tool.name),
       ...managementAgentTools.map((tool) => tool.name),
     ]);
-    // Not vacuous: the guard must run on the real names (slice A1).
-    expect(APP_TOOL_NAMES).toHaveLength(5);
+    // Not vacuous: the guard must run on the real names (slice A2 phase 1).
+    expect(APP_TOOL_NAMES).toHaveLength(6);
     for (const name of APP_TOOL_NAMES) {
       expect(name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
       expect(name).not.toContain("__");
