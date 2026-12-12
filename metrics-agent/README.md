@@ -151,19 +151,19 @@ All configuration comes from environment variables. Values are validated at
 startup; any invalid value logs `configuration error: ...` and exits with code 1
 before any network request is made.
 
-| Variable                 | Required | Default              | Description                                                                                                                                                                                            |
-| ------------------------ | -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `METRICS_ENDPOINT`       | yes      | —                    | Full ingest URL. Must start with `https://`; plain HTTP is rejected.                                                                                                                                   |
-| `METRICS_TOKEN`          | yes      | —                    | Workspace API token, sent as `Authorization: Bearer <token>`.                                                                                                                                          |
-| `SERVER_IPS`             | yes      | —                    | Comma-separated IP literals of the host. See below.                                                                                                                                                    |
-| `METRICS_INTERVAL`       | no       | `60`                 | Seconds between snapshots.                                                                                                                                                                             |
-| `METRICS_TIMEOUT`        | no       | `10`                 | Request timeout (seconds) once the dashboard has confirmed the server.                                                                                                                                 |
-| `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side.                                                                                                        |
-| `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                                                                                                                                   |
-| `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                                                                                                                                 |
-| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).                                                                                                          |
-| `SERVER_HOSTNAME`        | no       | empty (host's name)  | Hostname to report instead of the host's own. 1–255 characters, no whitespace. See [below](#nat-only-hosts-are-deduplicated-by-hostname). Requires agent image 0.3.0 or newer; older images ignore it. |
-| `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                                                                                                                       |
+| Variable                 | Required | Default              | Description                                                                                                                                                                                                                    |
+| ------------------------ | -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `METRICS_ENDPOINT`       | yes      | —                    | Full ingest URL. Must start with `https://`; plain HTTP is rejected.                                                                                                                                                           |
+| `METRICS_TOKEN`          | yes      | —                    | Workspace API token, sent as `Authorization: Bearer <token>`.                                                                                                                                                                  |
+| `SERVER_IPS`             | yes      | —                    | Comma-separated IP literals of the host. See below.                                                                                                                                                                            |
+| `METRICS_INTERVAL`       | no       | `60`                 | Seconds between snapshots.                                                                                                                                                                                                     |
+| `METRICS_TIMEOUT`        | no       | `10`                 | Request timeout (seconds) once the dashboard has confirmed the server.                                                                                                                                                         |
+| `METRICS_ENROLL_TIMEOUT` | no       | `60`                 | Request timeout (seconds) for the first push, which may trigger provider discovery server-side.                                                                                                                                |
+| `HOST_PROC`              | no       | `/host/proc`         | Container path where host `/proc` files are mounted.                                                                                                                                                                           |
+| `HOST_ROOT_PROBE`        | no       | `/host/rootfs-probe` | Container path of the root-filesystem probe directory.                                                                                                                                                                         |
+| `HOST_SYS`               | no       | `/sys`               | Path of the sysfs tree searched for CPU temperature sensors. See [Temperature](#temperature).                                                                                                                                  |
+| `SERVER_HOSTNAME`        | no       | empty (host's name)  | Hostname to report instead of the host's own. 1–255 characters, no whitespace. See [below](#nat-only-hosts-are-deduplicated-by-hostname). Requires agent 0.3.0 or newer (image tag `v0.7.0` or later); older images ignore it. |
+| `RUN_ONCE`               | no       | `false`              | Collect and push a single snapshot, then exit. Accepts `1`, `true`, `yes`, `on`.                                                                                                                                               |
 
 The bundled `compose.yml` passes `METRICS_ENDPOINT`, `METRICS_TOKEN`,
 `SERVER_IPS`, `METRICS_INTERVAL` and `SERVER_HOSTNAME`. To use any of the others, add them to the
@@ -237,7 +237,7 @@ unique hostname, or list a global IPv4 in `SERVER_IPS`.
 `SERVER_HOSTNAME` is for exactly that case: set it when the host's own name is
 not unique (stock `ubuntu`/`debian`), or when the runtime cannot share the host
 UTS namespace. Leave it empty to report the host's own name. It requires agent
-image 0.3.0 or newer; older images ignore it.
+0.3.0 or newer (image tag `v0.7.0` or later); older images ignore it.
 
 #### Why the compose file uses `uts: host`
 
