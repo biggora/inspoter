@@ -1,4 +1,4 @@
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
 ENV COREPACK_HOME=/corepack
 RUN apt-get update \
