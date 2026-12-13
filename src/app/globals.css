@@ -100,51 +100,52 @@
   --radius-xl: 12px;
 }
 
-/* FullCalendar supplies layout and interaction; these overrides make it part
-   of Inspoter's existing surface/token system instead of a foreign widget. */
-.calendar-surface .fc {
-  --fc-border-color: var(--border);
-  --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: var(--surface-sunken);
-  --fc-list-event-hover-bg-color: var(--muted);
-  --fc-today-bg-color: color-mix(in oklab, var(--primary) 8%, transparent);
-  --fc-now-indicator-color: var(--destructive);
-  color: var(--foreground);
+/* FullCalendar v7 ships structure only; the look comes from a theme plugin
+   (the classic theme, loaded in calendar-grid.tsx) driven by --fc-classic-*
+   palette variables. Overriding them here maps the calendar onto Inspoter's
+   tokens. Those tokens already switch under ".dark", so the calendar follows
+   the app theme; the palette's own [data-color-scheme=dark] block never
+   matches because the app does not set that attribute.
+   v7 has no ".fc" root and obfuscates its class names, so rules can only
+   target the variables plus the stable classes the app passes in
+   (className / slotLaneClass / event className in calendar-grid.tsx). */
+.calendar-surface {
+  --fc-classic-background: var(--card);
+  --fc-classic-foreground: var(--foreground);
+  --fc-classic-muted-foreground: var(--muted-foreground);
+  --fc-classic-faint-foreground: var(--muted-foreground);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--input);
+  --fc-classic-faint: color-mix(in oklab, var(--foreground) 4%, transparent);
+  --fc-classic-muted: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --fc-classic-strong: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --fc-classic-today: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --fc-classic-highlight: color-mix(in oklab, var(--primary) 18%, transparent);
+  --fc-classic-now: var(--destructive);
+  --fc-classic-primary: var(--primary);
+  --fc-classic-primary-foreground: var(--primary-foreground);
+}
+.calendar-surface .calendar-fc {
   font-size: 0.8125rem;
 }
-.calendar-surface .fc-theme-standard td,
-.calendar-surface .fc-theme-standard th,
-.calendar-surface .fc-theme-standard .fc-scrollgrid {
-  border-color: var(--border);
-}
-.calendar-surface .fc .fc-col-header-cell-cushion,
-.calendar-surface .fc .fc-daygrid-day-number {
-  color: var(--foreground);
-  text-decoration: none;
-}
-.calendar-surface .fc .fc-event {
-  border-radius: 0.375rem;
-  cursor: pointer;
-  font-weight: 550;
-}
-/* FullCalendar v7 no longer renders a ".fc" root element (its structural
- * class names are obfuscated per build), so rules that hop through ".fc"
- * never match. The reminder chips carry the app's own stable classes — see
- * calendar-grid.tsx. */
 .calendar-surface .calendar-reminder-event {
   border: 1px dashed var(--warning-border);
   background: var(--warning-bg);
   color: var(--warning-text);
+}
+/* The theme paints chip text white on the inner elements. */
+.calendar-surface .calendar-reminder-event * {
+  color: inherit;
 }
 .calendar-surface .calendar-reminder-due {
   border-color: var(--destructive);
   background: color-mix(in oklab, var(--destructive) 12%, var(--card));
 }
 @media (max-width: 639px) {
-  .calendar-surface .fc {
+  .calendar-surface .calendar-fc {
     font-size: 0.72rem;
   }
-  .calendar-surface .fc-timegrid-slot {
+  .calendar-surface .calendar-slot-lane {
     height: 2.25rem;
   }
 }
