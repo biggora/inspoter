@@ -1,5 +1,10 @@
 import { db } from "@/lib/db";
-import type { AppConnection, AppIntegration } from "@/generated/prisma/client";
+import type {
+  AppConnection,
+  AppIntegration,
+  AssistantAccess,
+} from "@/generated/prisma/client";
+import { clampAssistantAccess } from "@/lib/agents/app-access";
 import {
   decrypt,
   encrypt,
@@ -68,6 +73,15 @@ export class AppConnectionSecretError extends Error {
   }
 }
 
+/** The requested assistant access is above the app's ceiling. */
+export class AppConnectionAccessError extends Error {
+  readonly code = "APP_CONNECTION_ACCESS_TOO_HIGH" as const;
+  constructor() {
+    super("This app does not support that level of assistant access.");
+    this.name = "AppConnectionAccessError";
+  }
+}
+
 /** The address moved to another origin without re-entering a stored secret. */
 export class AppConnectionSecretReentryError extends Error {
   readonly code = "APP_SECRET_REQUIRED" as const;
@@ -105,6 +119,8 @@ export interface AppConnectionSummary {
   proxyAuth: "basic" | "bearer" | null;
   proxyUsername: string | null;
   allowInsecureTls: boolean;
+  /** Gate 2 of FR-AGT-004: how far in-app agents may use this connection. */
+  agentAccess: AssistantAccess;
   isValid: boolean | null;
   lastCheckedAt: Date | null;
   /** Stable IntegrationErrorCode of the last failed test, else null. */
@@ -170,6 +186,7 @@ function toSummary(
         : null,
     proxyUsername: secret?.proxyUsername ?? null,
     allowInsecureTls: row.allowInsecureTls,
+    agentAccess: row.agentAccess,
     isValid: row.isValid,
     lastCheckedAt: row.lastCheckedAt,
     lastError: row.lastError,
@@ -193,6 +210,15 @@ function summarize(row: AppConnection): AppConnectionSummary {
 function maskedHintOf(secret: ConnectionSecret): string {
   const value = secret.apiKey ?? secret.password;
   return value ? maskSecret(value) : "";
+}
+
+function assertAccessAllowed(
+  app: AppIntegration,
+  access: AssistantAccess,
+): void {
+  if (clampAssistantAccess(app, access) !== access) {
+    throw new AppConnectionAccessError();
+  }
 }
 
 function sealSecret(secret: ConnectionSecret) {
@@ -226,6 +252,8 @@ export async function create(
   workspaceId: string,
   input: CreateAppConnectionInput,
 ): Promise<AppConnectionSummary> {
+  const agentAccess = input.agentAccess ?? "NONE";
+  assertAccessAllowed(input.app, agentAccess);
   const secret = secretOf(input);
   const sealed = sealSecret(secret);
   const row = await db.appConnection.create({
@@ -240,6 +268,7 @@ export async function create(
       authTag: sealed.authTag,
       maskedHint: maskedHintOf(secret),
       allowInsecureTls: input.allowInsecureTls,
+      agentAccess,
     },
   });
   return toSummary(row, secret);
@@ -254,6 +283,9 @@ export async function update(
     where: { id, workspaceId },
   });
   if (!existing) throw new AppConnectionNotFoundError();
+  if (input.agentAccess !== undefined) {
+    assertAccessAllowed(existing.app, input.agentAccess);
+  }
 
   // The stored secret belongs to the old host. Pointing it at another origin
   // would let any member read it off a server of their own, so every stored
@@ -315,6 +347,9 @@ export async function update(
         : {}),
       ...(input.allowInsecureTls !== undefined
         ? { allowInsecureTls: input.allowInsecureTls }
+        : {}),
+      ...(input.agentAccess !== undefined
+        ? { agentAccess: input.agentAccess }
         : {}),
       ...(sealed && secret
         ? {

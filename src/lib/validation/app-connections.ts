@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { APP_META, INTEGRATION_APPS } from "@/lib/dashboards/integrations/meta";
 import type { ConnectionSecret } from "@/lib/dashboards/integrations/core/meta";
+import { AssistantAccess } from "@/generated/prisma/client";
 import type { AppIntegration } from "@/generated/prisma/client";
 import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 
@@ -87,6 +88,11 @@ const appField = z.enum(INTEGRATION_APPS, {
   error: () => VALIDATION_MESSAGES.appConnection.appInvalid,
 });
 
+// Shape only: the per-app ceiling (MAX_ASSISTANT_ACCESS) is the service's check.
+const agentAccessField = z.enum(AssistantAccess, {
+  error: () => VALIDATION_MESSAGES.appConnection.agentAccessInvalid,
+});
+
 /**
  * The first secret field the app's auth kind requires and `secret` lacks, or
  * null when it is complete. The same rule validates a create (against the
@@ -168,6 +174,7 @@ export const createAppConnectionSchema = z
     proxyPassword: secretText.optional(),
     proxyToken: secretText.optional(),
     allowInsecureTls: z.boolean().default(false),
+    agentAccess: agentAccessField.optional(),
   })
   .superRefine((input, ctx) => {
     const field = missingSecretField(input.app, secretOf(input));
@@ -205,6 +212,7 @@ export const updateAppConnectionSchema = z.object({
   proxyPassword: secretText.optional(),
   proxyToken: secretText.optional(),
   allowInsecureTls: z.boolean().optional(),
+  agentAccess: agentAccessField.optional(),
 });
 
 export type CreateAppConnectionInput = z.infer<

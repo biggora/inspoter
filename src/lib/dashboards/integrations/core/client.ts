@@ -136,6 +136,15 @@ export function invalidateConnection(connectionId: string): void {
   clearAuthLatches(connectionId);
 }
 
+/**
+ * Drops only a connection's cached responses. Unlike `invalidateConnection` it
+ * leaves sessions and auth latches alone: it is for "the app's data just
+ * changed" (an agent wrote to it), not "the connection was edited".
+ */
+export function invalidateConnectionCache(connectionId: string): void {
+  cache.deletePrefix(`${connectionId}:`);
+}
+
 /** Exposed for tests — the cache and session store are process-global. */
 export function clearIntegrationState(): void {
   cache.clear();

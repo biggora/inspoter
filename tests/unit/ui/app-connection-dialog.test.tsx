@@ -40,6 +40,7 @@ const EXISTING: AppConnectionDto = {
   proxyAuth: null,
   proxyUsername: null,
   allowInsecureTls: false,
+  agentAccess: "NONE",
   isValid: true,
   lastCheckedAt: null,
   lastError: null,

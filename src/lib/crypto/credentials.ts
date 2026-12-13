@@ -37,6 +37,10 @@ export type CredentialData =
       proxyPassword?: string;
       proxyToken?: string;
     }
+  // Bearer (or custom-header) token of an McpServerConnection
+  // (services/mcp-servers.ts). The header name is not secret and has its own
+  // plaintext column.
+  | { type: "MCP_SERVER"; token: string }
   | { type: "WEBHOOK_SECRET"; secret: string }
   // Ed25519 private key (PKCS#8, base64) of a DISCORD_EVENTS outgoing webhook.
   // The public half lives unencrypted in OutgoingWebhook.publicKey so the

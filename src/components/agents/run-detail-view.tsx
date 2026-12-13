@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { PageBody } from "@/components/shell/page-body";
 import { PageHeader } from "@/components/shell/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { APP_META } from "@/lib/dashboards/integrations/meta";
 import type { AgentRunDetail } from "@/lib/services/agent-runs";
 import { agentRunsApi, ApiError } from "./api";
 import { RunStatusBadge } from "./run-status-badge";
@@ -126,6 +128,90 @@ export function RunDetailView({ run: initial, backHref }: RunDetailViewProps) {
                 <p className="text-destructive text-sm whitespace-pre-wrap">
                   {run.lastError}
                 </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {run.integrations.length > 0 || run.mcp.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {run.integrations.length > 0
+                    ? t("runAppsTitle")
+                    : t("runMcpTitle")}
+                </CardTitle>
+                <CardDescription>{t("runAppsDescription")}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {run.integrations.length > 0 ? (
+                  <ul className="flex flex-col gap-2">
+                    {[...run.integrations]
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex flex-wrap items-center gap-2 text-sm"
+                        >
+                          <span className="font-medium">{item.label}</span>
+                          <span className="text-muted-foreground">
+                            ({APP_META[item.app].label})
+                          </span>
+                          <Badge variant="outline">
+                            {t(`appAccess${item.access}`)}
+                          </Badge>
+                        </li>
+                      ))}
+                  </ul>
+                ) : null}
+                {run.mcp.length > 0 ? (
+                  <section className="flex flex-col gap-2">
+                    {run.integrations.length > 0 ? (
+                      <h3 className="text-sm font-medium">
+                        {t("runMcpTitle")}
+                      </h3>
+                    ) : null}
+                    <ul className="flex flex-col gap-3">
+                      {[...run.mcp]
+                        .sort((a, b) => a.label.localeCompare(b.label))
+                        .map((server) => (
+                          <li
+                            key={server.serverId}
+                            className="flex flex-col gap-1 text-sm"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium break-all">
+                                {server.label}
+                              </span>
+                              <Badge variant="outline">
+                                {t(`appAccess${server.access}`)}
+                              </Badge>
+                            </div>
+                            {server.tools.length > 0 ? (
+                              <ul className="flex flex-col gap-1 pl-3">
+                                {server.tools.map((tool) => (
+                                  <li
+                                    key={tool.exposedName}
+                                    className="flex flex-wrap items-center gap-2"
+                                  >
+                                    <code className="text-muted-foreground text-xs break-all">
+                                      {tool.exposedName}
+                                    </code>
+                                    <Badge variant="outline">
+                                      {t(
+                                        tool.access === "WRITE"
+                                          ? "scopeWrite"
+                                          : "scopeRead",
+                                      )}
+                                    </Badge>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                          </li>
+                        ))}
+                    </ul>
+                  </section>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

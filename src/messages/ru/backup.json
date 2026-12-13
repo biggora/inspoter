@@ -79,6 +79,7 @@
     "providerResourceBindings": "Привязки ресурсов провайдеров",
     "providerCredentials": "Учётные данные провайдеров",
     "appConnections": "Подключения к приложениям",
+    "mcpServers": "MCP-серверы",
     "contactLabels": "Метки контактов",
     "contacts": "Контакты",
     "contactFields": "Контактные данные",

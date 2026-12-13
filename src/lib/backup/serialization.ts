@@ -1,7 +1,13 @@
 import { z } from "zod";
+import { MCP_PREFIX_REGEX } from "@/lib/agents/integrations/mcp/naming";
+import {
+  isValidMcpHeaderName,
+  isValidMcpUrl,
+} from "@/lib/validation/mcp-servers";
 import {
   AlertCategorySource,
   AppIntegration,
+  AssistantAccess,
   CalendarLinkTargetType,
   DecisionActionType,
   DecisionActorKind,
@@ -103,6 +109,7 @@ export const SECTION_MODELS: Record<BackupSection, readonly string[]> = {
     "providerResourceBindings",
     "providerCredentials",
     "appConnections",
+    "mcpServers",
   ],
   management: [
     "executiveBriefGenerations",
@@ -688,9 +695,36 @@ const appConnectionSchema = z.object({
   secretData: z.record(z.string(), z.unknown()),
   maskedHint: z.string(),
   allowInsecureTls: z.boolean(),
+  // Absent in archives written before FR-AGT-004; restored as NONE, and clamped
+  // to the app's ceiling on import.
+  agentAccess: z.enum(AssistantAccess).optional(),
   isValid: z.boolean().nullable(),
   lastCheckedAt: isoDate.nullable(),
   lastError: z.string().nullable(),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+
+// An MCP server is exported like an app connection: the token decrypted
+// (re-encrypted on restore with the target installation's key). The catalog is
+// not exported (restore starts empty and the first refresh fills it); the
+// allowlist is, and on restore it is parsed again, malformed becoming empty. Agents are not part of an
+// archive, so no agent id needs remapping.
+const mcpServerSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  // The same rules as the API: the prefix is part of every tool name the model
+  // sees, and the header carries the token.
+  prefix: z.string().regex(MCP_PREFIX_REGEX),
+  url: z.string().refine(isValidMcpUrl),
+  headerName: z.string().refine(isValidMcpHeaderName).nullable(),
+  secretData: z.object({ type: z.literal("MCP_SERVER"), token: z.string() }),
+  maskedHint: z.string(),
+  allowInsecureTls: z.boolean(),
+  agentAccess: z.enum(AssistantAccess),
+  // No catalog and no check status: an archive from before this rule may carry
+  // them, and they are dropped on parse.
+  enabledTools: z.unknown(),
   createdAt: isoDate,
   updatedAt: isoDate,
 });
@@ -867,6 +901,7 @@ const dataSchema = z.object({
   providerResourceBindings: z.array(providerResourceBindingSchema).optional(),
   providerCredentials: z.array(providerCredentialSchema).optional(),
   appConnections: z.array(appConnectionSchema).optional(),
+  mcpServers: z.array(mcpServerSchema).optional(),
   executiveBriefGenerations: z.array(executiveBriefGenerationSchema).optional(),
   executiveBriefs: z.array(executiveBriefSchema).optional(),
   decisions: z.array(decisionSchema).optional(),
@@ -1038,6 +1073,7 @@ export type BackupProviderCredentialRecord = z.infer<
   typeof providerCredentialSchema
 >;
 export type BackupAppConnectionRecord = z.infer<typeof appConnectionSchema>;
+export type BackupMcpServerRecord = z.infer<typeof mcpServerSchema>;
 export type BackupExecutiveBriefGenerationRecord = z.infer<
   typeof executiveBriefGenerationSchema
 >;

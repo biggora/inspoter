@@ -79,6 +79,7 @@
     "providerResourceBindings": "Provider resource bindings",
     "providerCredentials": "Provider credentials",
     "appConnections": "App connections",
+    "mcpServers": "MCP servers",
     "contactLabels": "Contact labels",
     "contacts": "Contacts",
     "contactFields": "Contact details",

@@ -110,6 +110,8 @@ export interface AgentInput {
   description?: string;
   instructions: string;
   scopes?: AgentScope[];
+  appConnectionIds?: string[];
+  mcpServerIds?: string[];
   maxSteps?: number;
   maxTokens?: number;
   timeoutSeconds?: number;

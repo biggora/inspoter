@@ -37,6 +37,7 @@ import type {
   ProviderResourceBinding,
   ProviderCredential,
   AppConnection,
+  McpServerConnection,
   ExecutiveBriefGeneration,
   ExecutiveBrief,
   Decision,
@@ -44,6 +45,8 @@ import type {
   DecisionEvent,
 } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { clampAssistantAccess } from "@/lib/agents/app-access";
+import { parseEnabledTools } from "@/lib/agents/integrations/mcp/naming";
 import { env } from "@/lib/config/env";
 import { normalizeLabelName } from "@/lib/label-normalization";
 import {
@@ -104,6 +107,7 @@ import {
   type BackupProviderResourceBindingRecord,
   type BackupProviderCredentialRecord,
   type BackupAppConnectionRecord,
+  type BackupMcpServerRecord,
   type BackupExecutiveBriefGenerationRecord,
   type BackupExecutiveBriefRecord,
   type BackupDecisionRecord,
@@ -908,9 +912,31 @@ function toAppConnectionRecord(row: AppConnection): BackupAppConnectionRecord {
     secretData: decryptProviderCredentialSecret(row),
     maskedHint: row.maskedHint,
     allowInsecureTls: row.allowInsecureTls,
+    agentAccess: row.agentAccess,
     isValid: row.isValid,
     lastCheckedAt: isoOrNull(row.lastCheckedAt),
     lastError: row.lastError,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+function toMcpServerRecord(row: McpServerConnection): BackupMcpServerRecord {
+  const secret = decryptProviderCredentialSecret(row);
+  if (secret.type !== "MCP_SERVER" || typeof secret.token !== "string") {
+    throw new BackupSecretDecryptError();
+  }
+  return {
+    id: row.id,
+    label: row.label,
+    prefix: row.prefix,
+    url: row.url,
+    headerName: row.headerName,
+    secretData: { type: "MCP_SERVER", token: secret.token },
+    maskedHint: row.maskedHint,
+    allowInsecureTls: row.allowInsecureTls,
+    agentAccess: row.agentAccess,
+    enabledTools: row.enabledTools,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
   };
@@ -1488,8 +1514,15 @@ export async function exportWorkspace(
           orderBy: orderByCreated(),
         });
 
+        const mcpServers = await tx.mcpServerConnection.findMany({
+          where: { workspaceId },
+          orderBy: orderByCreated(),
+        });
+
         if (
-          (providerCredentials.length > 0 || appConnections.length > 0) &&
+          (providerCredentials.length > 0 ||
+            appConnections.length > 0 ||
+            mcpServers.length > 0) &&
           !isEncryptionConfigured()
         ) {
           throw new EncryptionNotConfiguredError();
@@ -1505,6 +1538,8 @@ export async function exportWorkspace(
         counts.providerCredentials = providerCredentials.length;
         data.appConnections = appConnections.map(toAppConnectionRecord);
         counts.appConnections = appConnections.length;
+        data.mcpServers = mcpServers.map(toMcpServerRecord);
+        counts.mcpServers = mcpServers.length;
       }
 
       if (sections.includes("management")) {
@@ -1852,7 +1887,8 @@ export async function importWorkspace(
     (payload.data.mailAccounts?.some((a) => a.secretData !== null) ?? false) ||
     (payload.data.outgoingWebhooks?.length ?? 0) > 0 ||
     (payload.data.providerCredentials?.length ?? 0) > 0 ||
-    (payload.data.appConnections?.length ?? 0) > 0;
+    (payload.data.appConnections?.length ?? 0) > 0 ||
+    (payload.data.mcpServers?.length ?? 0) > 0;
   if (hasSecrets && !isEncryptionConfigured()) {
     throw new EncryptionNotConfiguredError();
   }
@@ -1958,6 +1994,7 @@ export async function importWorkspace(
           });
           await tx.providerCredential.deleteMany({ where: { workspaceId } });
           await tx.appConnection.deleteMany({ where: { workspaceId } });
+          await tx.mcpServerConnection.deleteMany({ where: { workspaceId } });
         }
         if (sections.has("logs")) {
           await tx.logEntry.deleteMany({ where: { workspaceId } });
@@ -2728,6 +2765,11 @@ export async function importWorkspace(
             authTag: secret.authTag,
             maskedHint: row.maskedHint,
             allowInsecureTls: row.allowInsecureTls,
+            // An archive must not grant more than the app supports today.
+            agentAccess: clampAssistantAccess(
+              row.app,
+              row.agentAccess ?? "NONE",
+            ),
             isValid: row.isValid,
             lastCheckedAt: row.lastCheckedAt,
             lastError: row.lastError,
@@ -2741,6 +2783,63 @@ export async function importWorkspace(
           500,
         );
         imported.appConnections = inserts.length;
+      }
+
+      if (payload.data.mcpServers) {
+        // The prefix is unique per workspace; on a merge, a server whose
+        // prefix is taken (or repeats one earlier in the archive) stays out rather
+        // than failing the whole import.
+        const takenPrefixes = new Set(
+          (
+            await tx.mcpServerConnection.findMany({
+              where: { workspaceId },
+              select: { prefix: true },
+            })
+          ).map((server) => server.prefix),
+        );
+        const inserts = payload.data.mcpServers
+          .filter((row) => {
+            if (takenPrefixes.has(row.prefix)) return false;
+            takenPrefixes.add(row.prefix);
+            return true;
+          })
+          .map((row) => {
+            const secret = encrypt(row.secretData);
+            return {
+              id: crypto.randomUUID(),
+              workspaceId,
+              label: row.label,
+              prefix: row.prefix,
+              url: row.url,
+              headerName: row.headerName,
+              encryptedData: secret.encryptedData,
+              iv: secret.iv,
+              authTag: secret.authTag,
+              maskedHint: row.maskedHint,
+              allowInsecureTls: row.allowInsecureTls,
+              agentAccess: row.agentAccess,
+              // The catalog is never taken from an archive: its text could pair
+              // with an approved hash no server ever produced. The allowlist is
+              // kept; the next refresh keeps an entry ACTIVE only when the live
+              // tool still has the approved hash.
+              toolCatalog: [] as Prisma.InputJsonValue,
+              enabledTools: parseEnabledTools(
+                row.enabledTools,
+              ) as unknown as Prisma.InputJsonValue,
+              toolsRefreshedAt: null,
+              isValid: null,
+              lastCheckedAt: null,
+              lastError: null,
+              createdAt: row.createdAt,
+              updatedAt: row.updatedAt,
+            };
+          });
+        await createManyChunked(
+          (chunk) => tx.mcpServerConnection.createMany({ data: chunk }),
+          inserts,
+          500,
+        );
+        imported.mcpServers = inserts.length;
       }
 
       if (payload.data.providerResourceBindings) {

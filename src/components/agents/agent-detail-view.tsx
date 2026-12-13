@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { PageBody } from "@/components/shell/page-body";
 import { PageHeader } from "@/components/shell/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,20 +23,41 @@ import type { AgentScheduleSummary } from "@/lib/services/agent-schedules";
 import type { SkillSummary } from "@/lib/services/skills";
 import { agentsApi, ApiError } from "./api";
 import { AgentDialog, type AgentDialogState } from "./agent-dialog";
+import {
+  AgentAppsField,
+  type AgentAppConnectionOption,
+} from "./agent-apps-field";
+import {
+  AgentMcpServersField,
+  type AgentMcpServerOption,
+} from "./agent-mcp-servers-field";
 import { AgentScopesField } from "./agent-scopes-field";
 import { AgentSchedulesCard } from "./agent-schedules-card";
 import { RunDialog } from "./run-dialog";
+
+// Read scopes whose content other people or systems write: mail and chat
+// messages, webhook-ingested alerts, and logs.
+const OUTSIDER_TEXT_SCOPES: readonly AgentScope[] = [
+  "mail:read",
+  "messages:read",
+  "alerts:read",
+  "logs:read",
+];
 
 interface AgentDetailViewProps {
   agent: AgentDetail;
   skills: SkillSummary[];
   schedules: AgentScheduleSummary[];
+  appConnections: AgentAppConnectionOption[];
+  mcpServers?: AgentMcpServerOption[];
 }
 
 export function AgentDetailView({
   agent,
   skills,
   schedules,
+  appConnections,
+  mcpServers = [],
 }: AgentDetailViewProps) {
   const t = useTranslations("agents");
   const router = useRouter();
@@ -43,6 +65,12 @@ export function AgentDetailView({
   const [runOpen, setRunOpen] = useState(false);
 
   const [scopes, setScopes] = useState<AgentScope[]>(agent.scopes);
+  const [appConnectionIds, setAppConnectionIds] = useState<string[]>(
+    agent.appConnectionIds,
+  );
+  const [mcpServerIds, setMcpServerIds] = useState<string[]>(
+    agent.mcpServerIds,
+  );
   const [savingScopes, setSavingScopes] = useState(false);
 
   const [attached, setAttached] = useState<string[]>(
@@ -50,13 +78,36 @@ export function AgentDetailView({
   );
   const [savingSkills, setSavingSkills] = useState(false);
 
+  // Plan 7.3: text written by outsiders plus an outward write path is the
+  // prompt-injection shape. Warn only; the operator may want both.
+  const readsOutsiderText = scopes.some((scope) =>
+    OUTSIDER_TEXT_SCOPES.includes(scope),
+  );
+  const canWriteExternally =
+    scopes.includes("apps:write") &&
+    (appConnections.some(
+      (item) =>
+        appConnectionIds.includes(item.id) && item.agentAccess === "WRITE",
+    ) ||
+      mcpServers.some(
+        (item) =>
+          mcpServerIds.includes(item.id) && item.agentAccess === "WRITE",
+      ));
+
   const skillsById = new Map(skills.map((skill) => [skill.id, skill]));
   const available = skills.filter((skill) => !attached.includes(skill.id));
 
   async function saveScopes() {
     setSavingScopes(true);
     try {
-      await agentsApi.update(agent.id, { scopes });
+      // The connection ids are sent even when apps:read is unticked: the
+      // resolver ignores them without the scope, and keeping them spares the
+      // operator re-picking after a re-tick.
+      await agentsApi.update(agent.id, {
+        scopes,
+        appConnectionIds,
+        mcpServerIds,
+      });
       toast.success(t("accessSavedToast"));
       router.refresh();
     } catch (err) {
@@ -144,6 +195,27 @@ export function AgentDetailView({
                 onChange={setScopes}
                 disabled={savingScopes}
               />
+              {scopes.includes("apps:read") && (
+                <AgentAppsField
+                  connections={appConnections}
+                  value={appConnectionIds}
+                  onChange={setAppConnectionIds}
+                  disabled={savingScopes}
+                />
+              )}
+              {scopes.includes("apps:read") && (
+                <AgentMcpServersField
+                  servers={mcpServers}
+                  value={mcpServerIds}
+                  onChange={setMcpServerIds}
+                  disabled={savingScopes}
+                />
+              )}
+              {readsOutsiderText && canWriteExternally ? (
+                <Alert variant="warning">
+                  <AlertDescription>{t("injectionWarning")}</AlertDescription>
+                </Alert>
+              ) : null}
               <div>
                 <Button
                   type="button"

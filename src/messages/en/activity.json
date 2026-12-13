@@ -27,6 +27,8 @@
   "actionSync": "Sync",
   "actionRevoke": "Revoke",
   "actionRotate": "Rotate",
+  "actionRequest": "Request",
+  "actionToolCall": "Tool call",
   "entityBookmark": "Bookmark",
   "entityCategory": "Category",
   "entityKanbanBoard": "Kanban board",
@@ -66,5 +68,6 @@
   "emptyTitle": "No records",
   "emptyDescription": "User actions will be automatically recorded here.",
   "emptyFilteredDescription": "No records match the selected filters.",
-  "entityAppConnection": "App connection"
+  "entityAppConnection": "App connection",
+  "entityMcpServer": "MCP server"
 }

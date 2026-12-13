@@ -983,3 +983,32 @@ through their refusals.
 | MGT-006 | Concurrent Generate returns one active Generation; lease/hash/evidence validation and publish replay fail closed.                    | UNIT/INTEGRATION |
 | MGT-007 | Backup import executes nothing, preserves successful terminal history, and normalizes interrupted or missing-reference actions.      | INTEGRATION     |
 | MGT-008 | Management is first/non-hideable, both landing paths change, `/dashboards` remains functional, and EN/RU/LV/mobile/Axe checks pass. | E2E             |
+
+---
+
+## 17. Agent app actions and external MCP servers (planned)
+
+Covers FR-AGT-004..006 (AC-AGT-009..014, D-25), designed in
+`docs/plans/agent-app-integrations-and-mcp-client.md` §9. Nothing is
+implemented: every row is **PLANNED**, and the files named below do not exist
+yet. The slice letters are those of the plan (F1, F2 gates and snapshot; A2
+`seerr_request_create`; B1 server registration; B2 external tools in a run).
+
+### 17.1 Traceability
+
+| ID          | Acceptance/evidence target                                                                                                                                   | Trace      | Slice | Status  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ----- | ------- |
+| AGT-APP-001 | The toolset has no tool of a connection whose access is Off, of an agent without `apps:read`, or of a connection outside the agent's targets: `tests/unit/agents/integration-toolset.test.ts`. | AC-AGT-009 | F2    | PLANNED |
+| AGT-APP-002 | `apps:read` and `apps:write` are not members of `MCP_SCOPES`: `tests/unit/agents/scopes.test.ts`.                                                           | AC-AGT-009 | F1    | PLANNED |
+| AGT-APP-003 | A write is absent unless access is Read and write, the agent holds `apps:write` and targets the connection; a `SCHEDULE` run has no write tool: `integration-toolset.test.ts`. | AC-AGT-010 | F2    | PLANNED |
+| AGT-APP-004 | The sixth write of a run is refused with a stable code, and the connection's access is re-checked live before each write: `tests/unit/agents/app-write.test.ts`. | AC-AGT-010 | A2    | PLANNED |
+| AGT-APP-005 | A repeated write issues no second upstream call: `app-write.test.ts`.                                                                                       | AC-AGT-011 | A2    | PLANNED |
+| AGT-APP-006 | The run journal survives `failRun` and a retry reuses it: `tests/integration/services/agent-app-actions.test.ts`.                                         | AC-AGT-011 | A2    | PLANNED |
+| AGT-APP-007 | The upstream stub receives exactly one POST across a retried run: `e2e/agents-apps.spec.ts`.                                                                | AC-AGT-011 | A2    | PLANNED |
+| AGT-APP-008 | External tool names are prefixed, bounded and collision-free: `tests/unit/agents/mcp-naming.test.ts`.                                                       | AC-AGT-012 | B1    | PLANNED |
+| AGT-APP-009 | A changed name, description or input schema disables the enabled tool: `tests/integration/services/mcp-servers.test.ts`.                                    | AC-AGT-012 | B1    | PLANNED |
+| AGT-APP-010 | Only enabled tools reach a run, and a changed tool never does: `tests/unit/agents/mcp-bindings.test.ts`; e2e extension of `e2e/agents-apps.spec.ts`.        | AC-AGT-012 | B2    | PLANNED |
+| AGT-APP-011 | A write creates an `Activity` row under `agent:<runId>` naming the connection and action: `agent-app-actions.test.ts`.                                  | AC-AGT-013 | A2    | PLANNED |
+| AGT-APP-012 | An external-tool write is journalled the same way: `mcp-bindings.test.ts`.                                                                                  | AC-AGT-013 | B2    | PLANNED |
+| AGT-APP-013 | A run's snapshot lists its connections and their access, and live revocation narrows it: `tests/integration/services/agent-runs.test.ts`.                   | AC-AGT-014 | F2    | PLANNED |
+

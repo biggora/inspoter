@@ -145,6 +145,8 @@ export type GuardedFailure =
   | "protocol"
   | "blocked"
   | "timeout"
+  /** The caller's own `signal` aborted; unlike "timeout", the caller knows why. */
+  | "aborted"
   | "tls"
   | "unreachable"
   | "redirect-missing"
@@ -233,6 +235,8 @@ export interface GuardedFetchOptions extends GuardedFailureContext {
   dispatcher: Agent;
   timeoutMs: number;
   maxRedirects: number;
+  /** Cancels the exchange; reported as "aborted", not "timeout". */
+  signal?: AbortSignal;
 }
 
 /**
@@ -245,7 +249,10 @@ export async function guardedFetch(
   options: GuardedFetchOptions,
 ): Promise<{ response: Response; finalUrl: URL }> {
   const { blockPrivate, fail } = options;
-  const signal = AbortSignal.timeout(options.timeoutMs);
+  const timeoutSignal = AbortSignal.timeout(options.timeoutMs);
+  const signal = options.signal
+    ? AbortSignal.any([timeoutSignal, options.signal])
+    : timeoutSignal;
   const origin = url.origin;
 
   let current = url;
@@ -271,6 +278,8 @@ export async function guardedFetch(
         dispatcher: options.dispatcher,
       } as RequestInit);
     } catch (error) {
+      // Checked first: describeNetworkError reads every AbortError as a timeout.
+      if (options.signal?.aborted) throw fail("aborted");
       throw describeNetworkError(error, options);
     }
 

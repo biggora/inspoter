@@ -102,6 +102,8 @@ function computeMaskedHint(data: CredentialData): string {
   if (data.type === "APP_CONNECTION") {
     return maskSecret(data.apiKey ?? data.password ?? "");
   }
+  // Likewise stored by services/mcp-servers.ts.
+  if (data.type === "MCP_SERVER") return maskSecret(data.token);
   // The WEBHOOK_* payloads are stored on OutgoingWebhook, never as a
   // ProviderCredential, so these branches are unreachable here — kept only to
   // satisfy the union.

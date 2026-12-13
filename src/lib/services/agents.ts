@@ -59,6 +59,29 @@ export class SkillNotInWorkspaceError extends Error {
   }
 }
 
+// Raised when appConnectionIds names a connection this workspace does not
+// have. An unknown and a foreign id raise the same error, so the caller learns
+// nothing about connections outside its own tenant.
+export class AppConnectionNotInWorkspaceError extends Error {
+  readonly code = "AGENT_APP_CONNECTION_NOT_FOUND";
+
+  constructor() {
+    super("An app connection does not exist in this workspace.");
+    this.name = "AppConnectionNotInWorkspaceError";
+  }
+}
+
+// Raised when mcpServerIds names a server this workspace does not have; same
+// one-answer rule as above.
+export class McpServerNotInWorkspaceError extends Error {
+  readonly code = "AGENT_MCP_SERVER_NOT_FOUND";
+
+  constructor() {
+    super("An MCP server does not exist in this workspace.");
+    this.name = "McpServerNotInWorkspaceError";
+  }
+}
+
 export interface AgentAttachedSkill {
   id: string;
   name: string;
@@ -72,6 +95,10 @@ export interface AgentSummary {
   name: string;
   description: string | null;
   scopes: AgentScope[];
+  /** Target connections of the apps:* scopes, only ones that still exist. */
+  appConnectionIds: string[];
+  /** Target MCP servers, only ones that still exist. */
+  mcpServerIds: string[];
   isActive: boolean;
   reportOnCompletion: boolean;
   skillCount: number;
@@ -93,6 +120,8 @@ const SUMMARY_SELECT = {
   name: true,
   description: true,
   scopes: true,
+  appConnectionIds: true,
+  mcpServerIds: true,
   isActive: true,
   reportOnCompletion: true,
   lastRunAt: true,
@@ -126,12 +155,72 @@ const ORDER_BY = [
 type SummaryRow = Prisma.AgentGetPayload<{ select: typeof SUMMARY_SELECT }>;
 type DetailRow = Prisma.AgentGetPayload<{ select: typeof DETAIL_SELECT }>;
 
-function toSummary(row: SummaryRow): AgentSummary {
+interface LiveTargets {
+  apps: ReadonlySet<string>;
+  mcpServers: ReadonlySet<string>;
+}
+
+// Agent.appConnectionIds and Agent.mcpServerIds have no foreign key, so a
+// connection deleted later (or recreated under a new id by a backup restore)
+// leaves its id behind. Reads intersect with the workspace's current
+// connections and servers instead of cascading, so a stale id never reaches
+// the UI and is never submitted back.
+async function liveConnectionIds(
+  workspaceId: string,
+  rows: readonly { appConnectionIds: string[]; mcpServerIds: string[] }[],
+): Promise<LiveTargets> {
+  const appIds = [...new Set(rows.flatMap((row) => row.appConnectionIds))];
+  const mcpIds = [...new Set(rows.flatMap((row) => row.mcpServerIds))];
+  const [apps, mcpServers] = await Promise.all([
+    appIds.length === 0
+      ? []
+      : db.appConnection.findMany({
+          where: { workspaceId, id: { in: appIds } },
+          select: { id: true },
+        }),
+    mcpIds.length === 0
+      ? []
+      : db.mcpServerConnection.findMany({
+          where: { workspaceId, id: { in: mcpIds } },
+          select: { id: true },
+        }),
+  ]);
+  return {
+    apps: new Set(apps.map((connection) => connection.id)),
+    mcpServers: new Set(mcpServers.map((server) => server.id)),
+  };
+}
+
+async function assertMcpServersInWorkspace(
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const found = await db.mcpServerConnection.count({
+    where: { workspaceId, id: { in: [...ids] } },
+  });
+  if (found !== ids.length) throw new McpServerNotInWorkspaceError();
+}
+
+async function assertConnectionsInWorkspace(
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const found = await db.appConnection.count({
+    where: { workspaceId, id: { in: [...ids] } },
+  });
+  if (found !== ids.length) throw new AppConnectionNotInWorkspaceError();
+}
+
+function toSummary(row: SummaryRow, live: LiveTargets): AgentSummary {
   return {
     id: row.id,
     name: row.name,
     description: row.description,
     scopes: parseAgentScopes(row.scopes),
+    appConnectionIds: row.appConnectionIds.filter((id) => live.apps.has(id)),
+    mcpServerIds: row.mcpServerIds.filter((id) => live.mcpServers.has(id)),
     isActive: row.isActive,
     reportOnCompletion: row.reportOnCompletion,
     skillCount: row._count.skills,
@@ -140,9 +229,9 @@ function toSummary(row: SummaryRow): AgentSummary {
   };
 }
 
-function toDetail(row: DetailRow): AgentDetail {
+function toDetail(row: DetailRow, live: LiveTargets): AgentDetail {
   return {
-    ...toSummary(row),
+    ...toSummary(row, live),
     instructions: row.instructions,
     maxSteps: row.maxSteps,
     maxTokens: row.maxTokens,
@@ -164,7 +253,8 @@ export async function listAgents(workspaceId: string): Promise<AgentSummary[]> {
     select: SUMMARY_SELECT,
     orderBy: ORDER_BY,
   });
-  return rows.map(toSummary);
+  const live = await liveConnectionIds(workspaceId, rows);
+  return rows.map((row) => toSummary(row, live));
 }
 
 export async function getAgent(
@@ -176,13 +266,15 @@ export async function getAgent(
     select: DETAIL_SELECT,
   });
   if (!row) throw new AgentNotFoundError();
-  return toDetail(row);
+  return toDetail(row, await liveConnectionIds(workspaceId, [row]));
 }
 
 export async function createAgent(
   workspaceId: string,
   input: AgentCreateInput,
 ): Promise<AgentDetail> {
+  await assertConnectionsInWorkspace(workspaceId, input.appConnectionIds ?? []);
+  await assertMcpServersInWorkspace(workspaceId, input.mcpServerIds ?? []);
   try {
     const row = await db.$transaction(async (tx) => {
       // Best-effort cap; the unique index on (workspaceId, normalizedName)
@@ -198,6 +290,8 @@ export async function createAgent(
           description: input.description ?? null,
           instructions: input.instructions,
           scopes: input.scopes ?? [],
+          appConnectionIds: input.appConnectionIds ?? [],
+          mcpServerIds: input.mcpServerIds ?? [],
           ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
           ...(input.maxTokens !== undefined
             ? { maxTokens: input.maxTokens }
@@ -213,7 +307,7 @@ export async function createAgent(
         select: DETAIL_SELECT,
       });
     });
-    return toDetail(row);
+    return toDetail(row, await liveConnectionIds(workspaceId, [row]));
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -230,6 +324,8 @@ export async function updateAgent(
   id: string,
   input: AgentUpdateInput,
 ): Promise<AgentDetail> {
+  await assertConnectionsInWorkspace(workspaceId, input.appConnectionIds ?? []);
+  await assertMcpServersInWorkspace(workspaceId, input.mcpServerIds ?? []);
   try {
     const row = await db.agent.update({
       where: { id_workspaceId: { id, workspaceId } },
@@ -247,6 +343,12 @@ export async function updateAgent(
           ? { instructions: input.instructions }
           : {}),
         ...(input.scopes !== undefined ? { scopes: input.scopes } : {}),
+        ...(input.appConnectionIds !== undefined
+          ? { appConnectionIds: input.appConnectionIds }
+          : {}),
+        ...(input.mcpServerIds !== undefined
+          ? { mcpServerIds: input.mcpServerIds }
+          : {}),
         ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
         ...(input.maxTokens !== undefined
           ? { maxTokens: input.maxTokens }
@@ -261,7 +363,7 @@ export async function updateAgent(
       },
       select: DETAIL_SELECT,
     });
-    return toDetail(row);
+    return toDetail(row, await liveConnectionIds(workspaceId, [row]));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002") throw new AgentNameConflictError();
@@ -338,5 +440,5 @@ export async function setAgentSkills(
       select: DETAIL_SELECT,
     });
   });
-  return toDetail(row);
+  return toDetail(row, await liveConnectionIds(workspaceId, [row]));
 }

@@ -5,7 +5,10 @@ import {
   getActiveWorkspaceId,
   WORKSPACE_HEADER_NAME,
 } from "@/lib/client/active-workspace";
-import type { AppIntegration } from "@/generated/prisma/client";
+import type {
+  AppIntegration,
+  AssistantAccess,
+} from "@/generated/prisma/client";
 import type { IntegrationErrorCode } from "@/lib/dashboards/integrations/core/errors";
 
 export interface AppConnectionDto {
@@ -19,6 +22,7 @@ export interface AppConnectionDto {
   proxyAuth: "basic" | "bearer" | null;
   proxyUsername: string | null;
   allowInsecureTls: boolean;
+  agentAccess: AssistantAccess;
   isValid: boolean | null;
   lastCheckedAt: string | null;
   lastError: string | null;
@@ -46,6 +50,7 @@ export interface CreateAppConnectionInput {
   proxyPassword?: string;
   proxyToken?: string;
   allowInsecureTls: boolean;
+  agentAccess?: AssistantAccess;
 }
 
 /** Secret fields left out keep the stored value; "" clears one. */

@@ -1589,6 +1589,12 @@ holds no credential, no endpoint and no model name — the workspace's default
 `ProviderCredential` decides which model answers, exactly as it does for the
 Mail AI features.
 
+**(planned, FR-AGT-004..006)** An agent may also carry the agent-only scopes
+`apps:read` and `apps:write` — they are not members of `MCP_SCOPES` — and two
+lists of target ids, `appConnectionIds` and `mcpServerIds`. No scope and an empty
+list are the defaults, and an empty list selects nothing. The agent still holds
+no credential: the secret of a connection stays with the connection (§7I.11).
+
 A **Skill** is a named, reusable prompt fragment with an optional narrowing of
 the toolset. It **never grants privilege**. The effective toolset is
 `selectTools(agent.scopes)` and then, only when at least one attached skill
@@ -1666,6 +1672,21 @@ tokenName: <snapshot agent name> }`. The columns this reaches
 (`KanbanComment.authorOperatorId`) are plain strings without a foreign key, so an
 agent can sign its own work.
 
+**(planned, FR-AGT-004..006)** Self-hosted app and external-MCP tools keep the
+structural rule per tool: a tool of a connection that fails any of the three
+gates of §7I.11 is absent from the array, not refused at call time. Four
+additions:
+
+- Every app tool takes a `connectionId`, constrained by a per-run enum of the
+  connection ids the run may use, so the model cannot name any other.
+- `buildAgentToolset` stays synchronous. An async integration resolver runs
+  after it and appends the app and external-MCP bindings for the run.
+- `AgentRun.snapshotIntegrations` records at run creation which connections the
+  run could use and the access level of each. It is narrow-only: a live
+  revocation removes tools from a run, and nothing can add one.
+- Before every write the connection's access is re-checked live, so a grant
+  revoked after the run started is refused.
+
 ### 7I.4 The run and its queue
 
 `AgentRun` **is** the work queue; there is no separate job table. One occurrence
@@ -1735,6 +1756,16 @@ scheduler's 10: a run holds its lease for minutes across N model round-trips.
 | Redaction | `sanitizeStepPayload()` truncates and strips credential-shaped matches before a step row is stored — step rows are rendered in the timeline |
 | Cancellation | A `PENDING` run is cancelled outright; a `RUNNING` one is flagged and stops at its next step boundary, so no half-finished tool call is abandoned |
 
+**(planned, FR-AGT-004..006)** Four further controls apply to app and external
+tools:
+
+| Control | Mechanism |
+| --- | --- |
+| Write cap | At most five writes execute in one run (a constant); the sixth is refused with a stable error code |
+| Scheduled runs | A run triggered by `SCHEDULE` has no write tools |
+| Idempotent write | The run's own step journal is consulted before a write executes, so a retry of the same run repeats no effect; the model is told the earlier outcome succeeded or is uncertain, never that it failed |
+| Tool pinning | An external tool is pinned by a hash of its name, description and input schema; a changed hash disables it until the operator enables it again |
+
 Unreachable by construction, because no such tool exists in `ALL_TOOLS`: mail
 account credentials, provider credentials, outgoing-webhook secrets, backup
 export/import, workspace membership, server power actions, and the cascading
@@ -1788,6 +1819,11 @@ same class of blast radius as a server power action.
 Adding a tool widens `POST /api/mcp` only. The `/api/v1/**` routes are written by
 hand per path, so none is created implicitly.
 
+**(planned, FR-AGT-004..006)** Adding an `apps:*` tool does not widen
+`POST /api/mcp`. Those tools are agent-only bindings, not catalogue entries,
+so the counts above do not change and no `/api/v1` route is created (AC-AGT-003
+carve-out).
+
 ### 7I.9 What an image update preserves
 
 Nothing an operator authors lives in the image. `Agent`, `Skill`, `AgentSkill`,
@@ -1838,6 +1874,41 @@ occurrence create exactly one run. `tests/unit/telegram/` covers escaping, the
 4096 clamp, the `ok:false`-on-200 case and the token redaction.
 `e2e/agents.spec.ts` drives the section end to end against a MOCK credential,
 including a real run whose step timeline it asserts.
+
+### 7I.11 Self-hosted apps and external MCP servers — PLANNED (2026-12-12)
+
+Status: PLANNED, not implemented (FR-AGT-004..006, D-25). The design lives in
+`docs/plans/agent-app-integrations-and-mcp-client.md`; this subsection only
+fixes the shape the amendments above refer to. `AppConnection` itself is
+specified in `docs/plans/widgets/foundation.md`.
+
+An in-app agent reaches the operator's LAN applications by two routes that share
+one permission model:
+
+- **Route A — native tools over `AppConnection`.** Fixed, narrowed tools for
+  named apps (Seerr, Radarr, Sonarr, qBittorrent), built as agent-only bindings
+  in the style of the management tools. The model sees a connection id and a
+  label and narrowed upstream answers, never a credential or a raw upstream
+  payload.
+- **Route B — external MCP client.** The operator registers an external server
+  (Streamable HTTP only; no stdio), discovers its tools on demand and enables
+  each tool as read or write. Each tool is exposed under the server's prefix.
+  Nothing specific to one server is written in Inspoter.
+
+Three operator gates apply to both, all closed by default:
+
+1. The connection exists (an `AppConnection` or an external-server row).
+2. The connection's **Assistant access** is Off, Read or Read and write. Read and
+   write is offered only for an app that has write tools, and for an external
+   server only per enabled tool.
+3. The agent holds `apps:read` or `apps:write` and lists the connection among
+   its targets.
+
+Writes are possible only here, for an in-app run: never through a bearer token
+(`POST /api/mcp`, `/api/v1/**`), never in a `SCHEDULE` run, and at most five per
+run. A write is journalled in `Activity` under `agent:<runId>`.
+`AgentRun.snapshotIntegrations` lets the run detail explain what the run could
+reach.
 
 ## 8. Request sequences
 

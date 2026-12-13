@@ -5,6 +5,7 @@ import {
   agentUpdateSchema,
   skillCreateSchema,
   AGENT_INSTRUCTIONS_MAX,
+  AGENT_MAX_APP_CONNECTIONS,
   AGENT_MAX_SKILLS,
   SKILL_INSTRUCTIONS_MAX,
 } from "@/lib/validation/agents";
@@ -151,5 +152,48 @@ describe("agentSkillsSetSchema", () => {
       ),
     });
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe("appConnectionIds", () => {
+  const base = { name: "Requests", instructions: "Look at the requests." };
+
+  it("accepts apps:* scopes and a list of ids", () => {
+    const parsed = agentCreateSchema.safeParse({
+      ...base,
+      scopes: ["apps:read", "apps:write"],
+      appConnectionIds: ["c1", "c2"],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("is optional, and an update may clear it with []", () => {
+    expect(agentCreateSchema.safeParse(base).success).toBe(true);
+    expect(agentUpdateSchema.safeParse({ appConnectionIds: [] }).success).toBe(
+      true,
+    );
+  });
+
+  it("rejects duplicate, empty and non-string ids", () => {
+    for (const appConnectionIds of [["c1", "c1"], [""], [1]]) {
+      expect(
+        agentCreateSchema.safeParse({ ...base, appConnectionIds }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("rejects more than the maximum", () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`);
+    expect(
+      agentCreateSchema.safeParse({
+        ...base,
+        appConnectionIds: ids(AGENT_MAX_APP_CONNECTIONS),
+      }).success,
+    ).toBe(true);
+    expect(
+      agentUpdateSchema.safeParse({
+        appConnectionIds: ids(AGENT_MAX_APP_CONNECTIONS + 1),
+      }).success,
+    ).toBe(false);
   });
 });

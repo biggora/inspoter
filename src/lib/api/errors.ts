@@ -29,8 +29,18 @@ import {
   AgentLimitReachedError,
   AgentNameConflictError,
   AgentNotFoundError,
+  AppConnectionNotInWorkspaceError,
+  McpServerNotInWorkspaceError,
   SkillNotInWorkspaceError,
 } from "@/lib/services/agents";
+import {
+  McpCredentialsUnavailableError,
+  McpPrefixConflictError,
+  McpServerNotFoundError,
+  McpTokenRequiredError,
+  McpToolChangedError,
+  McpToolUnknownError,
+} from "@/lib/services/mcp-servers";
 import {
   AgentInactiveError,
   AgentRunNotCancellableError,
@@ -76,6 +86,7 @@ import {
   WebhookTokenRevokedError,
 } from "@/lib/services/webhookTokens";
 import { jsonResponse } from "@/lib/api/response";
+import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 import { logError } from "@/lib/services/logs";
 import { MessageNameConflictError } from "@/lib/services/messages";
 import {
@@ -288,6 +299,58 @@ export function toErrorResponse(
     return jsonResponse(
       { error: error.code, message: error.message },
       { status: 409 },
+    );
+  }
+  // One answer for an unknown and a foreign connection id, so the response
+  // cannot be used to probe another workspace.
+  if (error instanceof AppConnectionNotInWorkspaceError) {
+    return jsonResponse(
+      {
+        error: [
+          {
+            path: ["appConnectionIds"],
+            message: VALIDATION_MESSAGES.agent.appConnectionNotFound,
+          },
+        ],
+      },
+      { status: 400 },
+    );
+  }
+  if (error instanceof McpServerNotInWorkspaceError) {
+    return jsonResponse(
+      {
+        error: [
+          {
+            path: ["mcpServerIds"],
+            message: VALIDATION_MESSAGES.agent.mcpServerNotFound,
+          },
+        ],
+      },
+      { status: 400 },
+    );
+  }
+  if (error instanceof McpServerNotFoundError) {
+    return jsonResponse({ error: error.code }, { status: 404 });
+  }
+  if (
+    error instanceof McpPrefixConflictError ||
+    error instanceof McpTokenRequiredError ||
+    error instanceof McpCredentialsUnavailableError
+  ) {
+    return jsonResponse({ error: error.code }, { status: 409 });
+  }
+  // 409: the tool exists but is not what the operator approved; 400: it is not
+  // offered at all. Both name the tools so the form can point at them.
+  if (error instanceof McpToolChangedError) {
+    return jsonResponse(
+      { error: error.code, changedTools: error.changedTools },
+      { status: 409 },
+    );
+  }
+  if (error instanceof McpToolUnknownError) {
+    return jsonResponse(
+      { error: error.code, unknownTools: error.unknownTools },
+      { status: 400 },
     );
   }
   // 400, not 404: the skill is fine, the tool list it was given is not — and

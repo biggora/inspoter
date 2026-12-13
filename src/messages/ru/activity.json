@@ -27,6 +27,8 @@
   "actionSync": "Синхронизация",
   "actionRevoke": "Отзыв",
   "actionRotate": "Ротация",
+  "actionRequest": "Заявка",
+  "actionToolCall": "Вызов инструмента",
   "entityBookmark": "Закладка",
   "entityCategory": "Категория",
   "entityKanbanBoard": "Kanban-доска",
@@ -66,5 +68,6 @@
   "emptyTitle": "Нет записей",
   "emptyDescription": "Действия пользователей будут автоматически записываться в журнал.",
   "emptyFilteredDescription": "По выбранным фильтрам записи не найдены.",
-  "entityAppConnection": "Подключение приложения"
+  "entityAppConnection": "Подключение приложения",
+  "entityMcpServer": "MCP-сервер"
 }

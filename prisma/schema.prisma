@@ -126,6 +126,7 @@ model Workspace {
   providerBindings          ProviderResourceBinding[]
   credentials               ProviderCredential[]
   appConnections            AppConnection[]
+  mcpServerConnections      McpServerConnection[]
   services                  Service[]
   serviceChecks             ServiceCheck[]
   serviceLabels             ServiceLabel[]
@@ -1593,10 +1594,18 @@ enum AppIntegration {
   MYSPEED
 }
 
+// How far an in-app agent may use a connection (FR-AGT-004): the per-connection
+// half of the two-gate model. NONE keeps the connection invisible to agents.
+enum AssistantAccess {
+  NONE
+  READ
+  WRITE
+}
+
 model AppConnection {
-  id               String         @id @default(cuid())
+  id               String          @id @default(cuid())
   workspaceId      String
-  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   app              AppIntegration
   label            String
   // Origin plus an optional path prefix (reverse-proxy sub-path), no query.
@@ -1613,16 +1622,55 @@ model AppConnection {
   // connections apart without ever returning a secret.
   maskedHint       String
   // Trust a self-signed or otherwise unverifiable TLS certificate (LAN apps).
-  allowInsecureTls Boolean        @default(false)
+  allowInsecureTls Boolean         @default(false)
+  // The ceiling for agent tools on this connection; clamped per app by
+  // MAX_ASSISTANT_ACCESS (src/lib/agents/app-access.ts).
+  agentAccess      AssistantAccess @default(NONE)
   isValid          Boolean?
   lastCheckedAt    DateTime?
   // Stable IntegrationErrorCode of the last failed probe, never a message.
   lastError        String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@unique([id, workspaceId])
   @@index([workspaceId, app])
+}
+
+// An external MCP server (Streamable HTTP) whose tools in-app agents may call
+// (FR-AGT-004, slice B1). The token is AES-256-GCM encrypted; the catalog is
+// what the server last listed, `enabledTools` is the operator's allowlist.
+model McpServerConnection {
+  id               String          @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  label            String
+  // Tool-name prefix, ^[a-z][a-z0-9]{1,11}$ (src/lib/agents/integrations/mcp/naming.ts).
+  prefix           String
+  url              String
+  // Not a secret: shown in the UI. Null means "Authorization: Bearer".
+  headerName       String?
+  // AES-256-GCM payload of { type: "MCP_SERVER", token }.
+  encryptedData    String
+  iv               String
+  authTag          String
+  maskedHint       String
+  allowInsecureTls Boolean         @default(false)
+  agentAccess      AssistantAccess @default(NONE)
+  // Normalised tool catalog from the last refresh (naming.ts CatalogEntry[]).
+  toolCatalog      Json            @default("[]")
+  // Operator allowlist: [{ name, access: "READ"|"WRITE", schemaHash, state }].
+  enabledTools     Json            @default("[]")
+  toolsRefreshedAt DateTime?
+  isValid          Boolean?
+  lastCheckedAt    DateTime?
+  // Stable McpErrorCode of the last failed refresh, never a message.
+  lastError        String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([id, workspaceId])
+  @@unique([workspaceId, prefix])
 }
 
 // --- Provider listing cache (ADR-004 amendment) ---
@@ -2205,6 +2253,11 @@ model Agent {
   // Subset of MCP_SCOPES, stored as plain strings like WebhookToken.scopes so
   // an unknown value from another deployment is dropped rather than trusted.
   scopes             String[]  @default([])
+  // Target AppConnection ids for the apps:* scopes. No FK, like `scopes`: an id
+  // of a deleted connection is filtered out on read (services/agents.ts).
+  appConnectionIds   String[]  @default([])
+  // Target McpServerConnection ids; no FK, filtered on read like the above.
+  mcpServerIds       String[]  @default([])
   // Per-agent ceilings, each clamped again by an AGENT_* env ceiling at run
   // time so one workspace cannot configure its way out of the envelope.
   maxSteps           Int       @default(8)
@@ -2335,6 +2388,11 @@ model AgentRun {
   snapshotInstructions   String
   snapshotScopes         String[] @default([])
   snapshotSkills         Json     @default("[]")
+  // Narrow-only snapshot of the app connections this run may use (FR-AGT-004,
+  // AC-AGT-014): { apps: [{ id, app, label, access }] } with the effective
+  // access already computed. Never holds a secret or a base URL. The default
+  // reads as "no apps" (src/lib/agents/integrations/access.ts fails closed).
+  snapshotIntegrations   Json     @default("{}")
   snapshotMaxSteps       Int
   snapshotMaxTokens      Int
   snapshotTimeoutSeconds Int

@@ -3,6 +3,18 @@ import { Prisma, type AgentRunStatus } from "@/generated/prisma/client";
 import { env } from "@/lib/config/env";
 import { db } from "@/lib/db";
 import { parseAgentScopes, type AgentScope } from "@/lib/agents/scopes";
+import {
+  accessCoversTool,
+  effectiveAccess,
+  minAccess,
+  parseIntegrationSnapshot,
+  scopeAccessLevel,
+  type IntegrationAccess,
+  type IntegrationSnapshot,
+  type McpSnapshotServer,
+} from "@/lib/agents/integrations/access";
+import { getResolved as getResolvedMcpServer } from "@/lib/services/mcp-servers";
+import { scrubJson, scrubText } from "@/lib/agents/step-text";
 import { emitWebhookEvent } from "@/lib/services/webhook-events";
 
 // Sole Prisma caller for AgentRun and AgentRunStep.
@@ -121,9 +133,32 @@ export interface AgentRunStepView {
   createdAt: Date;
 }
 
+export interface AgentRunMcpServerView {
+  serverId: string;
+  label: string;
+  access: "READ" | "WRITE";
+  tools: { exposedName: string; access: "READ" | "WRITE" }[];
+}
+
+function toMcpView(snapshot: unknown): AgentRunMcpServerView[] {
+  return (parseIntegrationSnapshot(snapshot).mcp ?? []).map((server) => ({
+    serverId: server.serverId,
+    label: server.label,
+    access: server.access,
+    tools: server.tools.map((tool) => ({
+      exposedName: tool.exposedName,
+      access: tool.access,
+    })),
+  }));
+}
+
 export interface AgentRunDetail extends AgentRunSummary {
   input: string | null;
   scopes: AgentScope[];
+  /** The app connections the run could use, with the access it was granted. */
+  integrations: IntegrationSnapshot["apps"];
+  /** The external MCP servers the run could use, with the tools it was given. */
+  mcp: AgentRunMcpServerView[];
   steps: AgentRunStepView[];
   cancelRequestedAt: Date | null;
 }
@@ -167,13 +202,58 @@ function leaseExpiry(now: Date): Date {
  */
 export function sanitizeStepPayload(value: string | null): string | null {
   if (value === null) return null;
-  const redacted = value
+  const redacted = scrubText(value)
     .replace(/\b(sk|whsec|xoxb|ghp)[-_][A-Za-z0-9_-]{8,}/g, "$1_***")
     .replace(/\bBearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi, "Bearer ***");
   const max = env.AGENT_STEP_PAYLOAD_MAX_CHARS;
   return redacted.length <= max
     ? redacted
     : `${redacted.slice(0, max)}\n[truncated ${redacted.length - max} characters]`;
+}
+
+/**
+ * The external MCP servers and tools this run may call (plan section 4.c).
+ * The server's access is the lowest of the agent's scope and the server's
+ * own grant, and READ for a scheduled run. A tool is included only when that
+ * access covers its class: a WRITE tool is never downgraded to a read.
+ */
+async function snapshotMcpServers(
+  workspaceId: string,
+  serverIds: readonly string[],
+  scopeLevel: IntegrationAccess,
+  trigger: CreateRunInput["trigger"],
+): Promise<McpSnapshotServer[]> {
+  const snapshot: McpSnapshotServer[] = [];
+  if (scopeLevel === "NONE") return snapshot;
+  for (const serverId of serverIds) {
+    let server;
+    try {
+      server = await getResolvedMcpServer(workspaceId, serverId);
+    } catch {
+      continue; // an unreadable token: the server cannot be called anyway
+    }
+    if (!server) continue;
+    const level = minAccess(scopeLevel, server.agentAccess);
+    const access = trigger === "SCHEDULE" ? minAccess(level, "READ") : level;
+    if (access === "NONE") continue;
+    const tools = server.tools
+      .filter((tool) => accessCoversTool(access, tool.access))
+      .map((tool) => ({
+        name: tool.name,
+        exposedName: tool.exposedName,
+        schemaHash: tool.schemaHash,
+        access: tool.access,
+      }));
+    if (tools.length === 0) continue;
+    snapshot.push({
+      serverId: server.id,
+      label: server.label,
+      prefix: server.prefix,
+      access,
+      tools,
+    });
+  }
+  return snapshot;
 }
 
 export interface CreateRunInput {
@@ -208,6 +288,8 @@ export async function createRun(
       name: true,
       instructions: true,
       scopes: true,
+      appConnectionIds: true,
+      mcpServerIds: true,
       maxSteps: true,
       maxTokens: true,
       timeoutSeconds: true,
@@ -242,6 +324,40 @@ export async function createRun(
       toolNames: link.skill.toolNames,
     }));
 
+  // The ids on the agent may be stale (a connection deleted since), so the
+  // query is what filters them. No scope or no target means no query at all.
+  const snapshotIntegrations: IntegrationSnapshot = { apps: [] };
+  const scopeLevel = scopeAccessLevel(parseAgentScopes(agent.scopes));
+  if (scopeLevel !== "NONE" && agent.appConnectionIds.length > 0) {
+    const connections = await db.appConnection.findMany({
+      where: { workspaceId, id: { in: agent.appConnectionIds } },
+      select: { id: true, app: true, label: true, agentAccess: true },
+    });
+    for (const connection of connections) {
+      const access = effectiveAccess({
+        scopeLevel,
+        connectionAccess: connection.agentAccess,
+        app: connection.app,
+        trigger: input.trigger,
+      });
+      if (access === "NONE") continue;
+      snapshotIntegrations.apps.push({
+        id: connection.id,
+        app: connection.app,
+        label: connection.label,
+        access,
+      });
+    }
+  }
+
+  const mcp = await snapshotMcpServers(
+    workspaceId,
+    agent.mcpServerIds,
+    scopeLevel,
+    input.trigger,
+  );
+  if (mcp.length > 0) snapshotIntegrations.mcp = mcp;
+
   const now = runtime.now();
   try {
     const created = await db.agentRun.create({
@@ -268,6 +384,7 @@ export async function createRun(
         snapshotInstructions: agent.instructions,
         snapshotScopes: agent.scopes,
         snapshotSkills: snapshotSkills as unknown as Prisma.InputJsonValue,
+        snapshotIntegrations,
         snapshotMaxSteps: agent.maxSteps,
         snapshotMaxTokens: agent.maxTokens,
         snapshotTimeoutSeconds: agent.timeoutSeconds,
@@ -440,6 +557,7 @@ export interface AgentRunExecutionState {
   instructions: string;
   scopes: AgentScope[];
   skills: AgentRunSnapshotSkill[];
+  integrations: IntegrationSnapshot;
   maxSteps: number;
   maxTokens: number;
   timeoutSeconds: number;
@@ -464,6 +582,7 @@ export async function loadRunState(
       snapshotInstructions: true,
       snapshotScopes: true,
       snapshotSkills: true,
+      snapshotIntegrations: true,
       snapshotMaxSteps: true,
       snapshotMaxTokens: true,
       snapshotTimeoutSeconds: true,
@@ -483,6 +602,7 @@ export async function loadRunState(
     instructions: run.snapshotInstructions,
     scopes: parseAgentScopes(run.snapshotScopes),
     skills: run.snapshotSkills as unknown as AgentRunSnapshotSkill[],
+    integrations: parseIntegrationSnapshot(run.snapshotIntegrations),
     maxSteps: run.snapshotMaxSteps,
     maxTokens: run.snapshotMaxTokens,
     timeoutSeconds: run.snapshotTimeoutSeconds,
@@ -564,9 +684,14 @@ export async function appendStep(
         runWorkspaceId: claim.workspaceId,
         index: step.index,
         kind: step.kind,
-        toolName: step.toolName ?? null,
+        toolName: step.toolName == null ? null : scrubText(step.toolName),
         toolScope: step.toolScope ?? null,
-        ...(step.argsJson != null ? { argsJson: step.argsJson } : {}),
+        // Scrubbed so that no step write can fail on text. The runtime rejects
+        // such arguments before a tool runs (runToolCall), so for a dispatched
+        // write the args the binding saw and the args stored here never differ.
+        ...(step.argsJson != null
+          ? { argsJson: scrubJson(step.argsJson) }
+          : {}),
         resultText: sanitizeStepPayload(step.resultText ?? null),
         isError: step.isError ?? false,
         modelText: sanitizeStepPayload(step.modelText ?? null),
@@ -831,6 +956,7 @@ export async function getRunDetail(
       ...SUMMARY_SELECT,
       input: true,
       snapshotScopes: true,
+      snapshotIntegrations: true,
       cancelRequestedAt: true,
       steps: {
         select: {
@@ -852,11 +978,20 @@ export async function getRunDetail(
   });
   if (!run) throw new AgentRunNotFoundError();
 
-  const { input, snapshotScopes, cancelRequestedAt, steps, ...summary } = run;
+  const {
+    input,
+    snapshotScopes,
+    snapshotIntegrations,
+    cancelRequestedAt,
+    steps,
+    ...summary
+  } = run;
   return {
     ...toSummary(summary),
     input,
     scopes: parseAgentScopes(snapshotScopes),
+    integrations: parseIntegrationSnapshot(snapshotIntegrations).apps,
+    mcp: toMcpView(snapshotIntegrations),
     cancelRequestedAt,
     steps,
   };
@@ -872,6 +1007,7 @@ export async function listConversationRuns(
       ...SUMMARY_SELECT,
       input: true,
       snapshotScopes: true,
+      snapshotIntegrations: true,
       cancelRequestedAt: true,
       steps: {
         select: {
@@ -893,11 +1029,20 @@ export async function listConversationRuns(
     orderBy: { conversationSequence: "asc" },
   });
   return rows.map((run) => {
-    const { input, snapshotScopes, cancelRequestedAt, steps, ...summary } = run;
+    const {
+      input,
+      snapshotScopes,
+      snapshotIntegrations,
+      cancelRequestedAt,
+      steps,
+      ...summary
+    } = run;
     return {
       ...toSummary(summary),
       input,
       scopes: parseAgentScopes(snapshotScopes),
+      integrations: parseIntegrationSnapshot(snapshotIntegrations).apps,
+      mcp: toMcpView(snapshotIntegrations),
       cancelRequestedAt,
       steps,
     };

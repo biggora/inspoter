@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -192,7 +193,18 @@ export function AppConnectionsView() {
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {connection.label}
+                    <span className="flex flex-wrap items-center gap-2">
+                      {connection.label}
+                      {connection.agentAccess !== "NONE" && (
+                        <Badge variant="outline">
+                          {t("agentAccessBadge", {
+                            level: t(
+                              `dialog.agentAccess.${connection.agentAccess}`,
+                            ),
+                          })}
+                        </Badge>
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell className="max-w-64 truncate font-mono text-muted-foreground">
                     {connection.baseUrl}

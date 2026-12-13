@@ -77,6 +77,7 @@ const FAILURE_CODES: Record<
   | "protocol"
   | "blocked"
   | "timeout"
+  | "aborted"
   | "tls"
   | "unreachable"
   | "redirect-missing"
@@ -90,6 +91,8 @@ const FAILURE_CODES: Record<
   protocol: "HOST_BLOCKED",
   blocked: "HOST_BLOCKED",
   timeout: "TIMEOUT",
+  // integrationFetch passes no signal, so this cannot occur; same as a timeout.
+  aborted: "TIMEOUT",
   tls: "TLS_ERROR",
   unreachable: "UNREACHABLE",
   "redirect-missing": "BAD_RESPONSE",
@@ -144,6 +147,9 @@ export function buildIntegrationUrl(
     if (value === undefined || value === null) continue;
     url.searchParams.set(key, String(value));
   }
+  // Seerr's search takes `%20` for a space and `%2A` for `*` (not `+`); both
+  // are lossless, since a literal `+` is already `%2B`.
+  url.search = url.search.replace(/\+/g, "%20").replace(/\*/g, "%2A");
   return url;
 }
 
