@@ -15,7 +15,8 @@ interface RouteContext {
 }
 
 // PATCH, not PUT: a secret field left out keeps its stored value, so a rename
-// or an address change never asks for the API key again.
+// or a path change never asks for the API key again. Moving to another host
+// does: the stored secret must not follow the address (409 APP_SECRET_REQUIRED).
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   const authResult = await requireAuthWithWorkspaceHeader(request).catch(
     (error) => toErrorResponse(error),

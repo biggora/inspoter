@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import type { AppIntegration } from "@/generated/prisma/client";
+import type { AppAuthKind } from "@/lib/dashboards/integrations/core/meta";
 import { APP_META, INTEGRATION_APPS } from "@/lib/dashboards/integrations/meta";
 import {
   ApiError,
@@ -54,6 +55,36 @@ interface AppConnectionDialogProps {
   existing: AppConnectionDto | null;
   /** Called with the saved connection, so the caller can test it. */
   onSaved: (connection: AppConnectionDto) => void;
+}
+
+const SECRET_FIELDS = ["apiKey", "password", "proxyPassword", "proxyToken"];
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The field a 409 APP_SECRET_REQUIRED asks the user to enter again, or null
+ * for any other error. A missing or unknown field falls back to the app's
+ * main secret.
+ */
+export function secretReentryField(
+  err: unknown,
+  auth: AppAuthKind,
+): string | null {
+  if (
+    !(err instanceof ApiError) ||
+    err.status !== 409 ||
+    err.code !== "APP_SECRET_REQUIRED"
+  ) {
+    return null;
+  }
+  if (err.field && SECRET_FIELDS.includes(err.field)) return err.field;
+  return auth === "apiKey" ? "apiKey" : "password";
 }
 
 export function AppConnectionDialog({
@@ -91,6 +122,9 @@ export function AppConnectionDialog({
   const showApiKey = meta.auth === "apiKey";
   const showUsername = meta.auth === "usernamePassword";
   const showPassword = meta.auth !== "apiKey";
+  const newOrigin = originOf(baseUrl);
+  const originChanged =
+    editing && newOrigin !== null && newOrigin !== originOf(existing.baseUrl);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,7 +174,15 @@ export function AppConnectionDialog({
       onOpenChange(false);
       onSaved(saved);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 503) {
+      const reentry = secretReentryField(err, meta.auth);
+      if (reentry) {
+        setErrors({ [reentry]: tDialog("errors.APP_SECRET_REQUIRED") });
+      } else if (
+        err instanceof ApiError &&
+        err.code === "APP_CONNECTION_CHANGED"
+      ) {
+        setErrors({ global: tDialog("errors.APP_CONNECTION_CHANGED") });
+      } else if (err instanceof ApiError && err.status === 503) {
         setErrors({ global: t("encryptionMissing") });
       } else if (
         err instanceof ApiError &&
@@ -239,6 +281,13 @@ export function AppConnectionDialog({
                 {tDialog("baseUrlHint", { example: meta.exampleUrl })}
               </FieldDescription>
               <FieldError>{errors.baseUrl}</FieldError>
+              {originChanged && (
+                <Alert variant="warning">
+                  <AlertDescription>
+                    {tDialog("originChangeWarning")}
+                  </AlertDescription>
+                </Alert>
+              )}
             </Field>
 
             <Field data-invalid={!!errors.publicUrl || undefined}>
@@ -350,7 +399,7 @@ export function AppConnectionDialog({
                 )}
                 <FieldError>{errors.proxyPassword}</FieldError>
               </Field>
-              <Field>
+              <Field data-invalid={!!errors.proxyToken || undefined}>
                 <FieldLabel htmlFor={`${baseId}-proxy-token`}>
                   {tDialog("proxyTokenLabel")}
                 </FieldLabel>
@@ -360,6 +409,7 @@ export function AppConnectionDialog({
                   value={proxyToken}
                   onChange={(event) => setProxyToken(event.target.value)}
                   autoComplete="off"
+                  aria-invalid={!!errors.proxyToken || undefined}
                 />
                 <FieldDescription>
                   {existing?.proxyAuth === "bearer"

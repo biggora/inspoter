@@ -94,7 +94,12 @@
       "allowInsecureTlsHint": "Lietotnēm jūsu tīklā ar savu sertifikātu. Sertifikāts netiek pārbaudīts.",
       "saveButton": "Saglabāt",
       "savingLabel": "Saglabā…",
-      "cancelButton": "Atcelt"
+      "cancelButton": "Atcelt",
+      "originChangeWarning": "Šī adrese norāda uz citu resursdatoru. Pirms saglabāšanas vēlreiz ievadiet API atslēgu vai paroli, kā arī starpniekservera paroli vai tokenu, ja tie ir iestatīti.",
+      "errors": {
+        "APP_SECRET_REQUIRED": "Ievadiet to vēlreiz: adrese tagad norāda uz citu resursdatoru.",
+        "APP_CONNECTION_CHANGED": "Kāds cits ir mainījis šo savienojumu. Aizveriet dialogu, atveriet to vēlreiz un mēģiniet vēlreiz."
+      }
     }
   },
   "apps": {
