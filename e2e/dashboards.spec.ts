@@ -107,6 +107,9 @@ async function addWidget(page: Page, catalogueTitle: string) {
 
   // The settings dialog opens straight after adding; this flow keeps defaults.
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // Radix restores focus to the dialog's trigger once it unmounts; wait for
+  // that so a caller that focuses something next is not overridden.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   return (await response.json()) as { id: string; kind: string };
 }
 
@@ -242,10 +245,9 @@ test("layout: a keyboard resize survives a reload", async ({
   // The grip is a real button, so the resize is reachable from the keyboard —
   // and a key press is deterministic where a pixel drag is not.
   const saved = layoutSaved(page);
-  await page
-    .getByRole("button", { name: /^Resize the/ })
-    .first()
-    .focus();
+  const grip = page.getByRole("button", { name: /^Resize the/ }).first();
+  await grip.focus();
+  await expect(grip).toBeFocused();
   await page.keyboard.press("ArrowRight");
   expect((await saved).status()).toBe(204);
 
