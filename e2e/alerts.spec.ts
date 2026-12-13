@@ -188,6 +188,7 @@ test("an alert ingested without a category is filed by the operator and deleted"
     .getByRole("alertdialog", { name: "Delete this alert?" })
     .getByRole("button", { name: "Delete alert", exact: true })
     .click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: message })).toHaveCount(
     0,
   );

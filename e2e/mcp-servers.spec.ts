@@ -456,6 +456,7 @@ test("an operator registers an MCP server, approves a tool, survives a rug pull 
       .getByRole("button", { name: "Delete", exact: true })
       .click();
     expect((await deleted).ok()).toBe(true);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(row()).toHaveCount(0);
     expect(
       (await call(page, workspace, `/api/mcp-servers/${serverId}`)).status,

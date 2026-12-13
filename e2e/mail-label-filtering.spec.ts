@@ -372,6 +372,8 @@ async function createMemberContext(
 }
 
 async function expectNoBlockingAxeViolations(page: Page) {
+  // Next streams metadata, so <title> can land after the content is visible.
+  await expect(page).toHaveTitle(/\S/);
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations
     .filter(
@@ -953,6 +955,7 @@ test("rule edit, disable, enable, and delete change only future behavior", async
       "Labels already applied to messages will remain",
     );
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(confirm).toBeHidden();
     await expect(ruleRow).toHaveCount(0);
     await opened.manager
       .getByRole("button", { name: "Close", exact: true })

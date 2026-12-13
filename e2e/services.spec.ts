@@ -256,6 +256,17 @@ test("submitting the create form without a URL shows a validation error and crea
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await expect(page.getByText("URL is required.")).toBeVisible();
+
+  // The validation error keeps the dialog open, and an open modal hides the
+  // page from the accessibility tree: close it before checking for absence.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(serviceCard(page, name)).toHaveCount(0);
+
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "New service", exact: true }),
+  ).toBeVisible();
   await expect(serviceCard(page, name)).toHaveCount(0);
 });
 
@@ -491,6 +502,7 @@ test("deleting a service removes it from the list without a full reload", async 
   const response = await responsePromise;
   expect(response.status()).toBe(204);
 
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(serviceCard(page, name)).toHaveCount(0);
 });
 
