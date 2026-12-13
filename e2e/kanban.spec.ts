@@ -88,8 +88,16 @@ async function addCard(page: Page, columnName: string, title: string) {
 // too early is silently dropped and the cycle resolves as a no-op. Retrying
 // the whole pick-up/move/drop gesture asserts the eventual outcome without
 // pinning the test to an exact delay — the same approach bookmarks.spec.ts
-// uses for its reorder tests.
-async function keyboardMoveCard(page: Page, handle: Locator, key: string) {
+// uses for its reorder tests. A dropped direction key still sends a PATCH
+// (a no-op drop back into the source column), so the PATCH alone is not proof
+// of success: an attempt only counts once `landed` — the card inside the
+// destination column — is visible.
+async function keyboardMoveCard(
+  page: Page,
+  handle: Locator,
+  key: string,
+  landed: Locator,
+) {
   const attempts = 8;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const responsePromise = page
@@ -113,10 +121,16 @@ async function keyboardMoveCard(page: Page, handle: Locator, key: string) {
     await page.keyboard.press("Space");
 
     const response = await responsePromise;
-    if (response) return response;
+    const hasLanded = await expect(landed)
+      .toBeVisible({ timeout: 1500 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (response && hasLanded) return response;
   }
   throw new Error(
-    `Keyboard move never triggered PATCH /api/kanban/cards/move after ${attempts} attempts.`,
+    `Keyboard move never landed the card in the destination column after ${attempts} attempts.`,
   );
 }
 
@@ -225,7 +239,14 @@ test.describe("Kanban cards", () => {
     const handle = card(page, "Rotate the API token").getByRole("button", {
       name: "Move card Rotate the API token",
     });
-    await keyboardMoveCard(page, handle, "ArrowRight");
+    await keyboardMoveCard(
+      page,
+      handle,
+      "ArrowRight",
+      column(page, "In progress").getByRole("article", {
+        name: "Rotate the API token",
+      }),
+    );
 
     await expect(
       column(page, "In progress").getByRole("article", {
