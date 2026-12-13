@@ -1354,6 +1354,7 @@ test("manual labels, combined browsing, keyboard and member access", async ({
       const memberSearch = memberPage.getByRole("textbox", {
         name: "Search labels",
       });
+      await expect(memberSearch).toBeFocused();
       await memberSearch.fill(labelNames[2]);
       await memberPage.keyboard.press("ArrowDown");
       const memberOption = memberPage.getByRole("option", {
@@ -1362,6 +1363,7 @@ test("manual labels, combined browsing, keyboard and member access", async ({
       await memberPage.keyboard.press("Enter");
       await expect(memberOption).toHaveAttribute("aria-selected", "false");
       await memberOption.focus();
+      await expect(memberOption).toBeFocused();
       await memberPage.keyboard.press("Enter");
       await expect(memberOption).toHaveAttribute("aria-selected", "true");
       await memberPage.keyboard.press("Escape");

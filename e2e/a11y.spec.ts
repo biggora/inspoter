@@ -166,6 +166,15 @@ test("Bookmark dialog with the color picker open has zero serious or critical ac
   await expect(
     page.getByRole("group", { name: "Color", exact: true }),
   ).toBeVisible();
+  // Axe samples colors mid-fade otherwise: the dialog's 100 ms open animation
+  // blends the button colors and reads as a contrast failure.
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-slot="dialog-content"]')
+        .evaluate((el) => el.getAnimations({ subtree: true }).length),
+    )
+    .toBe(0);
 
   await expectNoBlockingAxeViolations(page, '[data-slot="dialog-content"]');
 });
@@ -270,6 +279,9 @@ test("Bookmark drag handle, focused, has zero serious or critical accessibility 
     name: `Reorder: "${bookmarkName}"`,
     exact: true,
   });
+  // Base UI 1.9 restores focus to the dialog trigger ~100 ms after it closes;
+  // wait for the unmount so that cannot steal focus from the handle.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await dragHandle.focus();
   await expect(dragHandle).toBeFocused();
 

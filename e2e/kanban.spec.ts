@@ -78,6 +78,9 @@ async function addCard(page: Page, columnName: string, title: string) {
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(card(page, title)).toBeVisible();
+  // Base UI 1.9 restores focus to the trigger ~100 ms after the dialog closes;
+  // wait for the unmount so that focus move cannot steal later keyboard input.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
 // dnd-kit's KeyboardSensor attaches its directional listener from a deferred
@@ -103,6 +106,7 @@ async function keyboardMoveCard(page: Page, handle: Locator, key: string) {
       .catch(() => null);
 
     await handle.focus();
+    await expect(handle).toBeFocused();
     await page.keyboard.press("Space");
     await page.waitForTimeout(250);
     await page.keyboard.press(key);

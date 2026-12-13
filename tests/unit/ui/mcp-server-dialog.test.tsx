@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,8 +43,10 @@ const EXISTING: McpServerDto = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
-function renderDialog(existing: McpServerDto | null) {
-  return renderWithIntl(
+// base-ui moves focus to the first field shortly after the dialog opens. Typing
+// before that lands the keystrokes in the Name field, so wait for it to settle.
+async function renderDialog(existing: McpServerDto | null) {
+  const view = renderWithIntl(
     <McpServerDialog
       open
       onOpenChange={vi.fn()}
@@ -52,6 +54,8 @@ function renderDialog(existing: McpServerDto | null) {
       onSaved={vi.fn()}
     />,
   );
+  await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+  return view;
 }
 
 describe("McpServerDialog", () => {
@@ -63,7 +67,7 @@ describe("McpServerDialog", () => {
 
   it("sends only the changed fields and omits a blank token", async () => {
     const user = userEvent.setup();
-    renderDialog(EXISTING);
+    await renderDialog(EXISTING);
     const label = screen.getByLabelText("Name");
     await user.clear(label);
     await user.type(label, "Docs 2");
@@ -75,7 +79,7 @@ describe("McpServerDialog", () => {
 
   it("sends a typed token and a cleared header name", async () => {
     const user = userEvent.setup();
-    renderDialog({ ...EXISTING, headerName: "X-Api-Key" });
+    await renderDialog({ ...EXISTING, headerName: "X-Api-Key" });
     await user.clear(screen.getByLabelText("Header name (optional)"));
     await user.type(screen.getByLabelText("Token"), "new-secret");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -88,7 +92,7 @@ describe("McpServerDialog", () => {
 
   it("shows the saved token hint and does not call the API when nothing changed", async () => {
     const user = userEvent.setup();
-    renderDialog(EXISTING);
+    await renderDialog(EXISTING);
     expect(screen.getByText(/\*\*\*\*abcd/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(mocks.update).not.toHaveBeenCalled();
@@ -96,7 +100,7 @@ describe("McpServerDialog", () => {
 
   it("warns when the URL is changed while editing", async () => {
     const user = userEvent.setup();
-    renderDialog(EXISTING);
+    await renderDialog(EXISTING);
     const warning = /clears the tool list and the enabled tools/;
     expect(screen.queryByText(warning)).not.toBeInTheDocument();
 
@@ -110,7 +114,7 @@ describe("McpServerDialog", () => {
       new ApiError("MCP_TOKEN_REQUIRED", 409, undefined, "MCP_TOKEN_REQUIRED"),
     );
     const user = userEvent.setup();
-    renderDialog(EXISTING);
+    await renderDialog(EXISTING);
     const url = screen.getByLabelText("Endpoint URL");
     await user.clear(url);
     await user.type(url, "https://other.example.com/mcp");
@@ -126,7 +130,7 @@ describe("McpServerDialog", () => {
 
   it("creates with the token and leaves out an empty header name", async () => {
     const user = userEvent.setup();
-    renderDialog(null);
+    await renderDialog(null);
     await user.type(screen.getByLabelText("Name"), "Docs");
     await user.type(screen.getByLabelText("Prefix"), "docs");
     await user.type(
