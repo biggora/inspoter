@@ -1253,6 +1253,21 @@ test("manual labels, combined browsing, keyboard and member access", async ({
           .locator(`button[data-workspace-id="${originalWorkspaceId}"]`)
           .first(),
       ).toBeVisible();
+      // The switcher updates before the mail view reloads. Wait for workspace
+      // A's own list (a row that is not B's message, or a loaded empty state)
+      // so the absence checks below cannot pass on a loading or stale view.
+      await expect(
+        list
+          .getByRole("listitem")
+          .filter({ hasNotText: targetSubject })
+          .first()
+          .or(
+            page.getByRole("heading", {
+              name: /^(No messages|No incoming mail yet|Nothing found)$/,
+            }),
+          )
+          .first(),
+      ).toBeVisible();
       await expect(
         page.getByRole("heading", { name: targetSubject, exact: true }),
       ).toHaveCount(0);
