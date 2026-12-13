@@ -1,0 +1,43 @@
+# Dependabot version updates. Security updates are enabled separately in the
+# repository settings and are not limited by the schedule or cooldown below.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Riga
+    # Hold back releases younger than 3 days (guard against hijacked releases).
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /metrics-agent
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Riga
+    cooldown:
+      default-days: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Riga
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        patterns: ["*"]
