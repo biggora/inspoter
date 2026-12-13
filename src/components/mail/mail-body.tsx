@@ -4,7 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import DOMPurify from "dompurify";
-import LinkifyIt from "linkify-it";
+import { LinkifyIt } from "linkify-it";
 import { Button } from "@/components/ui/button";
 
 interface MailBodyProps {
@@ -86,7 +86,8 @@ function subscribeNoop() {
   return () => {};
 }
 
-const linkify = new LinkifyIt();
+// linkify-it 6 turned fuzzy (scheme-less) links off by default; v5 had them on.
+const linkify = new LinkifyIt({ fuzzyLink: true });
 
 function renderPlainText(value: string) {
   // Legacy mail may contain C1 controls from a mislabeled charset. Keep the

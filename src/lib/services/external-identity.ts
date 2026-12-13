@@ -30,24 +30,28 @@ function isPrismaUniqueConstraintError(
 // Which fields a unique-constraint violation hit. Prisma's error shape
 // differs by driver: the classic query engine reports `meta.target`, while
 // the `@prisma/adapter-pg` driver adapter (used here, see src/lib/db.ts)
-// nests it under `meta.driverAdapterError.cause.constraint.fields` instead —
-// check both so this doesn't silently misclassify the race under either.
+// nests it under `meta.driverAdapterError.cause.constraint` instead, as
+// `fields` (Prisma up to 7.9) or as the `index` name (7.10 and later) — check
+// all of them so this doesn't silently misclassify the race under any.
 function violatedFields(err: Prisma.PrismaClientKnownRequestError): string[] {
   const meta = err.meta as
     | {
         target?: unknown;
         driverAdapterError?: {
-          cause?: { constraint?: { fields?: unknown } };
+          cause?: { constraint?: { fields?: unknown; index?: unknown } };
         };
       }
     | undefined;
 
   const target = Array.isArray(meta?.target) ? meta.target : [];
-  const driverFields = meta?.driverAdapterError?.cause?.constraint?.fields;
+  const constraint = meta?.driverAdapterError?.cause?.constraint;
+  const driverFields = constraint?.fields;
 
-  return [...target, ...(Array.isArray(driverFields) ? driverFields : [])].map(
-    (field) => String(field),
-  );
+  return [
+    ...target,
+    ...(Array.isArray(driverFields) ? driverFields : []),
+    ...(typeof constraint?.index === "string" ? [constraint.index] : []),
+  ].map((field) => String(field));
 }
 
 function collidesOnSubject(err: Prisma.PrismaClientKnownRequestError): boolean {

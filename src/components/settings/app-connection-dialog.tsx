@@ -464,9 +464,13 @@ export function AppConnectionDialog({
                 </FieldLabel>
                 <Select
                   value={agentAccess}
-                  onValueChange={(value) =>
-                    setAgentAccess(value as AssistantAccess)
-                  }
+                  onValueChange={(value, details) => {
+                    // Base UI 1.9 resets a value that drops out of the item
+                    // list to the initial one (reason "none"); changeApp has
+                    // already clamped it to the nearest allowed level.
+                    if (details.reason === "none") return;
+                    setAgentAccess(value as AssistantAccess);
+                  }}
                   items={accessItems}
                 >
                   <SelectTrigger
