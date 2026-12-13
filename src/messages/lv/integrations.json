@@ -104,6 +104,11 @@
         "hint": "Ļauj lietotnē iebūvētajiem aģentiem izmantot šo savienojumu. Aģentam ir vajadzīga arī atļauja “Lietotnes”, un tam savos piekļuves iestatījumos jānorāda šis savienojums.",
         "seerrWriteWarning": "Pieprasījumi tiek veikti ar Seerr administratora API atslēgu un tiek apstiprināti uzreiz.",
         "noTools": "Šai lietotnei asistentam vēl nav rīku."
+      },
+      "originChangeWarning": "Šī adrese norāda uz citu resursdatoru. Pirms saglabāšanas vēlreiz ievadiet API atslēgu vai paroli, kā arī starpniekservera paroli vai tokenu, ja tie ir iestatīti.",
+      "errors": {
+        "APP_SECRET_REQUIRED": "Ievadiet to vēlreiz: adrese tagad norāda uz citu resursdatoru.",
+        "APP_CONNECTION_CHANGED": "Kāds cits ir mainījis šo savienojumu. Aizveriet dialogu, atveriet to vēlreiz un mēģiniet vēlreiz."
       }
     }
   },

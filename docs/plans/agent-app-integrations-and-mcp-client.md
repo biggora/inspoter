@@ -708,7 +708,7 @@ POD-Studio:
 | Внешний bearer → LAN | `apps:*` agent-only (§4.b) |
 | Атрибуция | `recordActivity(workspaceId, { operatorId: ctx.tokenId /* agent:<runId> */, operatorName: ctx.tokenName, action: "request" /* метка «Request» */, entityType: "app_connection", entityId, entityLabel: label, details })` (`activity.ts:413-438`). `details` несёт исход (`requested`, `already_requested`, `refused` и т. д.). Действие для внешних MCP-инструментов (`mcp_server`) выберет B2. Норма `agent:<runId>` (`runtime.ts:105`, `architecture.md:1664`). Имя параметра `callerFor` (`runtime.ts:49-53`) не трогается |
 | Удаление или restore соединения | Мёртвые id в `Agent.*Ids` отбрасываются: доступ закрывается. Прогон объясняется снапшотом |
-| Перенацеливание сохранённого секрета | MCP: смена origin без нового токена → `MCP_TOKEN_REQUIRED`. **Существующий пробел (не исправлен):** `app-connections.update()` оставляет сохранённый секрет при смене `baseUrl`, так что участник workspace может направить ключ на свой хост и нажать «Проверить» |
+| Перенацеливание сохранённого секрета | MCP: смена origin без нового токена → `MCP_TOKEN_REQUIRED`. **Закрыто в `3886ed7`:** смена origin у `baseUrl` подключения приложения требует заново ввести каждый сохранённый секрет (409 `APP_SECRET_REQUIRED` с `field`), а запись защищена `updatedAt` (409 `APP_CONNECTION_CHANGED`) |
 
 ## 9. Срезы реализации
 

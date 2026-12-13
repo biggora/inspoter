@@ -196,9 +196,11 @@ export const createAppConnectionSchema = z
   });
 
 // An update never changes the app, and a secret field left out keeps the stored
-// value: renaming a connection or moving its address must not mean re-entering
-// the API key. An empty string clears the field (allowed only where the app
-// can run without it — checked by the service against the merged secret).
+// value: renaming a connection or changing its path must not mean re-entering
+// the API key. Moving to another origin does — the service then requires every
+// stored secret value again. An empty string clears the field (allowed only
+// where the app can run without it — checked by the service against the merged
+// secret).
 export const updateAppConnectionSchema = z.object({
   label: labelField.optional(),
   baseUrl: baseUrlField.optional(),

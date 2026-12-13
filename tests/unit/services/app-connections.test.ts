@@ -26,7 +26,7 @@ interface Row {
 
 const { rows, appConnection, probe, state } = vi.hoisted(() => {
   const rows = new Map<string, Row>();
-  const state = { seq: 0 };
+  const state = { seq: 0, failNextUpdateMany: false };
 
   const appConnection = {
     findFirst: vi.fn(
@@ -62,6 +62,32 @@ const { rows, appConnection, probe, state } = vi.hoisted(() => {
         const row = { ...rows.get(where.id)!, ...data, updatedAt: new Date() };
         rows.set(row.id, row);
         return row;
+      },
+    ),
+    updateMany: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { id: string; workspaceId: string; updatedAt: Date };
+        data: Partial<Row>;
+      }) => {
+        const row = rows.get(where.id);
+        if (
+          state.failNextUpdateMany ||
+          !row ||
+          row.workspaceId !== where.workspaceId ||
+          row.updatedAt.getTime() !== where.updatedAt.getTime()
+        ) {
+          state.failNextUpdateMany = false;
+          return { count: 0 };
+        }
+        rows.set(row.id, {
+          ...row,
+          ...data,
+          updatedAt: new Date(row.updatedAt.getTime() + 1),
+        });
+        return { count: 1 };
       },
     ),
     deleteMany: vi.fn(
@@ -211,7 +237,7 @@ describe("app-connections service", () => {
     await service.test("ws-1", id);
 
     const updated = await service.update("ws-1", id, {
-      baseUrl: "http://nas.lan:9999",
+      baseUrl: "http://nas.lan:7878/radarr",
     });
 
     expect(updated.isValid).toBeNull();
@@ -235,6 +261,14 @@ describe("app-connections service", () => {
     const { id } = await service.create("ws-1", input);
     const updated = await service.update("ws-1", id, { apiKey: "zzzz9999" });
     expect(updated.maskedHint).toBe("****9999");
+  });
+
+  it("refuses the write when the row moved since it was read", async () => {
+    const { id } = await service.create("ws-1", input);
+    state.failNextUpdateMany = true;
+    await expect(
+      service.update("ws-1", id, { label: "x" }),
+    ).rejects.toBeInstanceOf(service.AppConnectionChangedError);
   });
 
   it("refuses to clear a secret the app requires", async () => {

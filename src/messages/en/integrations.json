@@ -104,6 +104,11 @@
         "hint": "Lets in-app agents use this connection. An agent also needs the “Apps” permission and must list this connection in its access settings.",
         "seerrWriteWarning": "Requests are made with Seerr’s admin API key and are approved immediately.",
         "noTools": "The assistant has no tools for this app yet."
+      },
+      "originChangeWarning": "This address points to a different host. Enter the API key or password again, and any proxy password or token, before saving.",
+      "errors": {
+        "APP_SECRET_REQUIRED": "Enter this again: the address now points to a different host.",
+        "APP_CONNECTION_CHANGED": "Someone else changed this connection. Close the dialog, reopen it and try again."
       }
     }
   },

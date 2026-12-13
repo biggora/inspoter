@@ -77,6 +77,10 @@ import {
 import { ServerMetricsError } from "@/lib/services/serverMetrics";
 import { CredentialDeleteConflictError } from "@/lib/services/credentials";
 import {
+  AppConnectionChangedError,
+  AppConnectionSecretReentryError,
+} from "@/lib/services/app-connections";
+import {
   WebhookTokenActiveError,
   WebhookTokenNotFoundError,
   WebhookTokenRevokedError,
@@ -400,6 +404,15 @@ export function toErrorResponse(
       { error: error.code, message: error.message },
       { status: 409 },
     );
+  }
+  if (error instanceof AppConnectionSecretReentryError) {
+    return jsonResponse(
+      { error: error.code, field: error.field },
+      { status: 409 },
+    );
+  }
+  if (error instanceof AppConnectionChangedError) {
+    return jsonResponse({ error: error.code }, { status: 409 });
   }
   if (error instanceof WebhookTokenNotFoundError) {
     return jsonResponse({ error: error.code }, { status: 404 });
