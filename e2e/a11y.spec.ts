@@ -11,6 +11,8 @@ import { login } from "./utils/auth";
 // against an unrelated 404/error page.
 
 async function expectNoBlockingAxeViolations(page: Page, include?: string) {
+  // Next streams metadata, so <title> can land after the content is visible.
+  await expect(page).toHaveTitle(/\S/);
   const builder = new AxeBuilder({ page });
   if (include) builder.include(include);
   const results = await builder.analyze();

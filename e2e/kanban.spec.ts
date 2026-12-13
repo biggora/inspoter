@@ -68,6 +68,7 @@ async function deleteBoard(page: Page, name: string) {
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete", exact: true })
     .click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(link).toHaveCount(0);
 }
 
@@ -163,6 +164,7 @@ test.describe("Kanban boards", () => {
       .getByRole("alertdialog")
       .getByRole("button", { name: "Delete", exact: true })
       .click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(column(page, "In review")).toHaveCount(0);
   });
 });

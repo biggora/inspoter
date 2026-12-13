@@ -4,8 +4,11 @@ import { useMemo, useRef, useState } from "react";
 import FullCalendar, { type CalendarRef } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
+import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import "@fullcalendar/react/skeleton.css";
+import "@fullcalendar/react/themes/classic/theme.css";
+import "@fullcalendar/react/themes/classic/palette.css";
 
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -176,7 +179,14 @@ export function CalendarGrid({
       </div>
       <FullCalendar
         ref={calendarRef}
-        plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+        plugins={[
+          classicThemePlugin,
+          dayGridPlugin,
+          timeGridPlugin,
+          interactionPlugin,
+        ]}
+        className="calendar-fc"
+        slotLaneClass="calendar-slot-lane"
         initialView={view}
         initialDate={initialDate}
         headerToolbar={false}

@@ -109,6 +109,7 @@ test("desktop operator creates, inspects, and deletes an outgoing webhook", asyn
       exact: true,
     });
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(confirm).toBeHidden();
     await expect(
       page.getByRole("row").filter({ hasText: webhookName }),
     ).toHaveCount(0);

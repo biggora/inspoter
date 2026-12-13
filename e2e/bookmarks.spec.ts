@@ -295,7 +295,6 @@ test("AC-BM-007: bookmark create without name/url shows a validation error, noth
 
   await expect(page.getByText("Bookmark name is required.")).toBeVisible();
   await expect(page.getByText("URL is required.")).toBeVisible();
-  await expect(category.getByRole("article")).toHaveCount(0);
 
   await page.goto("/bookmarks");
   const reloadedCategory = categorySection(page, categoryName);
@@ -320,9 +319,6 @@ test("AC-BM-008: an invalid (non-http/https) URL shows a validation error and is
   await expect(
     page.getByText("Enter a valid URL starting with http:// or https://."),
   ).toBeVisible();
-  await expect(
-    category.getByRole("article", { name: bookmarkName, exact: true }),
-  ).toHaveCount(0);
 
   await page.goto("/bookmarks");
   const reloadedCategory = categorySection(page, categoryName);
@@ -405,6 +401,7 @@ test("AC-BM-010: deleting a bookmark removes it from the list without a full rel
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
 
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(bookmarkArticle(page, bookmarkName)).toHaveCount(0);
 });
 
@@ -567,6 +564,7 @@ test("AC-BM-003/004: deleting a category with bookmarks warns, then cascades on 
     .getByRole("button", { name: "Delete category", exact: true })
     .click();
 
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(categorySection(page, categoryName)).toHaveCount(0);
   await expect(bookmarkArticle(page, bookmarkName)).toHaveCount(0);
   testData.markCategoryDeleted(categoryId);
@@ -1252,6 +1250,7 @@ test("Phase 4: deleting a top-level category with a subcategory warns of the cas
     .getByRole("button", { name: "Delete category", exact: true })
     .click();
 
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(categorySection(page, categoryA)).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: subcategoryB, level: 3 }),

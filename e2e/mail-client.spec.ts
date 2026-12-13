@@ -589,6 +589,7 @@ test("mail actions: read badge, archive, trash, compose and reply", async ({
       .getByRole("button", { name: "Send", exact: true })
       .click();
     await expect(page.getByText("Message sent").first()).toBeVisible();
+    await expect(editDraftDialog).toBeHidden();
     await expect(list.getByRole("listitem")).toHaveCount(0);
 
     await sidebar.getByRole("button", { name: "Sent", exact: true }).click();

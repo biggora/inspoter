@@ -105,6 +105,7 @@ async function deleteRow(page: Page, path: string, name: string) {
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete", exact: true })
     .click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(row(page, name)).toHaveCount(0);
 }
 
@@ -375,5 +376,16 @@ test("refuses a skill that names a tool the catalogue does not have", async ({
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await expect(page.getByText("Unknown tools: logs_serch")).toBeVisible();
+
+  // The error keeps the dialog open, and an open modal hides the page from the
+  // accessibility tree: close it before checking for absence.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row(page, skillName)).toHaveCount(0);
+
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "New skill", exact: true }),
+  ).toBeVisible();
   await expect(row(page, skillName)).toHaveCount(0);
 });
