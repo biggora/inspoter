@@ -77,8 +77,11 @@ test("creates and edits a recurring event across calendar views", async ({
   // The recurring series renders one chip per day plus a same-title chip per
   // reminder occurrence, some collapsed ("+N more" mirrors) — so assert on
   // the visible grid containing the title, not on an individual text node.
+  // FullCalendar 7.1.5 exposes the active view as role="grid" or role="table"
+  // depending on the view, so match either.
+  const calendarView = page.locator('[role="grid"], [role="table"]');
   const gridShows = (text: string) =>
-    expect(page.locator('[role="grid"]').filter({ hasText: text })).toBeVisible();
+    expect(calendarView.filter({ hasText: text })).toBeVisible();
 
   const viewSelect = page.getByLabel("View", { exact: true });
   await viewSelect.selectOption("Week");
@@ -94,8 +97,7 @@ test("creates and edits a recurring event across calendar views", async ({
   // render expanded, targeting the title node outside any reminder chip.
   await viewSelect.selectOption("Day");
   await gridShows(title);
-  await page
-    .locator('[role="grid"]')
+  await calendarView
     .getByText(title, { exact: true })
     .and(page.locator(":not(.calendar-reminder-event *)"))
     .filter({ visible: true })

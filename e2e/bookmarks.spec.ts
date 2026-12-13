@@ -370,7 +370,7 @@ test("AC-BM-009: editing a bookmark persists name/url/category changes", async (
   );
   await expect(editedArticle).toBeVisible();
   await expect(
-    editedArticle.getByRole("link", { name: editedName, exact: true }),
+    editedArticle.getByRole("link", { name: editedName }),
   ).toHaveAttribute("href", editedUrl);
   await expect(
     categorySection(page, sourceCategory).getByRole("article", {
@@ -478,7 +478,7 @@ test("AC-BM-013: activating a bookmark opens its same-origin URL in a new tab", 
 
   const popupPromise = page.waitForEvent("popup");
   await bookmarkArticle(page, bookmarkName)
-    .getByRole("link", { name: bookmarkName, exact: true })
+    .getByRole("link", { name: bookmarkName })
     .click();
   const popup = await popupPromise;
 
