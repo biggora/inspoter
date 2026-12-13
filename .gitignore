@@ -40,6 +40,7 @@ yarn-error.log*
 .env
 .env.local
 # Dedicated test overrides may contain local-only synthetic credentials.
+/.env.test
 /.env.test.local
 .env.*.local
 
