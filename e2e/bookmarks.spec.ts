@@ -66,6 +66,9 @@ function categoryHeadingNames(page: Page) {
 // unchanged) is the deterministic way to assert on the eventual, real
 // user-observable outcome without coupling the test to an exact delay.
 async function keyboardReorderRight(page: Page, handle: Locator) {
+  // Base UI 1.9 restores focus to a dialog trigger ~100 ms after it closes;
+  // wait for the unmount so that cannot steal focus from the handle.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const attempts = 8;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const responsePromise = page
@@ -82,6 +85,7 @@ async function keyboardReorderRight(page: Page, handle: Locator) {
       .catch(() => null);
 
     await handle.focus();
+    await expect(handle).toBeFocused();
     await page.keyboard.press("Space");
     // Give the deferred `setTimeout(fn)` (0ms) listener-attachment (above)
     // a real head start before sending the direction key — empirically,

@@ -444,10 +444,18 @@ test("an operator registers an MCP server, approves a tool, survives a rug pull 
     await row()
       .getByRole("button", { name: `Delete ${label}` })
       .click();
+    // The open modal hides the page from the accessibility tree, so the row
+    // locator reads 0 before the DELETE lands; wait for the response itself.
+    const deleted = page.waitForResponse(
+      (response) =>
+        response.request().method() === "DELETE" &&
+        new URL(response.url()).pathname === `/api/mcp-servers/${serverId}`,
+    );
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: "Delete", exact: true })
       .click();
+    expect((await deleted).ok()).toBe(true);
     await expect(row()).toHaveCount(0);
     expect(
       (await call(page, workspace, `/api/mcp-servers/${serverId}`)).status,
