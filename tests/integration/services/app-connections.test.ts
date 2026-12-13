@@ -191,3 +191,109 @@ describe("app connections: backup and restore", () => {
     expect(labels).toEqual(["Keep"]);
   });
 });
+
+describe("app connections: moving to another host", () => {
+  const NEW_KEY = `new-${RUN_ID}`;
+
+  async function stored(id: string) {
+    return db.appConnection.findUniqueOrThrow({ where: { id } });
+  }
+
+  it("refuses an origin change that leaves the stored key out, and writes nothing", async () => {
+    const { id } = await appConnections.create(wsA.id, radarr);
+    const before = await stored(id);
+
+    const attempt = appConnections.update(wsA.id, id, {
+      baseUrl: "http://evil.example:7878",
+    });
+    await expect(attempt).rejects.toBeInstanceOf(
+      appConnections.AppConnectionSecretReentryError,
+    );
+    await expect(attempt).rejects.toMatchObject({ field: "apiKey" });
+
+    const after = await stored(id);
+    expect(after.baseUrl).toBe(before.baseUrl);
+    expect(after.encryptedData).toBe(before.encryptedData);
+    expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
+  });
+
+  it("treats a port change as another origin", async () => {
+    const { id } = await appConnections.create(wsA.id, radarr);
+    await expect(
+      appConnections.update(wsA.id, id, { baseUrl: "http://nas.lan:9999" }),
+    ).rejects.toMatchObject({ field: "apiKey" });
+  });
+
+  it("accepts an origin change that supplies a new key", async () => {
+    const { id } = await appConnections.create(wsA.id, radarr);
+    await appConnections.update(wsA.id, id, {
+      baseUrl: "http://other.lan:7878",
+      apiKey: NEW_KEY,
+    });
+    expect(await appConnections.getResolved(wsA.id, id)).toMatchObject({
+      baseUrl: "http://other.lan:7878",
+      secret: { apiKey: NEW_KEY },
+    });
+  });
+
+  it("keeps the stored key on a same-origin path change", async () => {
+    const { id } = await appConnections.create(wsA.id, radarr);
+    await appConnections.update(wsA.id, id, {
+      baseUrl: "http://nas.lan:7878/radarr",
+    });
+    expect(await appConnections.getResolved(wsA.id, id)).toMatchObject({
+      baseUrl: "http://nas.lan:7878/radarr",
+      secret: { apiKey: API_KEY },
+    });
+  });
+
+  it("also requires a stored proxy credential to come again", async () => {
+    const { id } = await appConnections.create(wsA.id, {
+      ...radarr,
+      proxyUsername: "svc",
+      proxyPassword: `proxy-${RUN_ID}`,
+    });
+    const moved = {
+      baseUrl: "http://other.lan:7878",
+      apiKey: NEW_KEY,
+    };
+    await expect(
+      appConnections.update(wsA.id, id, moved),
+    ).rejects.toMatchObject({ field: "proxyPassword" });
+
+    await appConnections.update(wsA.id, id, {
+      ...moved,
+      proxyPassword: `proxy2-${RUN_ID}`,
+    });
+    expect(await appConnections.getResolved(wsA.id, id)).toMatchObject({
+      secret: {
+        apiKey: NEW_KEY,
+        proxyUsername: "svc",
+        proxyPassword: `proxy2-${RUN_ID}`,
+      },
+    });
+  });
+
+  it("keeps the stored username when only the password comes again", async () => {
+    const { id } = await appConnections.create(wsA.id, {
+      app: "QBITTORRENT",
+      label: "Torrents",
+      baseUrl: "http://nas.lan:8080",
+      username: "admin",
+      password: `pw-${RUN_ID}`,
+      allowInsecureTls: false,
+    });
+    await expect(
+      appConnections.update(wsA.id, id, { baseUrl: "http://other.lan:8080" }),
+    ).rejects.toMatchObject({ field: "password" });
+
+    await appConnections.update(wsA.id, id, {
+      baseUrl: "http://other.lan:8080",
+      password: `pw2-${RUN_ID}`,
+    });
+    expect(await appConnections.getResolved(wsA.id, id)).toMatchObject({
+      baseUrl: "http://other.lan:8080",
+      secret: { username: "admin", password: `pw2-${RUN_ID}` },
+    });
+  });
+});

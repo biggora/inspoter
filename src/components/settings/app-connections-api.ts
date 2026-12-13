@@ -56,16 +56,24 @@ export type UpdateAppConnectionInput = Partial<
 export class ApiError extends Error {
   fieldErrors?: Record<string, string>;
   status: number;
+  /** Machine-readable `error` string of the response, e.g. APP_SECRET_REQUIRED. */
+  code?: string;
+  /** The field a 409 APP_SECRET_REQUIRED asks to be entered again. */
+  field?: string;
 
   constructor(
     message: string,
     status: number,
     fieldErrors?: Record<string, string>,
+    code?: string,
+    field?: string,
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.code = code;
+    this.field = field;
   }
 }
 
@@ -87,10 +95,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let message = "Something went wrong. Try again.";
     let fieldErrors: Record<string, string> | undefined;
+    let code: string | undefined;
+    let field: string | undefined;
     try {
       const body = await res.json();
       if (typeof body?.error === "string") {
         message = body.message ?? body.error;
+        code = body.error;
+        if (typeof body.field === "string") field = body.field;
       } else if (Array.isArray(body?.error)) {
         fieldErrors = {};
         for (const issue of body.error as ZodIssueLike[]) {
@@ -104,7 +116,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // Non-JSON error body — fall back to the generic message above.
     }
-    throw new ApiError(message, res.status, fieldErrors);
+    throw new ApiError(message, res.status, fieldErrors, code, field);
   }
 
   if (res.status === 204) return undefined as T;

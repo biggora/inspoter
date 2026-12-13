@@ -94,7 +94,12 @@
       "allowInsecureTlsHint": "For apps on your network with their own certificate. The certificate is not verified.",
       "saveButton": "Save",
       "savingLabel": "Saving…",
-      "cancelButton": "Cancel"
+      "cancelButton": "Cancel",
+      "originChangeWarning": "This address points to a different host. Enter the API key or password again, and any proxy password or token, before saving.",
+      "errors": {
+        "APP_SECRET_REQUIRED": "Enter this again: the address now points to a different host.",
+        "APP_CONNECTION_CHANGED": "Someone else changed this connection. Close the dialog, reopen it and try again."
+      }
     }
   },
   "apps": {

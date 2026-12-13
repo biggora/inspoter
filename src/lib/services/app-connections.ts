@@ -68,6 +68,28 @@ export class AppConnectionSecretError extends Error {
   }
 }
 
+/** The address moved to another origin without re-entering a stored secret. */
+export class AppConnectionSecretReentryError extends Error {
+  readonly code = "APP_SECRET_REQUIRED" as const;
+  readonly field: SecretField | ProxyField;
+  constructor(field: SecretField | ProxyField) {
+    super(
+      "Moving a connection to another host requires entering its credentials again.",
+    );
+    this.name = "AppConnectionSecretReentryError";
+    this.field = field;
+  }
+}
+
+/** The row was changed by someone else between the read and the write. */
+export class AppConnectionChangedError extends Error {
+  readonly code = "APP_CONNECTION_CHANGED" as const;
+  constructor() {
+    super("The connection was changed by someone else. Reload and try again.");
+    this.name = "AppConnectionChangedError";
+  }
+}
+
 export interface AppConnectionSummary {
   id: string;
   app: AppIntegration;
@@ -99,6 +121,14 @@ export interface AppConnectionTestResult {
   /** False when only the address was shown to answer. */
   authVerified: boolean;
   connection: AppConnectionSummary;
+}
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
 }
 
 function readSecret(row: AppConnection): ConnectionSecret {
@@ -225,9 +255,31 @@ export async function update(
   });
   if (!existing) throw new AppConnectionNotFoundError();
 
+  // The stored secret belongs to the old host. Pointing it at another origin
+  // would let any member read it off a server of their own, so every stored
+  // secret value has to come again (or be cleared) in the same request. The
+  // dialog always sends baseUrl, so presence alone proves nothing.
+  const originChanged =
+    input.baseUrl !== undefined &&
+    originOf(input.baseUrl) !== originOf(existing.baseUrl);
+  if (originChanged) {
+    const stored = readSecret(existing);
+    for (const field of [
+      "apiKey",
+      "password",
+      "proxyPassword",
+      "proxyToken",
+    ] as const) {
+      if (stored[field] && input[field] === undefined) {
+        throw new AppConnectionSecretReentryError(field);
+      }
+    }
+  }
+
   // A field left out keeps its stored value, an empty string clears it, a
   // non-empty one replaces it.
   const patchesSecret =
+    originChanged ||
     input.apiKey !== undefined ||
     input.username !== undefined ||
     input.password !== undefined ||
@@ -251,8 +303,10 @@ export async function update(
   }
 
   const sealed = secret ? sealSecret(secret) : null;
-  const row = await db.appConnection.update({
-    where: { id },
+  // The origin rule above was decided on `existing`: write only if nothing else
+  // moved the row since.
+  const { count } = await db.appConnection.updateMany({
+    where: { id, workspaceId, updatedAt: existing.updatedAt },
     data: {
       ...(input.label !== undefined ? { label: input.label } : {}),
       ...(input.baseUrl !== undefined ? { baseUrl: input.baseUrl } : {}),
@@ -278,7 +332,16 @@ export async function update(
         : {}),
     },
   });
+  if (count === 0) {
+    const still = await db.appConnection.findFirst({
+      where: { id, workspaceId },
+    });
+    if (!still) throw new AppConnectionNotFoundError();
+    throw new AppConnectionChangedError();
+  }
   invalidateConnection(id);
+  const row = await db.appConnection.findFirst({ where: { id, workspaceId } });
+  if (!row) throw new AppConnectionNotFoundError();
   return summarize(row);
 }
 
