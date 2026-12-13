@@ -105,8 +105,14 @@ function isWorkspaceSlugConflict(error: unknown): boolean {
     return false;
   }
   const target = error.meta?.target;
+  // @prisma/adapter-pg 7.10+ reports the violated index here, not `target`.
+  const driverIndex = (
+    error.meta?.driverAdapterError as
+      { cause?: { constraint?: { index?: unknown } } } | undefined
+  )?.cause?.constraint?.index;
   return (
     target === "Workspace_slug_key" ||
+    driverIndex === "Workspace_slug_key" ||
     (Array.isArray(target) && target.length === 1 && target[0] === "slug") ||
     (error.meta?.modelName === "Workspace" && error.message.includes("`slug`"))
   );

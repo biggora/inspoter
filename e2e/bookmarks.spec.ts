@@ -66,6 +66,9 @@ function categoryHeadingNames(page: Page) {
 // unchanged) is the deterministic way to assert on the eventual, real
 // user-observable outcome without coupling the test to an exact delay.
 async function keyboardReorderRight(page: Page, handle: Locator) {
+  // Base UI 1.9 restores focus to a dialog trigger ~100 ms after it closes;
+  // wait for the unmount so that cannot steal focus from the handle.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const attempts = 8;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const responsePromise = page
@@ -82,6 +85,7 @@ async function keyboardReorderRight(page: Page, handle: Locator) {
       .catch(() => null);
 
     await handle.focus();
+    await expect(handle).toBeFocused();
     await page.keyboard.press("Space");
     // Give the deferred `setTimeout(fn)` (0ms) listener-attachment (above)
     // a real head start before sending the direction key — empirically,
@@ -370,7 +374,7 @@ test("AC-BM-009: editing a bookmark persists name/url/category changes", async (
   );
   await expect(editedArticle).toBeVisible();
   await expect(
-    editedArticle.getByRole("link", { name: editedName, exact: true }),
+    editedArticle.getByRole("link", { name: editedName }),
   ).toHaveAttribute("href", editedUrl);
   await expect(
     categorySection(page, sourceCategory).getByRole("article", {
@@ -478,7 +482,7 @@ test("AC-BM-013: activating a bookmark opens its same-origin URL in a new tab", 
 
   const popupPromise = page.waitForEvent("popup");
   await bookmarkArticle(page, bookmarkName)
-    .getByRole("link", { name: bookmarkName, exact: true })
+    .getByRole("link", { name: bookmarkName })
     .click();
   const popup = await popupPromise;
 

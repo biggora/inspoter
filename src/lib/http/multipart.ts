@@ -83,7 +83,9 @@ export async function readMultipart(
       stream.on("end", () => {
         files.push({
           fieldName,
-          filename: info.filename,
+          // busboy 1.5.5 types filename as undefined for octet-stream parts
+          // without a filename; consumers already fall back on empty names.
+          filename: info.filename ?? "",
           contentType: info.mimeType,
           data: Buffer.concat(chunks),
         });

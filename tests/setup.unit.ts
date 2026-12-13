@@ -64,3 +64,8 @@ vi.mock("next-intl/server", () => ({
   getLocale: async () => "ru",
   getTranslations: async () => (key: string) => key,
 }));
+
+// prosemirror-view 1.44 calls Selection.modify on mouse selection; jsdom lacks it.
+if (typeof Selection !== "undefined" && !Selection.prototype.modify) {
+  Selection.prototype.modify = function () {};
+}

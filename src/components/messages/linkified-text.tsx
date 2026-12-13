@@ -1,10 +1,11 @@
 import Link from "next/link";
-import LinkifyIt from "linkify-it";
+import { LinkifyIt } from "linkify-it";
 
 // Message text is sender-supplied, so only http(s) matches become links, and
 // they open in a new tab with rel="noopener noreferrer" like embed links do.
 
-const linkify = new LinkifyIt();
+// linkify-it 6 turned fuzzy (scheme-less) links off by default; v5 had them on.
+const linkify = new LinkifyIt({ fuzzyLink: true });
 
 export function LinkifiedText({ text }: { text: string }) {
   const parts = [];

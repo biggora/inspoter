@@ -1,4 +1,4 @@
-import { NodeSelection, Selection } from "@tiptap/pm/state";
+import { Selection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 
 import {
@@ -111,13 +111,23 @@ export async function insertNoteImages(
     chain.run();
     at = undefined;
 
-    // An image inserted as the last block is left node-selected, so typing or
-    // the next image would replace it. Move the caret into the paragraph
-    // StarterKit keeps after a trailing block (its trailing node) — no
-    // paragraph is added here, a second empty one would be saved as "&nbsp;".
-    const { selection, doc, tr } = editor.state;
-    if (selection instanceof NodeSelection) {
-      const after = Selection.near(doc.resolve(selection.to), 1);
+    // Leave the caret after the image. Depending on the TipTap version an
+    // image inserted as the last block is left node-selected (typing or the next
+    // image would replace it) or the caret stays before it (typing would land
+    // above it). Move it into the paragraph StarterKit keeps after a trailing
+    // block (its trailing node) — no paragraph is added here, a second empty one
+    // would be saved as "&nbsp;".
+    const { doc, tr } = editor.state;
+    let imageEnd: number | undefined;
+    doc.descendants((child, pos) => {
+      if (imageEnd !== undefined) return false;
+      if (child.type.name === "image" && child.attrs.src === url) {
+        imageEnd = pos + child.nodeSize;
+      }
+      return false;
+    });
+    if (imageEnd !== undefined) {
+      const after = Selection.near(doc.resolve(imageEnd), 1);
       editor.view.dispatch(tr.setSelection(after));
     }
   }

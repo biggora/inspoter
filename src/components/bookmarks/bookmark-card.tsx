@@ -69,7 +69,6 @@ export function BookmarkCard({
         href={bookmark.url}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={bookmark.name}
         className="flex min-h-[var(--control-sm)] min-w-0 flex-1 items-start gap-3 no-underline"
       >
         <BookmarkIcon
