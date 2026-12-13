@@ -108,7 +108,8 @@
    matches because the app does not set that attribute.
    v7 has no ".fc" root and obfuscates its class names, so rules can only
    target the variables plus the stable classes the app passes in
-   (className / slotLaneClass / event className in calendar-grid.tsx). */
+   (className / slotLaneClass / columnEventTitleClass / columnMoreLinkClass /
+   event className in calendar-grid.tsx). */
 .calendar-surface {
   --fc-classic-background: var(--card);
   --fc-classic-foreground: var(--foreground);
@@ -127,6 +128,21 @@
 }
 .calendar-surface .calendar-fc {
   font-size: 0.8125rem;
+}
+/* The theme keeps timed-event titles on one line and clips them; wrap instead,
+   so a chip squeezed by overlapping events still shows as much title as fits.
+   Below sm the week columns are ~40px wide, where wrapping only stacks single
+   letters, so the theme's clipping stays and the "+N more" popover is the way
+   in. A column that collapsed events behind a "+N more" link draws that link
+   over the right edge of its chips; keep the title clear of it. */
+@media (min-width: 640px) {
+  .calendar-surface .calendar-event-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .calendar-surface [role="list"]:has(.calendar-more-link) .calendar-event-title {
+    padding-inline-end: 1.5rem;
+  }
 }
 .calendar-surface .calendar-reminder-event {
   border: 1px dashed var(--warning-border);

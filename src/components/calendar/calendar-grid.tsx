@@ -30,6 +30,11 @@ const COLORS: Record<string, string> = {
   SLATE: "#475569",
 };
 
+// The week grid has seven narrow columns, so overlapping timed events would
+// stack into unreadable slivers. Show one chip and fold the rest into the
+// built-in "+N more" popover; the day view is wide enough to stack freely.
+const WEEK_VIEW_OPTIONS = { timeGridWeek: { eventMaxStack: 1 } };
+
 export interface CalendarMoveRequest {
   event: CalendarEventOccurrenceDto;
   startAt: string;
@@ -187,6 +192,8 @@ export function CalendarGrid({
         ]}
         className="calendar-fc"
         slotLaneClass="calendar-slot-lane"
+        columnEventTitleClass="calendar-event-title"
+        columnMoreLinkClass="calendar-more-link"
         initialView={view}
         initialDate={initialDate}
         headerToolbar={false}
@@ -200,6 +207,7 @@ export function CalendarGrid({
         editable
         eventResizableFromStart
         dayMaxEvents={4}
+        views={WEEK_VIEW_OPTIONS}
         events={calendarEvents}
         datesSet={(info) => {
           setTitle(info.view.title);
