@@ -54,6 +54,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   revoke: "actionRevoke",
   rotate: "actionRotate",
   request: "actionRequest",
+  tool_call: "actionToolCall",
 };
 
 const ENTITY_TYPE_LABEL_KEYS: Record<string, string> = {
@@ -88,6 +89,7 @@ const ENTITY_TYPE_LABEL_KEYS: Record<string, string> = {
   server_agent_token: "entityServerAgentToken",
   backup: "entityBackup",
   app_connection: "entityAppConnection",
+  mcp_server: "entityMcpServer",
 };
 
 const SORT_LABEL_KEYS: Record<string, string> = {

@@ -168,6 +168,8 @@
   "runErrorTitle": "Kļūda",
   "runAppsTitle": "Lietotnes, kas šai izpildei bija pieejamas",
   "runAppsDescription": "Fiksēts izpildes izveides brīdī. Vēlākas savienojuma izmaiņas nepaplašina šīs izpildes tiesības.",
+  "runMcpTitle": "Ārējie MCP serveri",
+  "injectionWarning": "Šis aģents lasa citu rakstītu tekstu (pastu, ziņojumus, brīdinājumus vai žurnālus) un var arī veikt izmaiņas ārējās lietotnēs. Speciāli sagatavots ziņojums varētu mēģināt pamudināt to uz nevēlamu izmaiņu. Piešķiriet abus, tikai ja tas patiešām nepieciešams.",
   "runPendingHint": "Gaida, kad plānotājs paņems šo izpildi.",
   "schedulesTitle": "Grafiki",
   "schedulesDescription": "Grafiks ievieto izpildi rindā tam noteiktajā laikā. Izlaists gadījums netiek panākts — nākamā izpilde ir nākamā paredzētā.",

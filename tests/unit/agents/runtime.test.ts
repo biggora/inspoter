@@ -23,34 +23,44 @@ vi.mock("@/lib/config/env", () => ({
 // vi.hoisted so the doubles exist before the hoisted vi.mock factories run,
 // and so each keeps its own argument types — a `(...args: unknown[])` shim
 // would erase them and leave `mock.calls` untyped.
-const { chat, invoke, resolveIntegrationToolset, runsService } = vi.hoisted(
-  () => ({
-    chat: vi.fn<(...args: unknown[]) => unknown>(),
-    resolveIntegrationToolset:
-      vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
-    invoke: vi.fn<(args: unknown, ctx: unknown) => unknown>(),
-    runsService: {
-      loadRunState: vi.fn<(claim: unknown) => unknown>(),
-      renewAgentRunLease: vi.fn<(claim: unknown) => Promise<boolean>>(),
-      isCancelRequested: vi.fn<(claim: unknown) => Promise<boolean>>(),
-      appendStep: vi.fn<
-        (
-          claim: unknown,
-          step: {
-            index: number;
-            kind: string;
-            isError?: boolean;
-            resultText?: string | null;
-          },
-        ) => Promise<void>
-      >(),
-      completeRun: vi.fn<(claim: unknown, outcome: unknown) => Promise<void>>(),
-      failRun: vi.fn<(claim: unknown, error: unknown) => Promise<void>>(),
-      markCancelled: vi.fn<(claim: unknown) => Promise<void>>(),
-      emitRunReport: vi.fn<(claim: unknown) => Promise<void>>(),
-    },
-  }),
-);
+const {
+  chat,
+  invoke,
+  resolveIntegrationToolset,
+  resolveMcpToolset,
+  dispose,
+  runsService,
+} = vi.hoisted(() => ({
+  resolveMcpToolset: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  dispose: vi.fn<() => Promise<void>>(),
+  chat: vi.fn<(...args: unknown[]) => unknown>(),
+  resolveIntegrationToolset:
+    vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
+  invoke: vi.fn<(args: unknown, ctx: unknown) => unknown>(),
+  runsService: {
+    loadRunState: vi.fn<(claim: unknown) => unknown>(),
+    renewAgentRunLease: vi.fn<(claim: unknown) => Promise<boolean>>(),
+    isCancelRequested: vi.fn<(claim: unknown) => Promise<boolean>>(),
+    appendStep: vi.fn<
+      (
+        claim: unknown,
+        step: {
+          index: number;
+          kind: string;
+          isError?: boolean;
+          toolName?: string;
+          toolScope?: string;
+          argsJson?: unknown;
+          resultText?: string | null;
+        },
+      ) => Promise<void>
+    >(),
+    completeRun: vi.fn<(claim: unknown, outcome: unknown) => Promise<void>>(),
+    failRun: vi.fn<(claim: unknown, error: unknown) => Promise<void>>(),
+    markCancelled: vi.fn<(claim: unknown) => Promise<void>>(),
+    emitRunReport: vi.fn<(claim: unknown) => Promise<void>>(),
+  },
+}));
 
 const finalizeExecutiveBriefGenerationForRun = vi.hoisted(() =>
   vi.fn<
@@ -66,6 +76,10 @@ vi.mock("@/lib/services/llm", () => ({ chat }));
 
 vi.mock("@/lib/agents/integrations/resolve", () => ({
   resolveIntegrationToolset,
+}));
+
+vi.mock("@/lib/agents/integrations/mcp/resolve", () => ({
+  resolveMcpToolset,
 }));
 
 vi.mock("@/lib/services/executive-briefs", () => ({
@@ -165,6 +179,8 @@ beforeEach(() => {
   finalizeExecutiveBriefGenerationForRun.mockResolvedValue(undefined);
   runsService.loadRunState.mockResolvedValue(state());
   resolveIntegrationToolset.mockResolvedValue([]);
+  dispose.mockResolvedValue(undefined);
+  resolveMcpToolset.mockResolvedValue({ bindings: [], dispose });
   runsService.renewAgentRunLease.mockResolvedValue(true);
   runsService.isCancelRequested.mockResolvedValue(false);
 });
@@ -525,6 +541,141 @@ describe("executeAgentRun", () => {
       expect(read).toHaveBeenCalledTimes(1);
       // Two model steps, no extra renewal for the read.
       expect(runsService.renewAgentRunLease).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("external MCP tools", () => {
+    const mcpTool = (readOnly: boolean, toolInvoke: typeof invoke) => ({
+      name: "dn__create",
+      scope: readOnly ? "apps:read" : "apps:write",
+      readOnly,
+      definition: {
+        name: "dn__create",
+        description: "d",
+        inputSchema: { type: "object" },
+      },
+      invoke: toolInvoke,
+    });
+    const callTurn = (args = "{}") =>
+      answer({
+        stopReason: "tool_calls",
+        toolCalls: [{ id: "c1", name: "dn__create", arguments: args }],
+      });
+
+    it("closes the sessions exactly once when the run succeeds", async () => {
+      chat.mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+      await executeAgentRun(CLAIM);
+      expect(resolveMcpToolset).toHaveBeenCalledTimes(1);
+      expect(dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes them when the lease is lost", async () => {
+      runsService.renewAgentRunLease.mockResolvedValue(false);
+      await expect(executeAgentRun(CLAIM)).rejects.toThrow("lease lost");
+      expect(dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes them when something unexpected throws", async () => {
+      chat.mockRejectedValueOnce(new Error("boom"));
+      await expect(executeAgentRun(CLAIM)).rejects.toThrow("boom");
+      expect(dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not filtered by a skill's tool list", async () => {
+      resolveMcpToolset.mockResolvedValue({
+        bindings: [
+          mcpTool(
+            true,
+            vi.fn(async () => textResult("{}")),
+          ),
+        ],
+        dispose,
+      });
+      runsService.loadRunState.mockResolvedValue(
+        state({
+          skills: [
+            {
+              name: "Focus",
+              description: "d",
+              instructions: "i",
+              toolNames: ["logs_search"],
+            },
+          ],
+        }),
+      );
+      chat.mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+      await executeAgentRun(CLAIM);
+      const request = chat.mock.calls[0][2] as LlmChatRequest;
+      expect(request.tools?.map((t) => t.name)).toEqual([
+        "logs_search",
+        "dn__create",
+      ]);
+    });
+
+    it("renews the lease before a write binding's invoke", async () => {
+      const order: string[] = [];
+      const write = vi.fn(async () => {
+        order.push("invoke");
+        return textResult("{}");
+      });
+      runsService.renewAgentRunLease.mockImplementation(async () => {
+        order.push("renew");
+        return true;
+      });
+      resolveMcpToolset.mockResolvedValue({
+        bindings: [mcpTool(false, write)],
+        dispose,
+      });
+      chat
+        .mockResolvedValueOnce(callTurn())
+        .mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+      await executeAgentRun(CLAIM);
+      expect(order).toEqual(["renew", "renew", "invoke", "renew"]);
+    });
+
+    it.each([
+      ["a NUL in a string", '{"title":"a\\u0000"}'],
+      ["a NUL in a key", '{"a\\u0000":1}'],
+      ["a lone surrogate, nested", '{"x":[{"y":"\\ud800"}]}'],
+    ])("never lets %s reach invoke", async (_label, args) => {
+      const write = vi.fn(async () => textResult("{}"));
+      resolveMcpToolset.mockResolvedValue({
+        bindings: [mcpTool(false, write)],
+        dispose,
+      });
+      chat
+        .mockResolvedValueOnce(callTurn(args))
+        .mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+
+      const outcome = await executeAgentRun(CLAIM);
+
+      expect(outcome.status).toBe("SUCCEEDED");
+      expect(write).not.toHaveBeenCalled();
+      // The bad call is recorded as the runtime's own record: no scope, and
+      // none of the arguments echoed back.
+      const step = toolCallStep();
+      expect(step).toMatchObject({ toolName: "dn__create", isError: true });
+      expect(step.toolScope).toBeUndefined();
+      expect(step.argsJson).toBeUndefined();
+      expect(step.resultText).toContain("cannot be stored");
+      expect(step.resultText).not.toMatch(/[\u0000\ud800]/);
+      // A bad call does not renew the lease: only the two model steps did.
+      expect(runsService.renewAgentRunLease).toHaveBeenCalledTimes(2);
+    });
+
+    it("scrubs a NUL in the tool name the model chose", async () => {
+      chat
+        .mockResolvedValueOnce(
+          answer({
+            stopReason: "tool_calls",
+            toolCalls: [{ id: "c1", name: "no\u0000pe", arguments: "{}" }],
+          }),
+        )
+        .mockResolvedValueOnce(answer({ text: "Done.", stopReason: "stop" }));
+      await executeAgentRun(CLAIM);
+      const step = toolCallStep();
+      expect(step).toMatchObject({ toolName: "no\uFFFDpe" });
+      expect(step.resultText).not.toContain("\u0000");
     });
   });
 

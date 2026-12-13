@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { PageBody } from "@/components/shell/page-body";
 import { PageHeader } from "@/components/shell/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,6 +34,15 @@ import {
 import { AgentScopesField } from "./agent-scopes-field";
 import { AgentSchedulesCard } from "./agent-schedules-card";
 import { RunDialog } from "./run-dialog";
+
+// Read scopes whose content other people or systems write: mail and chat
+// messages, webhook-ingested alerts, and logs.
+const OUTSIDER_TEXT_SCOPES: readonly AgentScope[] = [
+  "mail:read",
+  "messages:read",
+  "alerts:read",
+  "logs:read",
+];
 
 interface AgentDetailViewProps {
   agent: AgentDetail;
@@ -67,6 +77,22 @@ export function AgentDetailView({
     agent.skills.map((skill) => skill.id),
   );
   const [savingSkills, setSavingSkills] = useState(false);
+
+  // Plan 7.3: text written by outsiders plus an outward write path is the
+  // prompt-injection shape. Warn only; the operator may want both.
+  const readsOutsiderText = scopes.some((scope) =>
+    OUTSIDER_TEXT_SCOPES.includes(scope),
+  );
+  const canWriteExternally =
+    scopes.includes("apps:write") &&
+    (appConnections.some(
+      (item) =>
+        appConnectionIds.includes(item.id) && item.agentAccess === "WRITE",
+    ) ||
+      mcpServers.some(
+        (item) =>
+          mcpServerIds.includes(item.id) && item.agentAccess === "WRITE",
+      ));
 
   const skillsById = new Map(skills.map((skill) => [skill.id, skill]));
   const available = skills.filter((skill) => !attached.includes(skill.id));
@@ -185,6 +211,11 @@ export function AgentDetailView({
                   disabled={savingScopes}
                 />
               )}
+              {readsOutsiderText && canWriteExternally ? (
+                <Alert variant="warning">
+                  <AlertDescription>{t("injectionWarning")}</AlertDescription>
+                </Alert>
+              ) : null}
               <div>
                 <Button
                   type="button"

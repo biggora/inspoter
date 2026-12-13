@@ -61,6 +61,55 @@ function parseResult(text: string | null): Record<string, unknown> | null {
   }
 }
 
+/** A stored write step with its result read back. */
+export interface EarlierWrite {
+  step: {
+    toolName: string | null;
+    toolScope: string | null;
+    argsJson: unknown;
+  };
+  /**
+   * The stored result as an object. A result that cannot be read (truncated)
+   * reads as `{ posted: true, error: "UNREADABLE_RESULT" }`: fail closed.
+   */
+  body: Record<string, unknown>;
+}
+
+/**
+ * The write steps already stored for this run, over every tool that writes
+ * (the app tools and external MCP tools share one scope, `apps:write`, and so
+ * one journal and one cap). Retries keep the steps, so both survive a retried
+ * run. Fail closed: a write step whose stored result cannot be read (it was
+ * truncated) may have posted, so it counts and blocks a repeat. The
+ * runtime's own "bad call" records have no scope and are not selected.
+ */
+export async function loadEarlierWrites(ctx: {
+  workspaceId: string;
+  runId: string;
+}): Promise<EarlierWrite[]> {
+  const steps = await db.agentRunStep.findMany({
+    where: {
+      workspaceId: ctx.workspaceId,
+      runId: ctx.runId,
+      kind: "TOOL_CALL",
+      toolScope: "apps:write",
+    },
+    select: {
+      toolName: true,
+      toolScope: true,
+      argsJson: true,
+      resultText: true,
+    },
+  });
+  return steps.map((step) => ({
+    step,
+    body: parseResult(step.resultText) ?? {
+      posted: true,
+      error: "UNREADABLE_RESULT",
+    },
+  }));
+}
+
 function result(
   body: Record<string, unknown> & { posted: boolean },
   ok: boolean,
@@ -122,41 +171,13 @@ export function writeTool<Shape extends z.ZodRawShape>(options: {
           const { connectionId, ...rest } = args;
           const key = keyOf(args);
 
-          // Earlier write steps of this run, of every write tool. Retries keep
-          // them, so the journal and the cap survive a retried run.
-          const { APP_WRITE_TOOL_NAMES } =
-            await import("@/lib/agents/integrations/catalog");
-          const steps = await db.agentRunStep.findMany({
-            where: {
-              workspaceId: ctx.workspaceId,
-              runId: ctx.runId,
-              kind: "TOOL_CALL",
-              toolName: { in: [...APP_WRITE_TOOL_NAMES] },
-            },
-            select: {
-              toolName: true,
-              toolScope: true,
-              argsJson: true,
-              resultText: true,
-            },
-          });
-          // Fail closed: a write step whose stored result cannot be read (it
-          // was truncated) may have posted, so it counts and blocks a repeat.
-          // Steps with no scope are the runtime's own "bad call" records.
-          const earlier = steps.map((step) => ({
-            step,
-            body:
-              parseResult(step.resultText) ??
-              (step.toolScope === "apps:write"
-                ? { posted: true, error: "UNREADABLE_RESULT" }
-                : null),
-          }));
+          const earlier = await loadEarlierWrites(ctx);
 
           // 2. Journal: the same write already made in this run.
           let done: Record<string, unknown> | null = null;
           let uncertain: Record<string, unknown> | null = null;
           for (const { step, body } of earlier) {
-            if (step.toolName !== name || body?.posted !== true) continue;
+            if (step.toolName !== name || body.posted !== true) continue;
             const before = schema.safeParse(step.argsJson);
             if (!before.success || keyOf(before.data as Parsed) !== key) {
               continue;
@@ -181,7 +202,7 @@ export function writeTool<Shape extends z.ZodRawShape>(options: {
 
           // 3. Cap.
           const postedCount = earlier.filter(
-            ({ body }) => body?.posted === true,
+            ({ body }) => body.posted === true,
           ).length;
           if (postedCount >= APP_WRITE_CALLS_PER_RUN) {
             return errorResult({ error: "WRITE_LIMIT_REACHED", posted: false });

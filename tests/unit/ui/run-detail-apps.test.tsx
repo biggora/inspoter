@@ -9,7 +9,10 @@ import type { AgentRunDetail } from "@/lib/services/agent-runs";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-function makeRun(integrations: AgentRunDetail["integrations"]): AgentRunDetail {
+function makeRun(
+  integrations: AgentRunDetail["integrations"],
+  mcp: AgentRunDetail["mcp"] = [],
+): AgentRunDetail {
   return {
     id: "run-1",
     agentName: "Helper",
@@ -23,12 +26,16 @@ function makeRun(integrations: AgentRunDetail["integrations"]): AgentRunDetail {
     steps: [],
     scopes: [],
     integrations,
+    mcp,
   } as unknown as AgentRunDetail;
 }
 
-function renderRun(integrations: AgentRunDetail["integrations"]) {
+function renderRun(
+  integrations: AgentRunDetail["integrations"],
+  mcp: AgentRunDetail["mcp"] = [],
+) {
   return renderWithIntl(
-    <RunDetailView run={makeRun(integrations)} backHref="/agents/runs" />,
+    <RunDetailView run={makeRun(integrations, mcp)} backHref="/agents/runs" />,
   );
 }
 
@@ -49,6 +56,49 @@ describe("run detail: apps this run could use", () => {
     expect(row).not.toBeNull();
     expect(within(row!).getByText("(Seerr)")).toBeInTheDocument();
     expect(within(row!).getByText("Read and write")).toBeInTheDocument();
+  });
+
+  it("lists external MCP servers with their tools and access", () => {
+    renderRun(
+      [],
+      [
+        {
+          serverId: "s1",
+          label: "DueNoted",
+          access: "READ",
+          tools: [
+            { exposedName: "duenoted__list_tasks", access: "READ" },
+            { exposedName: "duenoted__add_task", access: "WRITE" },
+          ],
+        },
+      ],
+    );
+    expect(screen.getByText("External MCP servers")).toBeInTheDocument();
+    const header = screen.getByText("DueNoted").parentElement;
+    expect(within(header!).getByText("Read")).toBeInTheDocument();
+    const read = screen.getByText("duenoted__list_tasks").closest("li");
+    expect(within(read!).getByText("Read")).toBeInTheDocument();
+    const write = screen.getByText("duenoted__add_task").closest("li");
+    expect(within(write!).getByText("Write")).toBeInTheDocument();
+  });
+
+  it("shows apps and MCP servers together", () => {
+    renderRun(
+      [{ id: "c1", app: "SEERR", label: "Test Seerr", access: "READ" }],
+      [{ serverId: "s1", label: "DueNoted", access: "READ", tools: [] }],
+    );
+    expect(screen.getByText("Apps this run could use")).toBeInTheDocument();
+    expect(screen.getByText("Test Seerr")).toBeInTheDocument();
+    expect(screen.getByText("External MCP servers")).toBeInTheDocument();
+    expect(screen.getByText("DueNoted")).toBeInTheDocument();
+  });
+
+  it("is hidden when both lists are empty", () => {
+    renderRun([], []);
+    expect(screen.queryByText("External MCP servers")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Apps this run could use"),
+    ).not.toBeInTheDocument();
   });
 
   it("sorts rows by label", () => {

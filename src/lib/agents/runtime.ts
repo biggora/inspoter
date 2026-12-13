@@ -12,6 +12,7 @@ import {
   renewAgentRunLease,
   AgentRunLeaseLostError,
   saveRunRagSnapshot,
+  type AgentRunExecutionState,
   type ClaimedAgentRun,
 } from "@/lib/services/agent-runs";
 import { buildChatHistory } from "@/lib/agents/chat-context";
@@ -19,6 +20,8 @@ import { retrieveNoteContext } from "@/lib/services/note-rag";
 import { finalizeExecutiveBriefGenerationForRun } from "@/lib/services/executive-briefs";
 import { hasAgentScope } from "@/lib/agents/scopes";
 import { resolveIntegrationToolset } from "@/lib/agents/integrations/resolve";
+import { resolveMcpToolset } from "@/lib/agents/integrations/mcp/resolve";
+import { hasUnstorableText, scrubText } from "@/lib/agents/step-text";
 import { Prisma } from "@/generated/prisma/client";
 import {
   buildAgentMockTurns,
@@ -75,7 +78,21 @@ export async function executeAgentRun(
   claim: ClaimedAgentRun,
 ): Promise<AgentRunOutcome> {
   const state = await loadRunState(claim);
+  // The run's connections to external MCP servers are opened lazily and must
+  // be closed on every way out of the run, an exception included.
+  const mcp = await resolveMcpToolset(claim.workspaceId, state.integrations);
+  try {
+    return await runAgent(claim, state, mcp.bindings);
+  } finally {
+    await mcp.dispose();
+  }
+}
 
+async function runAgent(
+  claim: ClaimedAgentRun,
+  state: AgentRunExecutionState,
+  mcpTools: readonly AgentToolBinding[],
+): Promise<AgentRunOutcome> {
   const maxSteps = Math.min(state.maxSteps, env.AGENT_RUN_MAX_STEPS_CEILING);
   const maxTokens = Math.min(state.maxTokens, env.AGENT_RUN_MAX_TOKENS_CEILING);
   const timeoutSeconds = Math.min(
@@ -95,6 +112,8 @@ export async function executeAgentRun(
   const toolset = [
     ...buildAgentToolset(state.scopes, allowNames),
     ...integrationTools,
+    // Not filtered by a skill's list: see resolveMcpToolset.
+    ...mcpTools,
   ];
   const toolsByName = new Map<string, AgentToolBinding>(
     toolset.map((tool) => [tool.name, tool]),
@@ -315,16 +334,24 @@ async function runToolCall(
 ): Promise<LlmMessage> {
   const startedAt = Date.now();
   const tool = toolsByName.get(call.name);
+  // The model chose this name; it is stored and echoed only after scrubbing.
+  const safeName = scrubText(call.name);
 
   let args: unknown;
   let failure: string | null = null;
   try {
     args = call.arguments.trim() ? JSON.parse(call.arguments) : {};
   } catch {
-    failure = `Arguments for ${call.name} are not valid JSON.`;
+    failure = `Arguments for ${safeName} are not valid JSON.`;
   }
   if (!tool && failure === null) {
-    failure = `No tool named ${call.name} is available to this agent.`;
+    failure = `No tool named ${safeName} is available to this agent.`;
+  }
+  // Text a step row cannot store (U+0000, a lone surrogate) must never reach a
+  // tool: the write could go out and then its journal step fail to insert, and a
+  // retried run would send it again. The arguments are not echoed back.
+  if (failure === null && hasUnstorableText(args)) {
+    failure = `Arguments for ${safeName} contain characters that cannot be stored (a NUL or invalid text). Send them again without those characters.`;
   }
 
   if (failure !== null || !tool) {
@@ -332,7 +359,7 @@ async function runToolCall(
     await appendStep(claim, {
       index,
       kind: "TOOL_CALL",
-      toolName: call.name,
+      toolName: safeName,
       resultText: text,
       isError: true,
       durationMs: Date.now() - startedAt,
@@ -340,8 +367,8 @@ async function runToolCall(
     return {
       role: "tool",
       toolCallId: call.id,
-      toolName: call.name,
-      content: frameToolResult(call.name, text),
+      toolName: safeName,
+      content: frameToolResult(safeName, text),
       isError: true,
     };
   }

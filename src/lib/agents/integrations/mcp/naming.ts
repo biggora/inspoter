@@ -105,7 +105,7 @@ export function withNameConflicts(
 
 // Same canonical form as management/snapshot.ts (sorted keys, undefined
 // dropped), with a plain code-unit order so the hash never depends on locale.
-function canonicalValue(value: unknown): unknown {
+export function canonicalValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalValue);
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(

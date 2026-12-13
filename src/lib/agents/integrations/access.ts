@@ -53,11 +53,41 @@ const snapshotAppSchema = z.object({
   access: z.enum(["READ", "WRITE"]),
 });
 
+const snapshotMcpToolSchema = z.object({
+  /** The name on the server. */
+  name: z.string().min(1),
+  /** The name the model sees: <prefix>__<name>. */
+  exposedName: z.string().min(1),
+  schemaHash: z.string().min(1),
+  access: z.enum(["READ", "WRITE"]),
+});
+
+const snapshotMcpServerSchema = z.object({
+  serverId: z.string().min(1),
+  label: z.string(),
+  prefix: z.string(),
+  access: z.enum(["READ", "WRITE"]),
+  tools: z.array(snapshotMcpToolSchema),
+});
+
+// `mcp` is optional: a row written before external servers existed has only
+// `apps` and must keep its app tools. Absent means no servers.
 export const integrationSnapshotSchema = z.object({
   apps: z.array(snapshotAppSchema),
+  mcp: z.array(snapshotMcpServerSchema).optional(),
 });
 
 export type IntegrationSnapshot = z.infer<typeof integrationSnapshotSchema>;
+export type McpSnapshotServer = z.infer<typeof snapshotMcpServerSchema>;
+export type McpSnapshotTool = z.infer<typeof snapshotMcpToolSchema>;
+
+/** Whether an access level covers a tool of the given class. */
+export function accessCoversTool(
+  access: IntegrationAccess,
+  toolAccess: "READ" | "WRITE",
+): boolean {
+  return toolAccess === "READ" ? access !== "NONE" : access === "WRITE";
+}
 
 /**
  * Reads AgentRun.snapshotIntegrations. Fails closed: the column default `{}`, a

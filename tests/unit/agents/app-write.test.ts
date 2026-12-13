@@ -557,13 +557,13 @@ describe("journal", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("an unreadable step without a tool scope (a runtime bad-call record) is ignored", async () => {
+  it("an unreadable step with other arguments is not a repeat, it only counts toward the cap", async () => {
     steps = [
       {
         toolName: "seerr_request_create",
-        toolScope: null,
-        argsJson: null,
-        resultText: "Arguments for seerr_request_create are not valid JSON.",
+        toolScope: "apps:write",
+        argsJson: { connectionId: "c-seerr", mediaType: "movie", tmdbId: 1 },
+        resultText: '{"outcome":"requested","pos',
       },
     ];
     const { body } = await call(MOVIE);
@@ -574,11 +574,12 @@ describe("journal", () => {
     await call(MOVIE);
     expect(findSteps).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
+        where: {
           workspaceId: "ws-1",
           runId: "run-1",
           kind: "TOOL_CALL",
-        }),
+          toolScope: "apps:write",
+        },
       }),
     );
   });
@@ -644,10 +645,10 @@ describe("cap", () => {
     expect(body.outcome).toBe("requested");
   });
 
-  it("asks the database for every write tool's steps", async () => {
+  it("queries every write step of the run (toolScope apps:write)", async () => {
     await call(MOVIE);
     const where = findSteps.mock.calls[0][0].where;
-    expect(where.toolName.in).toContain("seerr_request_create");
+    expect(where.toolScope).toBe("apps:write");
   });
 });
 

@@ -28,6 +28,7 @@
   "actionRevoke": "Atsaukt",
   "actionRotate": "Rotēt",
   "actionRequest": "Pieprasījums",
+  "actionToolCall": "Rīka izsaukums",
   "entityBookmark": "Grāmatzīme",
   "entityCategory": "Kategorija",
   "entityKanbanBoard": "Kanban dēlis",
@@ -67,5 +68,6 @@
   "emptyTitle": "Nav ierakstu",
   "emptyDescription": "Lietotāja darbības šeit tiks reģistrētas automātiski.",
   "emptyFilteredDescription": "Nav ierakstu, kas atbilst izvēlētajiem filtriem.",
-  "entityAppConnection": "Lietotnes savienojums"
+  "entityAppConnection": "Lietotnes savienojums",
+  "entityMcpServer": "MCP serveris"
 }

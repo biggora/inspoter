@@ -168,6 +168,8 @@
   "runErrorTitle": "Error",
   "runAppsTitle": "Apps this run could use",
   "runAppsDescription": "Captured when the run was created. Later changes to a connection don't widen what this run may do.",
+  "runMcpTitle": "External MCP servers",
+  "injectionWarning": "This agent reads text written by others (mail, messages, alerts or logs) and can also make changes in external apps. A crafted message could try to steer it into an unwanted change. Grant both only if you need to.",
   "runPendingHint": "Waiting for the scheduler to pick this run up.",
   "schedulesTitle": "Schedules",
   "schedulesDescription": "A schedule queues a run at its time. A missed occurrence is not caught up — the next run is the next one due.",
