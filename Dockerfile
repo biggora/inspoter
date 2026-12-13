@@ -1,12 +1,10 @@
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
-ENV COREPACK_HOME=/corepack
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
-RUN corepack enable \
-    && corepack prepare pnpm@11.28.2 --activate \
-    && chmod -R a+rX /corepack
+# Node 26 no longer ships Corepack, so pnpm comes from npm.
+RUN npm install --global pnpm@11.28.2
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -32,8 +30,7 @@ RUN DATABASE_URL="postgresql://build_user:build_password@127.0.0.1:3833/inspoter
 FROM base AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
-    HOSTNAME=0.0.0.0 \
-    COREPACK_ENABLE_NETWORK=0
+    HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules

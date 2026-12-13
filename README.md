@@ -25,10 +25,10 @@ Inspoter — self-hosted панель для управления доменам
 - Prisma 7 и PostgreSQL 18;
 - Vitest и Playwright;
 - Python 3.12 (Docker-агент сбора метрик, stdlib only);
-- Node.js 24.x и pnpm 11.28.2;
+- Node.js 26.x и pnpm 11.28.2;
 - Docker с Docker Compose для приведённых ниже команд запуска PostgreSQL и всего приложения.
 
-Версия pnpm закреплена в `package.json`. Для её установки через Corepack выполните `corepack enable`.
+Версия pnpm закреплена в `package.json`. В Node.js 26 Corepack больше не входит в поставку: установите его командой `npm install --global corepack@0.37.0`, затем выполните `corepack enable`.
 
 ## Запуск
 
