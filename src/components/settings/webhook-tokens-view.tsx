@@ -377,7 +377,7 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
       )}
 
       <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           {!createdToken ? (
             <>
               <DialogHeader>
@@ -454,7 +454,7 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
         open={scopesTarget !== null}
         onOpenChange={(open) => !open && setScopesTarget(null)}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {t("editScopesTitle", { name: scopesTarget?.name ?? "" })}
