@@ -4,7 +4,7 @@ Same capabilities as the MCP tools, over plain HTTP, for clients and scripts tha
 speak MCP. Same bearer token, same scopes, workspace taken from the token. Session cookies
 and `X-Inspoter-Workspace` play no part.
 
-This catalogue contains **76 paths and 115 operations**. It intentionally covers only the
+This catalogue contains **76 paths and 117 operations**. It intentionally covers only the
 public bearer API. The dashboard's session-only APIs are separate:
 
 - `/api/agents/**` — Agents, Skills, schedules, runs and conversations;
@@ -186,19 +186,37 @@ There is no dedicated pause route — `PATCH /services/{id}` with `{"isActive":f
 | PATCH                | `/api/v1/bookmarks/categories/{categoryId}` | body: `name`, `parentCategoryId`                                  |
 | GET                  | `/api/v1/bookmarks/favicon-suggest`         | query: `url` (required)                                           |
 
-## Assistant configuration — `agents:read`
+## Assistant configuration — `agents:read`, `agents:write`
 
-Token-only scope: never given to an in-app agent, read-only, and no secret, address, username
-or masked hint is ever returned. Writing is not available over REST; servers and connections
-are changed only in the dashboard.
+Token-only scopes, never given to an in-app agent. No secret, address, username or masked hint
+is ever returned. `agents:write` also requires `agents:read` and covers agents only: servers
+and connections are changed only in the dashboard.
 
-| Method | Path                             | Query / body                                                  |
-| ------ | -------------------------------- | ------------------------------------------------------------- |
-| GET    | `/api/v1/agents`                 | —                                                             |
-| GET    | `/api/v1/agents/{agentId}`       | instructions, limits and attached skills                      |
-| GET    | `/api/v1/mcp-servers`            | —                                                             |
-| GET    | `/api/v1/mcp-servers/{serverId}` | tool catalogue; tool descriptions are untrusted external text |
-| GET    | `/api/v1/app-connections`        | —                                                             |
+| Method | Path                             | Query / body                                                                                                                  |
+| ------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/agents`                 | —                                                                                                                             |
+| POST   | `/api/v1/agents`                 | `agents:write`; body: `name`, `instructions`, `description`, `scopes`, `maxSteps`, `maxTokens`, `timeoutSeconds`; answers 201 |
+| GET    | `/api/v1/agents/{agentId}`       | instructions, limits and attached skills                                                                                      |
+| PATCH  | `/api/v1/agents/{agentId}`       | `agents:write`; body: any of the create fields, plus `isActive: false` to pause; at least one field; answers 200              |
+| GET    | `/api/v1/mcp-servers`            | —                                                                                                                             |
+| GET    | `/api/v1/mcp-servers/{serverId}` | tool catalogue; tool descriptions are untrusted external text                                                                 |
+| GET    | `/api/v1/app-connections`        | —                                                                                                                             |
+
+Errors on the agent writes: `400 VALIDATION_FAILED`; `403` `AGENTS_READ_REQUIRED`,
+`AGENTS_WRITE_REQUIRED`, `AGENT_PROTECTED`, `AGENT_EXCEEDS_TOKEN`; `404` for an agent of another
+workspace; `409` `AGENT_SCHEDULED`, `AGENT_TOKEN_EDIT_UNREVIEWED`, `AGENT_CHANGED` (read again and
+retry once), `TOKEN_AGENT_LIMIT_REACHED` (20 created agents per token that still exist; rotating the
+token resets the count), `AGENT_NAME_CONFLICT`, `AGENT_LIMIT_REACHED`. The rules and the review flag
+are described in `mcp-tools.md` (Assistant configuration, `agents:write`). Example:
+
+```bash
+curl -X PATCH "$INSPOTER_URL/api/v1/agents/AGENT_ID" \
+  -H "Authorization: Bearer $INSPOTER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"description":"Nightly alert digest","isActive":false}'
+```
+
+Agent writes are the exception to "MCP tool calls are not journalled": they are journalled (without
+the instruction text) on both surfaces.
 
 ---
 

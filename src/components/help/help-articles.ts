@@ -94,8 +94,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     titleKey: "agentsTitle",
     cardDescriptionKey: "agentsCardDescription",
     // No incoming webhook: a run is started from the interface or by its own
-    // schedule. The management API is read-only (agents:read) and describes
-    // the assistant's setup; running agents has no /api/v1 twin.
+    // schedule. The management API reads the assistant's setup (agents:read)
+    // and creates and edits agents (agents:write); running agents has no
+    // /api/v1 twin. The example shows the read; the field list covers the write.
     managementApi: {
       endpoint: "GET /api/v1/agents",
       curl: `curl "http://your-host/api/v1/agents" \\

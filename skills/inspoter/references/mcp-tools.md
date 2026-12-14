@@ -1,6 +1,6 @@
 # MCP tool catalogue
 
-All 126 tools of `POST /api/mcp`, grouped by domain. `tools/list` shows only what the
+All 128 tools of `POST /api/mcp`, grouped by domain. `tools/list` shows only what the
 presenting token's scopes cover, so a tool you cannot see is a scope you were not granted.
 
 Conventions used below: `arg` required, `arg?` optional, `arg[]` an array, `arg|null` accepts
@@ -21,7 +21,7 @@ id. Read tools are annotated `readOnlyHint: true` to the client; the mutating on
 - [Notes](#notes) — `notes:read` (3), `notes:write` (4)
 - [Activity](#activity) — `activity:read` (1)
 - [Domains](#domains) — `domains:read` (2)
-- [Assistant configuration](#assistant-configuration) — `agents:read` (5)
+- [Assistant configuration](#assistant-configuration) — `agents:read` (5), `agents:write` (2)
 - [Shared value types](#shared-value-types)
 
 ---
@@ -356,11 +356,14 @@ Category nesting is capped at one level.
 
 ## Assistant configuration
 
-`agents:read` is a **token-only** scope: the in-app agent runtime never receives it, so these
-five tools exist only for a caller holding an API token. They read how the assistant is set up
-and change nothing. Nothing returned carries a secret, an address, a header name, a username or
-a masked hint, and nothing here contacts an external server. Creating or changing agents, MCP
-servers and app connections is done in the dashboard.
+`agents:read` and `agents:write` are **token-only** scopes: the in-app agent runtime never
+receives them, so these seven tools exist only for a caller holding an API token.
+
+### `agents:read`
+
+The five read tools change nothing. Nothing returned carries a secret, an address, a header
+name, a username or a masked hint, and nothing here contacts an external server. Creating or
+changing MCP servers and app connections is done in the dashboard.
 
 | Tool                   | Arguments  | Notes                                                                                                             |
 | ---------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -371,6 +374,40 @@ servers and app connections is done in the dashboard.
 | `app_connections_list` | —          | self-hosted app connections with label, state and how far agents may use them                                     |
 
 An id from another workspace is indistinguishable from a missing one and answers `404`.
+
+### `agents:write`
+
+Needs `agents:read` as well (`AGENTS_READ_REQUIRED` otherwise). Every rule is the same on REST.
+
+| Tool           | Arguments                                                                                                                                         | Notes                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `agent_create` | `name`, `instructions`, `description?`, `scopes[]?`, `maxSteps?`, `maxTokens?`, `timeoutSeconds?`                                                 | creates the agent within the token's own data scopes and flags it unreviewed; at most 20 per token that still exist |
+| `agent_update` | `agentId`, any of `name?`, `description?`, `instructions?`, `scopes[]?`, `maxSteps?`, `maxTokens?`, `timeoutSeconds?`, `isActive?` (only `false`) | at least one field; idempotent; changed `name` or `instructions` flag the agent unreviewed                          |
+
+Never writable through a token: `apps:*` and `management:*` scopes, targets (`appConnectionIds`,
+`mcpServerIds`), `reportOnCompletion`, `isActive: true` (resume), deleting, running and
+schedules. The system agent, its name and any agent holding `apps:*` or `management:*` are
+refused. An agent with an active schedule accepts only `description` and a pause.
+
+Refusals come back as a normal result with `isError: true` and a readable message; REST answers the same refusal with this code:
+
+| Code                                            | Meaning                                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `AGENTS_READ_REQUIRED`, `AGENTS_WRITE_REQUIRED` | the token lacks the other scope                                                                |
+| `AGENT_PROTECTED`                               | system agent, or an agent holding `apps:*` or `management:*`                                   |
+| `AGENT_EXCEEDS_TOKEN`                           | `scopes` beyond the token's own, or the agent holds scopes the token does not                  |
+| `AGENT_SCHEDULED`                               | the agent has an active schedule and the edit goes beyond `description` and a pause            |
+| `AGENT_TOKEN_EDIT_UNREVIEWED`                   | an earlier token edit is not reviewed and `scopes` would widen: ask the operator               |
+| `AGENT_CHANGED`                                 | changed meanwhile: `agent_get` and retry once                                                  |
+| `TOKEN_AGENT_LIMIT_REACHED`                     | 20 agents created by this token still exist; rotating the token resets the count               |
+| `AGENT_NAME_CONFLICT`, `AGENT_LIMIT_REACHED`    | name taken (the executive-brief agent's name is reserved) or the workspace is at its agent cap |
+
+**Review flag.** An agent created by a token, or whose `name` or `instructions` a token changed,
+is marked unreviewed: the operator sees a banner on the agent card and in chat with "Mark
+reviewed", and must confirm before widening its access, resuming it, or creating or enabling a
+schedule. Only a real instruction change saved from the dialog that showed the latest edit, or
+"Mark reviewed", clears it; a token cannot. Writes are journalled in Activity without the
+instruction text, and refusals are logged as warnings.
 
 ---
 
