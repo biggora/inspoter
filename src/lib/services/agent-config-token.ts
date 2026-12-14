@@ -423,6 +423,13 @@ export async function updateAgentAsToken(
     await runtime.afterGuardRead?.(attempt);
 
     const fields = changedFields(guard, input);
+    // Nothing differs: no write, so updatedAt stays, the review flag is not
+    // raised, and no journal row lets the token crowd out the agents it did edit.
+    if (fields.length === 0) {
+      return toAgentDetailView(
+        await agentsService.getAgent(writer.workspaceId, agentId),
+      );
+    }
     const promptChanged =
       fields.includes("name") || fields.includes("instructions");
     const agent = await agentsService.updateAgentIfUnchanged(

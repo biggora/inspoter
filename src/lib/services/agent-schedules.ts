@@ -10,7 +10,13 @@ import {
   readFlagState,
   type OperatorFlagActor,
 } from "@/lib/services/agents";
-import { createRun, type AgentRunRuntime } from "@/lib/services/agent-runs";
+import {
+  AgentInactiveError,
+  AgentRunNotFoundError,
+  createRun,
+  type AgentRunRuntime,
+} from "@/lib/services/agent-runs";
+import { logError } from "@/lib/services/logs";
 import {
   createScheduledExecutiveBriefGeneration,
   EXECUTIVE_BRIEF_DAILY_SCHEDULE_KEY,
@@ -24,6 +30,10 @@ import type {
 // Sole Prisma caller for AgentSchedule. A schedule owns nothing but its own
 // recurrence: firing one materializes an ordinary AgentRun, which the same
 // queue the manual button uses then executes.
+
+// Interactive transactions default to 5 s. Creating a run reads the agent, its
+// skills, connections and MCP servers before the insert, so it gets more room.
+const RUN_TRANSACTION_TIMEOUT_MS = 15_000;
 
 const DEFAULT_RUNTIME: AgentRunRuntime = {
   now: () => new Date(),
@@ -316,32 +326,59 @@ export async function materializeDueSchedules(
         if (createdGeneration) created += 1;
         continue;
       }
-      // The schedule and the agent are share-locked until the run exists, so
+      // The agent and the schedule are share-locked until the run exists, so
       // a disable or a pause that lands after the advance waits for the run
       // instead of racing it; one that committed first leaves nothing to run.
-      const run = await db.$transaction(async (tx) => {
-        const live = await tx.$queryRaw<{ id: string }[]>`
-          SELECT s."id" FROM "AgentSchedule" s
-          JOIN "Agent" a ON a."id" = s."agentId" AND a."workspaceId" = s."agentWorkspaceId"
-          WHERE s."id" = ${schedule.id} AND s."isActive" AND a."isActive"
-          FOR SHARE OF s, a`;
-        if (live.length === 0) return null;
-        return createRun(
-          schedule.workspaceId,
-          {
-            agentId: schedule.agentId,
-            trigger: "SCHEDULE",
-            scheduleId: schedule.id,
-            idempotencyKey: `sched:${schedule.id}:${occurrence.getTime()}`,
-            input: schedule.input,
-          },
-          runtime,
-        );
-      });
+      // The agent is locked first, the order agent delete and schedule enable
+      // use, so the two never wait on each other. The run is inserted through
+      // the same transaction: it commits with the locks or not at all.
+      const run = await db.$transaction(
+        async (tx) => {
+          const agent = await tx.$queryRaw<{ id: string }[]>`
+            SELECT a."id" FROM "Agent" a
+            WHERE a."id" = ${schedule.agentId}
+              AND a."workspaceId" = ${schedule.workspaceId} AND a."isActive"
+            FOR SHARE`;
+          if (agent.length === 0) return null;
+          const live = await tx.$queryRaw<{ id: string }[]>`
+            SELECT s."id" FROM "AgentSchedule" s
+            WHERE s."id" = ${schedule.id} AND s."isActive"
+            FOR SHARE`;
+          if (live.length === 0) return null;
+          return createRun(
+            schedule.workspaceId,
+            {
+              agentId: schedule.agentId,
+              trigger: "SCHEDULE",
+              scheduleId: schedule.id,
+              idempotencyKey: `sched:${schedule.id}:${occurrence.getTime()}`,
+              input: schedule.input,
+            },
+            runtime,
+            tx,
+          );
+        },
+        { timeout: RUN_TRANSACTION_TIMEOUT_MS },
+      );
       if (run) created += 1;
-    } catch {
+    } catch (error) {
       // A paused or deleted agent must not stop the sweep; the schedule has
-      // already moved on and the operator can see the agent is paused.
+      // already moved on and the operator can see the agent is paused. Anything
+      // else is a run that should have existed and does not.
+      if (
+        !(error instanceof AgentInactiveError) &&
+        !(error instanceof AgentRunNotFoundError)
+      ) {
+        logError(
+          schedule.workspaceId,
+          "agent-schedules",
+          "A scheduled run could not be created",
+          JSON.stringify({
+            scheduleId: schedule.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
     }
   }
 

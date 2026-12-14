@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { useRouter } from "@/i18n/navigation";
@@ -35,6 +35,7 @@ export interface TokenEditAck {
 export interface TokenPromptEditState {
   at: Date | string;
   pending: boolean;
+  tokenName?: string | null;
 }
 
 export type GuardedResult<T> =
@@ -60,15 +61,25 @@ export function tokenEditAt(at: Date | string): string {
  *   toasts, reloads and stops.
  * Any other error is rethrown for the caller to report. `stopped` means the
  * caller must not report success; `onStopped` lets a dialog close, because its
- * snapshot of the agent is stale.
+ * snapshot of the agent is stale. A dialog that stays open after a stop would
+ * acknowledge a date the operator never saw, so every caller that can sit
+ * above the page passes it.
+ *
+ * The confirmation names the edit date that will be sent, so the operator
+ * acknowledges what the dialog shows and not what a banner behind it shows.
  */
 export function useTokenEditGuard(
   edit: TokenPromptEditState | null | undefined,
   onStopped?: () => void,
 ) {
   const t = useTranslations("agents");
+  const format = useFormatter();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<{
+    at: string;
+    tokenName: string | null;
+  } | null>(null);
   const answer = useRef<((confirmed: boolean) => void) | null>(null);
 
   function settle(confirmed: boolean) {
@@ -78,9 +89,10 @@ export function useTokenEditGuard(
     resolve?.(confirmed);
   }
 
-  function ask(): Promise<boolean> {
+  function ask(at: string, tokenName: string | null): Promise<boolean> {
     return new Promise((resolve) => {
       answer.current = resolve;
+      setShown({ at, tokenName });
       setOpen(true);
     });
   }
@@ -103,7 +115,8 @@ export function useTokenEditGuard(
       if (!isUnreviewed(err)) throw err;
       if (shownAt === null) return stop(false);
     }
-    if (!(await ask())) return { status: "stopped" };
+    if (!(await ask(shownAt, edit?.tokenName ?? null)))
+      return { status: "stopped" };
     try {
       const value = await send({
         acknowledgeTokenEdit: true,
@@ -114,6 +127,13 @@ export function useTokenEditGuard(
       if (isUnreviewed(err)) return stop(true);
       throw err;
     }
+  }
+
+  function formatEditDate(at: string): string {
+    return format.dateTime(new Date(at), {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
   }
 
   const dialog: ReactNode = (
@@ -129,6 +149,16 @@ export function useTokenEditGuard(
           <AlertDialogDescription>
             {t("confirmTokenEditBody")}
           </AlertDialogDescription>
+          {shown && (
+            <p className="text-sm font-medium" data-testid="token-edit-when">
+              {shown.tokenName
+                ? t("confirmTokenEditWhenNamed", {
+                    name: shown.tokenName,
+                    date: formatEditDate(shown.at),
+                  })
+                : t("confirmTokenEditWhen", { date: formatEditDate(shown.at) })}
+            </p>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("cancelButton")}</AlertDialogCancel>

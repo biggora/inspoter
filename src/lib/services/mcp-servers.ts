@@ -715,8 +715,9 @@ export async function setEnabledTools(
 export async function getResolved(
   workspaceId: string,
   id: string,
+  client: Prisma.TransactionClient | typeof db = db,
 ): Promise<ResolvedMcpServer | null> {
-  const row = await db.mcpServerConnection.findFirst({
+  const row = await client.mcpServerConnection.findFirst({
     where: { id, workspaceId },
   });
   if (!row) return null;

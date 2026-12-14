@@ -247,6 +247,8 @@
   "tokenEditReviewedToast": "Atzīmēts kā pārskatīts",
   "confirmTokenEditTitle": "Šim aģentam ir nepārskatīta pilnvaras izmaiņa",
   "confirmTokenEditBody": "Šis aģents izpilda norādījumus, ko uzrakstīja API pilnvara. Pārskatiet tos, pirms ļaujat aģentam darboties ar plašāku piekļuvi vai patstāvīgi.",
+  "confirmTokenEditWhen": "Pilnvaras izmaiņa {date}",
+  "confirmTokenEditWhenNamed": "Pilnvaras {name} izmaiņa {date}",
   "confirmTokenEditAction": "Tomēr turpināt",
   "tokenEditChangedReload": "Pilnvara atkal mainīja šo aģentu. Ielādēta jaunākā versija; pārskatiet to pirms apstiprināšanas.",
   "chatTokenEditBanner": "Šis aģents izpilda norādījumus, ko API pilnvara mainīja {date}. Tie nav pārskatīti.",

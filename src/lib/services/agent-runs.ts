@@ -224,18 +224,19 @@ async function snapshotMcpServers(
   serverIds: readonly string[],
   scopeLevel: IntegrationAccess,
   trigger: CreateRunInput["trigger"],
+  client: DbClient,
 ): Promise<McpSnapshotServer[]> {
   const snapshot: McpSnapshotServer[] = [];
   if (scopeLevel === "NONE") return snapshot;
   for (const serverId of serverIds) {
     let server;
     try {
-      server = await getResolvedMcpServer(workspaceId, serverId);
+      server = await getResolvedMcpServer(workspaceId, serverId, client);
       // A server whose secret is an Inspoter token holding agents:* would loop
       // the run back into this Inspoter's configuration tools (AC-AGT-015).
       // Checked on every run, so a restore, an old row or a permission granted
       // after the save cannot slip past the check at save time.
-      if (server && (await isTokenOnlySecret(server.token))) {
+      if (server && (await isTokenOnlySecret(server.token, client))) {
         logWarn(
           workspaceId,
           "agent-runs",
@@ -271,6 +272,8 @@ async function snapshotMcpServers(
   return snapshot;
 }
 
+type DbClient = Prisma.TransactionClient | typeof db;
+
 export interface CreateRunInput {
   agentId: string;
   trigger: "MANUAL" | "SCHEDULE" | "CHAT";
@@ -290,13 +293,18 @@ export interface CreateRunInput {
  *
  * Returns null when the idempotency key is already taken, which is how two
  * scheduler ticks racing on one occurrence resolve to a single run.
+ *
+ * Every read and the insert go through `client`, so a caller holding locks in
+ * a transaction gets the run committed under them. All of it is plain database
+ * work; nothing here makes a network call.
  */
 export async function createRun(
   workspaceId: string,
   input: CreateRunInput,
   runtime: AgentRunRuntime = DEFAULT_RUNTIME,
+  client: DbClient = db,
 ): Promise<AgentRunSummary | null> {
-  const agent = await db.agent.findFirst({
+  const agent = await client.agent.findFirst({
     where: { id: input.agentId, workspaceId },
     select: {
       id: true,
@@ -344,7 +352,7 @@ export async function createRun(
   const snapshotIntegrations: IntegrationSnapshot = { apps: [] };
   const scopeLevel = scopeAccessLevel(parseAgentScopes(agent.scopes));
   if (scopeLevel !== "NONE" && agent.appConnectionIds.length > 0) {
-    const connections = await db.appConnection.findMany({
+    const connections = await client.appConnection.findMany({
       where: { workspaceId, id: { in: agent.appConnectionIds } },
       select: { id: true, app: true, label: true, agentAccess: true },
     });
@@ -370,12 +378,13 @@ export async function createRun(
     agent.mcpServerIds,
     scopeLevel,
     input.trigger,
+    client,
   );
   if (mcp.length > 0) snapshotIntegrations.mcp = mcp;
 
   const now = runtime.now();
   try {
-    const created = await db.agentRun.create({
+    const created = await client.agentRun.create({
       data: {
         workspaceId,
         agentId: agent.id,

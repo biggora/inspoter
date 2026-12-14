@@ -579,18 +579,22 @@ export async function listAgentsEditedByToken(
   workspaceId: string,
   tokenId: string,
 ): Promise<{ id: string; name: string }[]> {
-  const rows = await db.activity.findMany({
+  // One row per agent, newest touch first, so a token that rewrites one agent
+  // many times cannot push the others off the list.
+  const rows = await db.activity.groupBy({
+    by: ["entityId"],
     where: {
       workspaceId,
       operatorId: tokenId,
       entityType: "agent",
       action: { in: ["create", "update"] },
+      entityId: { not: null },
     },
-    select: { entityId: true },
-    orderBy: [{ timestamp: "desc" }, { id: "desc" }],
+    _max: { timestamp: true },
+    orderBy: { _max: { timestamp: "desc" } },
     take: EDITED_AGENTS_LIMIT,
   });
-  const ids = [...new Set(rows.flatMap((row) => row.entityId ?? []))];
+  const ids = rows.flatMap((row) => row.entityId ?? []);
   if (ids.length === 0) return [];
   return db.agent.findMany({
     where: { workspaceId, id: { in: ids } },

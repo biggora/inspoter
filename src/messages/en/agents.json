@@ -247,6 +247,8 @@
   "tokenEditReviewedToast": "Marked as reviewed",
   "confirmTokenEditTitle": "This agent has an unreviewed token edit",
   "confirmTokenEditBody": "This agent runs instructions an API token wrote. Review them before letting it run with more access or on its own.",
+  "confirmTokenEditWhen": "Token edit of {date}",
+  "confirmTokenEditWhenNamed": "Edit by token {name} of {date}",
   "confirmTokenEditAction": "Continue anyway",
   "tokenEditChangedReload": "The token changed this agent again. The latest version is loaded; review it before confirming.",
   "chatTokenEditBanner": "This agent runs instructions an API token changed on {date}. They have not been reviewed.",

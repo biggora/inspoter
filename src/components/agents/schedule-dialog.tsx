@@ -89,9 +89,13 @@ export function ScheduleDialog({
   onSaved,
 }: ScheduleDialogProps) {
   const t = useTranslations("agents");
-  // The prop follows router.refresh(), so after a stale-edit reload the next
-  // save asks about the edit the operator now sees; the dialog stays open.
-  const { guard, dialog: tokenEditDialog } = useTokenEditGuard(tokenPromptEdit);
+  // The dialog closes when the data turns out stale: the new edit date is only
+  // shown on the page behind it, so a save from here would acknowledge a date
+  // the operator never saw.
+  const { guard, dialog: tokenEditDialog } = useTokenEditGuard(
+    tokenPromptEdit,
+    () => onOpenChange(false),
+  );
   const nameId = useId();
   const nameErrorId = useId();
   const kindId = useId();

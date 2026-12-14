@@ -168,6 +168,70 @@ describe("createSchedule", () => {
   });
 });
 
+describe("createRun inside a transaction (SEC-C2R-002)", () => {
+  it("commits the run with the transaction and leaves none when it rolls back", async () => {
+    const input = {
+      agentId,
+      trigger: "SCHEDULE" as const,
+      idempotencyKey: `tx:${randomUUID()}`,
+      input: "x",
+    };
+    await expect(
+      db.$transaction(async (tx) => {
+        const run = await runsService.createRun(
+          workspaceId,
+          input,
+          undefined,
+          tx,
+        );
+        expect(run).not.toBeNull();
+        // Not visible outside the open transaction: it was written on tx.
+        expect(await db.agentRun.count({ where: { workspaceId } })).toBe(0);
+        throw new Error("force rollback");
+      }),
+    ).rejects.toThrow("force rollback");
+    expect(await db.agentRun.count({ where: { workspaceId } })).toBe(0);
+
+    await db.$transaction((tx) =>
+      runsService.createRun(workspaceId, input, undefined, tx),
+    );
+    expect(await db.agentRun.count({ where: { workspaceId } })).toBe(1);
+  });
+
+  it("logs a run that could not be created and keeps sweeping", async () => {
+    await makeDueSchedule(workspaceId, agentId);
+    await db.logEntry.deleteMany({ where: { workspaceId } });
+    const spy = vi
+      .spyOn(db, "$transaction")
+      .mockRejectedValueOnce(new Error("pool exhausted") as never);
+    try {
+      expect(await schedulesService.materializeDueSchedules(10)).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+    await vi.waitFor(async () => {
+      const entry = await db.logEntry.findFirst({
+        where: { workspaceId, source: "agent-schedules", level: "error" },
+      });
+      expect(entry?.details).toContain("pool exhausted");
+    });
+  });
+
+  it("logs nothing for a paused agent", async () => {
+    await agentsService.updateAgent(workspaceId, agentId, { isActive: false });
+    await makeDueSchedule(workspaceId, agentId);
+    await db.logEntry.deleteMany({ where: { workspaceId } });
+
+    expect(await schedulesService.materializeDueSchedules(10)).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      await db.logEntry.count({
+        where: { workspaceId, source: "agent-schedules" },
+      }),
+    ).toBe(0);
+  });
+});
+
 describe("materializeDueSchedules", () => {
   it("creates one run and moves the occurrence forward", async () => {
     const schedule = await makeDueSchedule(workspaceId, agentId);

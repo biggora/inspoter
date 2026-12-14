@@ -71,7 +71,11 @@ const PAUSED: AgentScheduleSummary = {
 // rerender, the way the card opens it.
 function renderDialog(
   state: ScheduleDialogState,
-  tokenPromptEdit: { at: Date; pending: boolean } | null = PENDING,
+  tokenPromptEdit: {
+    at: Date;
+    pending: boolean;
+    tokenName?: string;
+  } | null = PENDING,
 ) {
   const onSaved = vi.fn();
   const onOpenChange = vi.fn();
@@ -107,6 +111,10 @@ describe("schedule dialog: unreviewed token edit", () => {
 
     await enableAndSave();
     expect(await screen.findByText(CONFIRM_TITLE)).toBeInTheDocument();
+    // The confirmation shows the edit date that the retry will acknowledge.
+    expect(screen.getByTestId("token-edit-when")).toHaveTextContent(
+      /^Token edit of Dec 1, 2026/,
+    );
     expect(mocks.update).toHaveBeenCalledTimes(1);
     expect(mocks.update.mock.calls[0][2]).not.toHaveProperty(
       "acknowledgeTokenEdit",
@@ -165,9 +173,12 @@ describe("schedule dialog: unreviewed token edit", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("toasts and reloads when the acknowledged retry is refused too", async () => {
+  it("toasts, reloads and closes when the acknowledged retry is refused too", async () => {
     mocks.update.mockRejectedValue(UNREVIEWED);
-    const { onSaved } = renderDialog({ mode: "edit", schedule: PAUSED });
+    const { onSaved, onOpenChange } = renderDialog({
+      mode: "edit",
+      schedule: PAUSED,
+    });
 
     await enableAndSave();
     await userEvent.click(
@@ -181,7 +192,26 @@ describe("schedule dialog: unreviewed token edit", () => {
     );
     expect(mocks.update).toHaveBeenCalledTimes(2);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    // Closed, so a second save cannot acknowledge a date only the banner shows.
+    expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("names the token in the confirmation when the edit carries its name", async () => {
+    mocks.update.mockRejectedValueOnce(UNREVIEWED);
+    renderDialog(
+      { mode: "edit", schedule: PAUSED },
+      {
+        ...PENDING,
+        tokenName: "CI bot",
+      },
+    );
+
+    await enableAndSave();
+
+    expect(await screen.findByTestId("token-edit-when")).toHaveTextContent(
+      /^Edit by token CI bot of Dec 1, 2026/,
+    );
   });
 
   it("reloads without a prompt when the screen knew of no pending edit", async () => {

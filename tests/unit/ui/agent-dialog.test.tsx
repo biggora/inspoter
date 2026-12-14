@@ -129,6 +129,10 @@ describe("agent dialog: unreviewed token edit", () => {
     expect(
       screen.getByText(/This agent runs instructions an API token wrote/),
     ).toBeInTheDocument();
+    // The confirmation shows the edit date that the retry will acknowledge.
+    expect(screen.getByTestId("token-edit-when")).toHaveTextContent(
+      /^Token edit of Dec 1, 2026/,
+    );
     expect(mocks.update).toHaveBeenCalledTimes(1);
 
     await userEvent.click(

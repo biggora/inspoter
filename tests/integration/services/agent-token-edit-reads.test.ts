@@ -85,6 +85,34 @@ describe("listAgentsEditedByToken", () => {
     ]);
   });
 
+  it("keeps an agent when the token journals many rows for another one (SEC-C2R-003)", async () => {
+    const token = await makeToken(workspaceId, "Noisy");
+    const quiet = await agentsService.createAgent(workspaceId, {
+      name: "Quiet agent",
+      instructions: "Do.",
+    });
+    const noisy = await agentsService.createAgent(workspaceId, {
+      name: "Noisy agent",
+      instructions: "Do.",
+    });
+    await journal(workspaceId, token.id, "update", quiet.id);
+    await db.activity.createMany({
+      data: Array.from({ length: 600 }, () => ({
+        workspaceId,
+        operatorId: token.id,
+        operatorName: "token",
+        action: "update",
+        entityType: "agent",
+        entityId: noisy.id,
+      })),
+    });
+
+    expect(await listAgentsEditedByToken(workspaceId, token.id)).toEqual([
+      { id: noisy.id, name: "Noisy agent" },
+      { id: quiet.id, name: "Quiet agent" },
+    ]);
+  });
+
   it("leaves out deleted agents, other actions, other entity types and other tokens", async () => {
     const token = await makeToken(workspaceId, "Narrow");
     const other = await makeToken(workspaceId, "Other");

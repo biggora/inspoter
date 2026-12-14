@@ -273,6 +273,30 @@ describe("update: the review flag", () => {
     ]);
   });
 
+  it("writes nothing, journals nothing and keeps updatedAt when no field differs (SEC-C2R-003)", async () => {
+    const agent = await seedAgent({ scopes: ["logs:read"] });
+    const token = writer(["logs:read"]);
+    const before = await row(agent.id);
+
+    const view = await updateAgentAsToken(
+      token,
+      agent.id,
+      {
+        name: agent.name,
+        instructions: agent.instructions,
+        scopes: ["logs:read"],
+      },
+      "mcp",
+    );
+
+    expect(view.id).toBe(agent.id);
+    const stored = await row(agent.id);
+    expect(stored.updatedAt).toEqual(before.updatedAt);
+    expect(stored.tokenPromptEditPending).toBe(false);
+    expect(stored.tokenPromptEditAt).toBeNull();
+    expect(await activityFor(token.tokenId)).toEqual([]);
+  });
+
   it("flags a rename", async () => {
     const agent = await seedAgent({});
     await updateAgentAsToken(
