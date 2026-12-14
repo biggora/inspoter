@@ -74,7 +74,7 @@ const PAYLOAD: MyspeedPayload = {
   appUrl: "https://speed.example.com",
 };
 
-const escape = (text: string) => text.replace(/[[\]/@:]/g, "\\$&");
+const escape = (text: string) => text.replace(/[[\]/@:\\]/g, "\\$&");
 
 /** An element hidden below the gate width: itself or an ancestor shown from it. */
 const isGated = (element: HTMLElement) =>

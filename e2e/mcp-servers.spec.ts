@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { startFake, type Fake } from "../tests/helpers/mcp-stub-server";
 import { expect, test } from "./fixtures/test";
@@ -90,10 +91,13 @@ async function okCall<T>(
   return result.body;
 }
 
+// Base-36 digits from a cryptographic source: one of these ids ends up in
+// an API token, and Math.random() is not a source for a token.
 function randomId(length: number): string {
-  return Math.random()
+  return randomBytes(8)
+    .readBigUInt64BE()
     .toString(36)
-    .slice(2, 2 + length)
+    .slice(0, length)
     .padEnd(length, "0");
 }
 

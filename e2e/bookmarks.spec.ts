@@ -484,7 +484,9 @@ test("AC-BM-013: activating a bookmark opens its same-origin URL in a new tab", 
   const popup = await popupPromise;
 
   const targetPath = `/settings?from-bookmark=${testData.suffix}`;
-  await popup.waitForURL(new RegExp(targetPath.replace(/[?]/g, "\\$&") + "$"));
+  await popup.waitForURL(
+    new RegExp(targetPath.replace(/[?\\]/g, "\\$&") + "$"),
+  );
   expect(popup.url().endsWith(targetPath)).toBe(true);
 });
 

@@ -122,7 +122,9 @@ async function main() {
       'INSERT INTO "Operator" (id, username, "passwordHash", "createdAt") VALUES ($1, $2, $3, now())',
       [id, username, passwordHash],
     );
-    console.log(`Seed: provisioned operator "${username}".`);
+    // The operator comes from the environment, and its name stays out of
+    // the log (the seed runs in production too).
+    console.log("Seed: provisioned the operator account.");
 
     // Create default workspace for the operator
     const workspaceId = randomUUID();
@@ -138,9 +140,7 @@ async function main() {
       'INSERT INTO "WorkspaceMember" (id, "workspaceId", "operatorId", role, "joinedAt") VALUES ($1, $2, $3, $4, now())',
       [membershipId, workspaceId, id, "OWNER"],
     );
-    console.log(
-      `Seed: created default workspace "${slug}" for operator "${username}".`,
-    );
+    console.log("Seed: created the default workspace for the operator.");
   } finally {
     await client.end();
   }
