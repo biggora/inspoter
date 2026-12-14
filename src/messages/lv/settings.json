@@ -132,7 +132,7 @@
   "mcpDescription": "AI asistenti var lasīt šo darbvietu un veikt darbības tajā, izmantojot Model Context Protocol, bet ar atļauju “Asistenta konfigurācija” — arī lasīt tās aģentus. Norādiet sava MCP klienta adresi uz šo URL, izmantojot Streamable HTTP transportu.",
   "mcpAuthHint": "Autentificējieties ar \"Authorization: Bearer <token>token</token>\". Pilnvara sasniedz MCP tikai tad, ja tai ir vismaz viena no zemāk norādītajām atļaujām — pilnvaras bez tām ir paredzētas tikai webhooks.",
   "mcpScopesLabel": "MCP atļaujas",
-  "mcpScopesDescription": "Izvēlieties, ko šī pilnvara drīkst darīt caur MCP. Atstājiet visu neatzīmētu tikai webhook uztveršanai paredzētai pilnvarai.",
+  "mcpScopesDescription": "Izvēlieties, ko šī pilnvara drīkst darīt caur MCP. Atstājiet visu neatzīmētu tikai webhook uztveršanai paredzētai pilnvarai. Jebkura pilnvara neatkarīgi no šeit izvēlētajām atļaujām var arī sūtīt uz šo darbvietu webhook un serveru metrikas.",
   "scopeGroupMail": "Pasts",
   "scopeGroupAlerts": "Brīdinājumi",
   "scopeGroupBookmarks": "Grāmatzīmes",
