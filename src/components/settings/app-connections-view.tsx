@@ -147,6 +147,8 @@ export function AppConnectionsView() {
         }
       />
 
+      <p className="text-sm text-muted-foreground">{t("apiNote")}</p>
+
       {error && (
         <Alert variant="error">
           <AlertDescription>{error}</AlertDescription>

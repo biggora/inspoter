@@ -10,7 +10,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import type { McpScope, TokenScope } from "@/lib/mcp/scopes";
+import type { TokenScope } from "@/lib/mcp/scopes";
 
 // Scope picker shared by the "new token" and "edit permissions" dialogs.
 // Grouped by domain so the read/write pair reads as one decision; a token
@@ -18,7 +18,8 @@ import type { McpScope, TokenScope } from "@/lib/mcp/scopes";
 const SCOPE_GROUPS: ReadonlyArray<{
   key: string;
   labelKey: string;
-  scopes: ReadonlyArray<{ scope: McpScope; accessKey: string }>;
+  hintKey?: string;
+  scopes: ReadonlyArray<{ scope: TokenScope; accessKey: string }>;
 }> = [
   {
     key: "mail",
@@ -104,6 +105,13 @@ const SCOPE_GROUPS: ReadonlyArray<{
     labelKey: "scopeGroupDomains",
     scopes: [{ scope: "domains:read", accessKey: "scopeAccessRead" }],
   },
+  {
+    // Token-only: an in-app agent is never given this scope.
+    key: "agents",
+    labelKey: "scopeGroupAgents",
+    hintKey: "scopeGroupAgentsHint",
+    scopes: [{ scope: "agents:read", accessKey: "scopeAccessRead" }],
+  },
 ];
 
 interface McpScopeFieldsProps {
@@ -115,7 +123,7 @@ export function McpScopeFields({ value, onChange }: McpScopeFieldsProps) {
   const t = useTranslations("settings");
   const idPrefix = useId();
 
-  function toggle(scope: McpScope, checked: boolean) {
+  function toggle(scope: TokenScope, checked: boolean) {
     onChange(
       checked ? [...value, scope] : value.filter((entry) => entry !== scope),
     );
@@ -156,6 +164,9 @@ export function McpScopeFields({ value, onChange }: McpScopeFieldsProps) {
                 );
               })}
             </div>
+            {group.hintKey && (
+              <FieldDescription>{t(group.hintKey)}</FieldDescription>
+            )}
           </FieldSet>
         ))}
       </div>

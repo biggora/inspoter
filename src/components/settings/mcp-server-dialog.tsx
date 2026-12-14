@@ -131,6 +131,11 @@ export function McpServerDialog({
         setErrors({ token: t("errors.MCP_TOKEN_REQUIRED") });
       } else if (
         err instanceof ApiError &&
+        err.code === "MCP_TOKEN_IS_INSPOTER_TOKEN"
+      ) {
+        setErrors({ token: t("errors.MCP_TOKEN_IS_INSPOTER_TOKEN") });
+      } else if (
+        err instanceof ApiError &&
         err.code === "MCP_PREFIX_CONFLICT"
       ) {
         setErrors({ prefix: t("errors.MCP_PREFIX_CONFLICT") });

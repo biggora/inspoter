@@ -105,6 +105,13 @@ test("authenticated operator opens the documented Swagger reference without exte
     ).sort(),
   ).toEqual([...expectedPaths].sort());
 
+  // The assistant-configuration reads sit under their own tag.
+  await expect(
+    page.locator(
+      '.swagger-ui .opblock-tag[data-tag="Assistant configuration"]',
+    ),
+  ).toBeVisible();
+
   const escapeRegExp = (value: string) =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const [path, methods] of Object.entries(expectedOperations)) {

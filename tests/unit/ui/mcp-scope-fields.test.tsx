@@ -1,20 +1,21 @@
 // @vitest-environment jsdom
 
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { McpScopeFields } from "@/components/settings/mcp-scope-fields";
-import { MCP_SCOPES } from "@/lib/mcp/scopes";
+import { TOKEN_SCOPES } from "@/lib/mcp/scopes";
 import { renderWithIntl } from "../../test-utils";
 
 // The scope picker is the only place an operator grants an MCP token access to
-// workspace data, so the checkbox set has to stay in step with MCP_SCOPES.
+// workspace data, so the checkbox set has to stay in step with TOKEN_SCOPES
+// (MCP_SCOPES plus the token-only agents:read).
 
 describe("McpScopeFields", () => {
   it("renders one checkbox per declared scope", () => {
     renderWithIntl(<McpScopeFields value={[]} onChange={vi.fn()} />);
 
-    expect(screen.getAllByRole("checkbox")).toHaveLength(MCP_SCOPES.length);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(TOKEN_SCOPES.length);
   });
 
   it("names each domain group so its checkboxes are distinguishable", () => {
@@ -35,6 +36,7 @@ describe("McpScopeFields", () => {
       "Notes",
       "Activity",
       "Domains",
+      "Assistant configuration",
     ];
     for (const label of groups) {
       expect(screen.getByRole("group", { name: label })).toBeInTheDocument();
@@ -60,6 +62,24 @@ describe("McpScopeFields", () => {
     expect(
       screen.getAllByRole("checkbox", { name: "Create, update and delete" }),
     ).toHaveLength(2);
+  });
+
+  it("offers agents:read under Assistant configuration, with its hint", async () => {
+    const onChange = vi.fn();
+    renderWithIntl(<McpScopeFields value={[]} onChange={onChange} />);
+
+    const group = screen.getByRole("group", {
+      name: "Assistant configuration",
+    });
+    expect(
+      within(group).getByText(/Never given to an in-app agent/),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      within(group).getByRole("checkbox", { name: "Search and read" }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith(["agents:read"]);
   });
 
   it("reflects the granted scopes as checked boxes", () => {

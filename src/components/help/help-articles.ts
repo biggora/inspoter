@@ -93,9 +93,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     icon: iconFor("agents"),
     titleKey: "agentsTitle",
     cardDescriptionKey: "agentsCardDescription",
-    // No incoming webhook and no management API: a run is started from the
-    // interface or by its own schedule, and there is no /api/v1 twin — an
-    // external client already drives the dashboard through POST /api/mcp.
+    // No incoming webhook: a run is started from the interface or by its own
+    // schedule. The management API is read-only (agents:read) and describes
+    // the assistant's setup; running agents has no /api/v1 twin.
+    managementApi: {
+      endpoint: "GET /api/v1/agents",
+      curl: `curl "http://your-host/api/v1/agents" \\
+  -H "Authorization: Bearer YOUR_TOKEN"`,
+    },
     outgoing: true,
   },
   {

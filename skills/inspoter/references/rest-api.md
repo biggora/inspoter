@@ -4,7 +4,7 @@ Same capabilities as the MCP tools, over plain HTTP, for clients and scripts tha
 speak MCP. Same bearer token, same scopes, workspace taken from the token. Session cookies
 and `X-Inspoter-Workspace` play no part.
 
-This catalogue contains **71 paths and 110 operations**. It intentionally covers only the
+This catalogue contains **76 paths and 115 operations**. It intentionally covers only the
 public bearer API. The dashboard's session-only APIs are separate:
 
 - `/api/agents/**` — Agents, Skills, schedules, runs and conversations;
@@ -115,21 +115,21 @@ single column, two for a move between them), so position is under your control. 
 
 ## Contacts — `contacts:read` / `contacts:write`
 
-| Method               | Path                                 | Query / body                                                                                     |
-| -------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| GET                  | `/api/v1/contacts`                   | query: `query`, `labelId`, `starred`, `page`, `pageSize`                                         |
-| POST                 | `/api/v1/contacts`                   | contact body (see below); optional `Idempotency-Key` header                                       |
-| GET / PATCH / DELETE | `/api/v1/contacts/{contactId}`       | contact body                                                                                     |
-| GET / POST / DELETE  | `/api/v1/contacts/{contactId}/photo` | POST is **multipart**, field `photo`                                                             |
-| POST                 | `/api/v1/contacts/bulk`              | required `Idempotency-Key`; body: `{ "contacts": [contact body, ...] }` (1–500)                  |
-| PATCH                | `/api/v1/contacts/bulk`              | body: `contactIds`, `action`                                                                     |
-| GET                  | `/api/v1/contacts/duplicates`        | —                                                                                                |
-| POST                 | `/api/v1/contacts/merge`             | body: `primaryId`, `otherIds`                                                                    |
-| GET                  | `/api/v1/contacts/suggest`           | query: `query` (required), `limit`                                                               |
-| GET                  | `/api/v1/contacts/export`            | query: `format` (required), `contactId` (repeatable), `labelId`, `query`, `starred`              |
-| POST                 | `/api/v1/contacts/import`            | **multipart**, fields `file`, `format`, `duplicateStrategy`                                      |
-| GET / POST           | `/api/v1/contacts/labels`            | body: `name`, `color`                                                                            |
-| PATCH / DELETE       | `/api/v1/contacts/labels/{labelId}`  | body: `name`, `color`                                                                            |
+| Method               | Path                                 | Query / body                                                                        |
+| -------------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| GET                  | `/api/v1/contacts`                   | query: `query`, `labelId`, `starred`, `page`, `pageSize`                            |
+| POST                 | `/api/v1/contacts`                   | contact body (see below); optional `Idempotency-Key` header                         |
+| GET / PATCH / DELETE | `/api/v1/contacts/{contactId}`       | contact body                                                                        |
+| GET / POST / DELETE  | `/api/v1/contacts/{contactId}/photo` | POST is **multipart**, field `photo`                                                |
+| POST                 | `/api/v1/contacts/bulk`              | required `Idempotency-Key`; body: `{ "contacts": [contact body, ...] }` (1–500)     |
+| PATCH                | `/api/v1/contacts/bulk`              | body: `contactIds`, `action`                                                        |
+| GET                  | `/api/v1/contacts/duplicates`        | —                                                                                   |
+| POST                 | `/api/v1/contacts/merge`             | body: `primaryId`, `otherIds`                                                       |
+| GET                  | `/api/v1/contacts/suggest`           | query: `query` (required), `limit`                                                  |
+| GET                  | `/api/v1/contacts/export`            | query: `format` (required), `contactId` (repeatable), `labelId`, `query`, `starred` |
+| POST                 | `/api/v1/contacts/import`            | **multipart**, fields `file`, `format`, `duplicateStrategy`                         |
+| GET / POST           | `/api/v1/contacts/labels`            | body: `name`, `color`                                                               |
+| PATCH / DELETE       | `/api/v1/contacts/labels/{labelId}`  | body: `name`, `color`                                                               |
 
 The REST contact body accepts four fields MCP does not model: `phoneticFirst`,
 `phoneticMiddle`, `phoneticLast`, `fileAs`. Import/export differ too: REST takes a file
@@ -185,6 +185,20 @@ There is no dedicated pause route — `PATCH /services/{id}` with `{"isActive":f
 | PATCH                | `/api/v1/bookmarks/categories/reorder`      | body: `order`                                                     |
 | PATCH                | `/api/v1/bookmarks/categories/{categoryId}` | body: `name`, `parentCategoryId`                                  |
 | GET                  | `/api/v1/bookmarks/favicon-suggest`         | query: `url` (required)                                           |
+
+## Assistant configuration — `agents:read`
+
+Token-only scope: never given to an in-app agent, read-only, and no secret, address, username
+or masked hint is ever returned. Writing is not available over REST; servers and connections
+are changed only in the dashboard.
+
+| Method | Path                             | Query / body                                                  |
+| ------ | -------------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/v1/agents`                 | —                                                             |
+| GET    | `/api/v1/agents/{agentId}`       | instructions, limits and attached skills                      |
+| GET    | `/api/v1/mcp-servers`            | —                                                             |
+| GET    | `/api/v1/mcp-servers/{serverId}` | tool catalogue; tool descriptions are untrusted external text |
+| GET    | `/api/v1/app-connections`        | —                                                             |
 
 ---
 

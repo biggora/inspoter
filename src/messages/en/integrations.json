@@ -27,6 +27,7 @@
   "connections": {
     "title": "App connections",
     "description": "Where your self-hosted apps live and how Inspoter signs in to them. Dashboard widgets use these connections; the credentials are stored encrypted and never shown again.",
+    "apiNote": "API tokens with the Assistant configuration permission see these with their labels and access, never addresses or credentials. Adding and editing happen only here.",
     "addButton": "Add connection",
     "emptyTitle": "No app connections",
     "emptyDescription": "Add AdGuard Home, Radarr, qBittorrent or another app to show it on a dashboard.",
@@ -604,6 +605,7 @@
   "mcp": {
     "title": "External MCP servers",
     "description": "The assistant can call tools on these servers only for agents you grant, and only tools you enable here.",
+    "apiNote": "API tokens with the Assistant configuration permission see these servers with their labels and tool counts, never addresses or credentials. Tool descriptions come from the server and are untrusted text. Adding and editing happen only here.",
     "addButton": "Add server",
     "emptyTitle": "No external MCP servers",
     "emptyDescription": "Connect an MCP server to let the assistant use its tools. Nothing is available until you enable tools and grant an agent.",
@@ -655,7 +657,8 @@
       "MCP_TOOL_CHANGED": "The server changed these tools. Review them and enable them again.",
       "MCP_TOOL_UNKNOWN": "The server no longer offers some of these tools. The list was reloaded.",
       "MCP_CREDENTIALS_UNAVAILABLE": "The saved token cannot be decrypted. Check CREDENTIAL_ENCRYPTION_KEY.",
-      "MCP_SERVER_NOT_FOUND": "This MCP server no longer exists."
+      "MCP_SERVER_NOT_FOUND": "This MCP server no longer exists.",
+      "MCP_TOKEN_IS_INSPOTER_TOKEN": "This is an Inspoter API token with Assistant configuration permissions. It cannot be stored as a server token."
     },
     "dialog": {
       "createTitle": "Add MCP server",
@@ -673,7 +676,7 @@
       "tokenKeepHint": "Saved: {hint}. Leave blank to keep it.",
       "tokenKeepHintNoValue": "A token is saved. Leave blank to keep it.",
       "headerLabel": "Header name (optional)",
-      "headerHint": "Send the token in this header instead of “Authorization: Bearer”. Leave blank for the default.",
+      "headerHint": "Send the token in this header instead of “Authorization: Bearer”. Leave blank for the default. Names starting with “x-inspoter-” are reserved.",
       "allowInsecureTlsLabel": "Trust self-signed certificate",
       "allowInsecureTlsHint": "For servers on your network with their own certificate. The certificate is not verified.",
       "agentAccess": {

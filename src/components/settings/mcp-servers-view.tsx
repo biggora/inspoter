@@ -149,6 +149,7 @@ export function McpServersView() {
             {t("title")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("description")}</p>
+          <p className="text-sm text-muted-foreground">{t("apiNote")}</p>
         </div>
         <Button
           size="sm"
