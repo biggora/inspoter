@@ -140,6 +140,23 @@ test("authenticated operator opens the documented Swagger reference without exte
   expect(externalRequests).toEqual([]);
 });
 
+test("the Russian reference renders the Assistant configuration group", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto(`/ru${API_DOCS_PATH}`);
+  await expect(page).toHaveURL(/\/ru\/w\/[^/]+\/settings\/api-docs$/);
+
+  // The specification is not translated, so the group keeps its English tag
+  // here; what this pins is that the localized page still renders it.
+  await expect(page.locator(".swagger-ui")).toBeVisible();
+  await expect(
+    page.locator(
+      '.swagger-ui .opblock-tag[data-tag="Assistant configuration"]',
+    ),
+  ).toBeVisible();
+});
+
 test("Swagger reference does not nest a second main landmark", async ({
   page,
 }) => {
