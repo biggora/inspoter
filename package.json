@@ -118,7 +118,7 @@
     "prisma": "^7.10.1",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4",
-    "typescript": "^5",
+    "typescript": "^6",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.28.2",
