@@ -21,6 +21,10 @@ const state = vi.hoisted(() => ({
   // When set, connect() rejects with it — models imapflow failing the session
   // handshake (LOGIN → NO) after the socket is already established.
   connectError: null as Error | null,
+  // What the fake list() returns and what status() resolves to. imapflow
+  // answers status() with false when the server rejects the STATUS command.
+  folders: [] as Record<string, unknown>[],
+  statusResult: false as { path: string; uidValidity?: bigint } | false,
 }));
 
 vi.mock("imapflow", async () => {
@@ -43,8 +47,12 @@ vi.mock("imapflow", async () => {
       this.usable = true;
     }
 
-    async list(): Promise<never[]> {
-      return [];
+    async list(): Promise<Record<string, unknown>[]> {
+      return state.folders;
+    }
+
+    async status(): Promise<typeof state.statusResult> {
+      return state.statusResult;
     }
 
     async logout(): Promise<void> {
@@ -104,6 +112,8 @@ function commandFailed(responseText: string): Error {
 beforeEach(() => {
   state.instances.length = 0;
   state.connectError = null;
+  state.folders = [];
+  state.statusResult = false;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -215,5 +225,36 @@ describe("ImapSmtpMailDriver connection errors", () => {
     await driver.listFolders();
     expect(state.instances).toHaveLength(2);
     expect(state.instances[0]).toBe(cached);
+  });
+
+  describe("listFolders uidValidity", () => {
+    const inbox = {
+      path: "INBOX",
+      name: "INBOX",
+      delimiter: "/",
+      flags: new Set<string>(),
+      specialUse: "\\Inbox",
+    };
+
+    it("reports 0 when the server rejects STATUS", async () => {
+      const { ImapSmtpMailDriver } = await import("@/lib/mail/imap-smtp");
+      state.folders = [inbox];
+      state.statusResult = false;
+
+      const folders = await new ImapSmtpMailDriver(CONFIG).listFolders();
+
+      expect(folders).toHaveLength(1);
+      expect(folders[0].uidValidity).toBe(0n);
+    });
+
+    it("reports the UIDVALIDITY the server returns", async () => {
+      const { ImapSmtpMailDriver } = await import("@/lib/mail/imap-smtp");
+      state.folders = [inbox];
+      state.statusResult = { path: "INBOX", uidValidity: 42n };
+
+      const folders = await new ImapSmtpMailDriver(CONFIG).listFolders();
+
+      expect(folders[0].uidValidity).toBe(42n);
+    });
   });
 });

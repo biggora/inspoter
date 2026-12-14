@@ -340,7 +340,8 @@ export class ImapSmtpMailDriver implements MailDriver {
           name: entry.name,
           delimiter: entry.delimiter ?? null,
           specialUse,
-          uidValidity: status.uidValidity ?? 0n,
+          // status() answers false when the server rejects the STATUS.
+          uidValidity: status ? (status.uidValidity ?? 0n) : 0n,
         });
       }
       return folders;
@@ -444,7 +445,9 @@ export class ImapSmtpMailDriver implements MailDriver {
       to: toMailAddresses(envelope?.to),
       cc: toMailAddresses(envelope?.cc),
       subject: envelope?.subject ?? "",
-      date: envelope?.date ?? null,
+      // imapflow hands back the raw header string when it cannot parse the
+      // date; treat that like a missing date rather than store a non-Date.
+      date: envelope?.date instanceof Date ? envelope.date : null,
       isRead: flags.has("\\Seen"),
       isAnswered: flags.has("\\Answered"),
       isFlagged: flags.has("\\Flagged"),

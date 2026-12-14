@@ -45,12 +45,18 @@ const MESSAGES: StubMessage[] = [
   { seq: 2, uid: 12, source: rfc822(12) },
 ];
 
+const VALID_ENVELOPE_DATE = "Mon, 25 Aug 2026 19:03:45 +0000";
+
+// The ENVELOPE date the stub reports. imapflow hands back a Date when it can
+// parse it and the raw header string when it cannot.
+let envelopeDate = VALID_ENVELOPE_DATE;
+
 // One untagged FETCH line carrying the metadata query fetchMessages() asks for
 // (UID FLAGS ENVELOPE BODYSTRUCTURE RFC822.SIZE).
 function metadataLine(message: StubMessage): string {
   const address = '(("Sender" NIL "sender" "example.com"))';
   const envelope = [
-    '"Mon, 25 Aug 2026 19:03:45 +0000"',
+    `"${envelopeDate}"`,
     `"Stub message ${message.uid}"`,
     address,
     address,
@@ -203,6 +209,7 @@ describe("ImapSmtpMailDriver.fetchMessages", () => {
   let driver: ImapSmtpMailDriver;
 
   beforeEach(async () => {
+    envelopeDate = VALID_ENVELOPE_DATE;
     server = await startStubImapServer();
     const config: MailConnectionConfig = {
       email: "stub@example.com",
@@ -248,6 +255,24 @@ describe("ImapSmtpMailDriver.fetchMessages", () => {
     expect(messages[0].sourceSizeBytes).toBe(
       BigInt(Buffer.byteLength(MESSAGES[0].source)),
     );
+  });
+
+  it("keeps a parseable envelope date as a Date", async () => {
+    const [message] = await withDeadline(
+      driver.fetchMessages("INBOX", { initialLimit: 5, limit: 5 }),
+    );
+
+    expect(message.date).toEqual(new Date(VALID_ENVELOPE_DATE));
+  });
+
+  it("treats an unparseable envelope date as missing", async () => {
+    envelopeDate = "not a date";
+
+    const [message] = await withDeadline(
+      driver.fetchMessages("INBOX", { initialLimit: 5, limit: 5 }),
+    );
+
+    expect(message.date).toBeNull();
   });
 
   it("reads flags down from the same session", async () => {
