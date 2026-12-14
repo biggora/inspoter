@@ -109,7 +109,8 @@ const servicesBase = "/api/v1/services";
 const bookmarksBase = "/api/v1/bookmarks";
 const kanbanBase = "/api/v1/kanban";
 const mailBase = "/api/v1/mail";
-// Assistant configuration (FR-AGT-007): read-only, agents:read, token-only.
+// Assistant configuration (FR-AGT-007): agents:read reads, agents:write creates
+// and edits agents; both are token-only.
 const agentsBase = "/api/v1/agents";
 const mcpServersBase = "/api/v1/mcp-servers";
 // The ingest and MCP surfaces are POST-only; the Discord webhook is also
@@ -176,8 +177,8 @@ const expectedMethods = {
   [`${mailBase}/filter-runs/{runId}/retry`]: ["post"],
   [`${mailBase}/labels`]: ["get", "post"],
   [`${mailBase}/labels/{labelId}`]: ["delete", "patch"],
-  [agentsBase]: ["get"],
-  [`${agentsBase}/{agentId}`]: ["get"],
+  [agentsBase]: ["get", "post"],
+  [`${agentsBase}/{agentId}`]: ["get", "patch"],
   "/api/v1/app-connections": ["get"],
   [mcpServersBase]: ["get"],
   [`${mcpServersBase}/{serverId}`]: ["get"],

@@ -581,7 +581,7 @@
       "post": {
         "operationId": "callMcp",
         "summary": "Model Context Protocol endpoint",
-        "description": "Streamable HTTP transport for MCP clients. The bearer token identifies the workspace and its scopes decide which tools `tools/list` advertises; a token with no scopes at all is rejected as unauthorized. A token that also holds the token-only agents:read scope additionally sees the read-only assistant configuration tools (agents_list, agent_get, mcp_servers_list, mcp_server_get, app_connections_list); an in-app agent is never given them. Serving is stateless, so GET and DELETE (session operations) answer 405.",
+        "description": "Streamable HTTP transport for MCP clients. The bearer token identifies the workspace and its scopes decide which tools `tools/list` advertises; a token with no scopes at all is rejected as unauthorized. A token that also holds the token-only agents:read scope additionally sees the read-only assistant configuration tools (agents_list, agent_get, mcp_servers_list, mcp_server_get, app_connections_list), and with agents:write also agent_create and agent_update, which create and edit agents within the token's own scopes; an in-app agent is never given them. Serving is stateless, so GET and DELETE (session operations) answer 405.",
         "security": [
           {
             "WebhookBearer": []
@@ -916,6 +916,67 @@
             "$ref": "#/components/responses/ServerError"
           }
         }
+      },
+      "post": {
+        "operationId": "createAgent",
+        "summary": "Create an in-app agent",
+        "description": "Requires the agents:write and agents:read scopes, both token-only: an in-app agent is never given them. The agent gets only scopes this token holds itself. Targets, reportOnCompletion and resuming are dashboard-only, no run or schedule is started, and the agent is flagged for an operator to review its instructions (tokenPromptEdit.pending). A token may create 20 agents that still exist.",
+        "tags": ["Assistant configuration"],
+        "security": [
+          {
+            "WebhookBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTokenCreate"
+              },
+              "example": {
+                "name": "Night watch",
+                "instructions": "Summarize what broke overnight.",
+                "scopes": ["logs:read"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The agent was created.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/CacheControl"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentWriteRefused"
+          },
+          "409": {
+            "$ref": "#/components/responses/AgentWriteConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
       }
     },
     "/api/v1/agents/{agentId}": {
@@ -958,6 +1019,74 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentId"
+          }
+        ],
+        "operationId": "updateAgent",
+        "summary": "Edit an in-app agent",
+        "description": "Requires the agents:write and agents:read scopes. Refused for a system agent, for an agent holding scopes the token does not, and for scopes beyond the token's own. An agent with an active schedule accepts only description and isActive false. While an operator has not reviewed an earlier token edit, scopes cannot be widened. A changed name or instructions flag the agent for review. An id from another workspace answers 404.",
+        "tags": ["Assistant configuration"],
+        "security": [
+          {
+            "WebhookBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTokenUpdate"
+              },
+              "example": {
+                "description": "Reads the logs",
+                "isActive": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The agent after the edit.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/CacheControl"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentWriteRefused"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AgentWriteConflict"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -7630,7 +7759,7 @@
       "WebhookBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Workspace webhook token issued by Inspoter. Its scopes decide what it may do; agents:read, which unlocks the Assistant configuration reads, is token-only and is never given to an in-app agent."
+        "description": "Workspace webhook token issued by Inspoter. Its scopes decide what it may do; agents:read, which unlocks the Assistant configuration reads, and agents:write, which creates and edits agents within the token's own scopes, are token-only and are never given to an in-app agent."
       }
     },
     "parameters": {
@@ -8081,6 +8210,36 @@
       },
       "UpstreamFailed": {
         "description": "The mail server refused or dropped the request. Nothing was changed locally.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/CacheControl"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/MessagesApiError"
+            }
+          }
+        }
+      },
+      "AgentWriteRefused": {
+        "description": "The token's rights do not allow this write: it lacks agents:read (AGENTS_READ_REQUIRED) or agents:write, the agent is a system agent (AGENT_PROTECTED), or the agent's stored scopes or the requested scopes are outside the token's own (AGENT_EXCEEDS_TOKEN). Nothing was changed.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/CacheControl"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/MessagesApiError"
+            }
+          }
+        }
+      },
+      "AgentWriteConflict": {
+        "description": "AGENT_SCHEDULED (an active schedule allows only description and a pause), AGENT_TOKEN_EDIT_UNREVIEWED (an operator has not reviewed an earlier token edit, so scopes cannot widen), AGENT_CHANGED (the agent changed during the write; read it and retry once), TOKEN_AGENT_LIMIT_REACHED (20 created agents still exist), AGENT_NAME_CONFLICT or AGENT_LIMIT_REACHED. Nothing was changed.",
         "headers": {
           "Cache-Control": {
             "$ref": "#/components/headers/CacheControl"
@@ -9132,7 +9291,17 @@
                   "FORBIDDEN",
                   "NOT_FOUND",
                   "VALIDATION_FAILED",
-                  "RATE_LIMITED"
+                  "RATE_LIMITED",
+                  "AGENTS_READ_REQUIRED",
+                  "AGENTS_WRITE_REQUIRED",
+                  "AGENT_PROTECTED",
+                  "AGENT_EXCEEDS_TOKEN",
+                  "AGENT_SCHEDULED",
+                  "AGENT_TOKEN_EDIT_UNREVIEWED",
+                  "AGENT_CHANGED",
+                  "TOKEN_AGENT_LIMIT_REACHED",
+                  "AGENT_NAME_CONFLICT",
+                  "AGENT_LIMIT_REACHED"
                 ]
               },
               "message": {
@@ -9838,7 +10007,8 @@
           "reportOnCompletion",
           "skillCount",
           "lastRunAt",
-          "updatedAt"
+          "updatedAt",
+          "tokenPromptEdit"
         ],
         "properties": {
           "id": {
@@ -9889,6 +10059,26 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tokenPromptEdit": {
+            "type": "object",
+            "nullable": true,
+            "description": "The latest prompt edit made through an API token, or null if none. `pending` is true while an operator has not reviewed it; the date and token stay afterwards.",
+            "required": ["tokenId", "at", "pending"],
+            "properties": {
+              "tokenId": {
+                "type": "string",
+                "nullable": true,
+                "description": "The token that wrote the edit; a revoked or deleted token leaves its id here."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "pending": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -12386,6 +12576,147 @@
             "nullable": true
           }
         }
+      },
+      "AgentTokenCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "instructions"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 280
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "scopes": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "enum": [
+                "mail:read",
+                "mail:write",
+                "alerts:read",
+                "alerts:write",
+                "bookmarks:read",
+                "bookmarks:write",
+                "messages:read",
+                "messages:write",
+                "contacts:read",
+                "contacts:write",
+                "servers:read",
+                "services:read",
+                "services:write",
+                "logs:read",
+                "activity:read",
+                "notes:read",
+                "notes:write",
+                "domains:read",
+                "kanban:read",
+                "kanban:write"
+              ]
+            },
+            "description": "Data scopes only, and only ones this token holds itself. agents:*, apps:* and management:* are never accepted."
+          },
+          "maxSteps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "maxTokens": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 200000
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800
+          }
+        },
+        "description": "Targets (appConnectionIds, mcpServerIds), reportOnCompletion and isActive are not accepted: any other key answers 400."
+      },
+      "AgentTokenUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 280
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "scopes": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "enum": [
+                "mail:read",
+                "mail:write",
+                "alerts:read",
+                "alerts:write",
+                "bookmarks:read",
+                "bookmarks:write",
+                "messages:read",
+                "messages:write",
+                "contacts:read",
+                "contacts:write",
+                "servers:read",
+                "services:read",
+                "services:write",
+                "logs:read",
+                "activity:read",
+                "notes:read",
+                "notes:write",
+                "domains:read",
+                "kanban:read",
+                "kanban:write"
+              ]
+            },
+            "description": "Data scopes only, and only ones this token holds itself. agents:*, apps:* and management:* are never accepted."
+          },
+          "maxSteps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "maxTokens": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 200000
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800
+          },
+          "isActive": {
+            "type": "boolean",
+            "enum": [false],
+            "description": "Pausing only; a token cannot resume an agent."
+          }
+        },
+        "description": "At least one field. Any key not listed answers 400."
       }
     }
   }

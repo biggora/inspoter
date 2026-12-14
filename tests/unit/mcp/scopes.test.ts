@@ -205,6 +205,27 @@ describe("token-only scopes and tools", () => {
     ]);
   });
 
+  it("gives agents:write exactly the two write tools, and the full token seven", () => {
+    expect(
+      selectTokenOnlyTools(["agents:write"], { loopback: false })
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual(["agent_create", "agent_update"]);
+    expect(
+      selectTokenOnlyTools(TOKEN_SCOPES, { loopback: false })
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual([
+      "agent_create",
+      "agent_get",
+      "agent_update",
+      "agents_list",
+      "app_connections_list",
+      "mcp_server_get",
+      "mcp_servers_list",
+    ]);
+  });
+
   it("gives agents:write alone none of the read tools", () => {
     const names = selectTokenOnlyTools(["agents:write"], {
       loopback: false,

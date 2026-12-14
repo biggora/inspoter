@@ -1940,6 +1940,43 @@ describe("assistant configuration tools", () => {
     ]);
   });
 
+  it("adds agent_create and agent_update for agents:write, and none under the marker", async () => {
+    const writer = (
+      await webhookTokensService.create(workspaceId, "config-writer", [
+        "agents:read",
+        "agents:write",
+        "logs:read",
+      ])
+    ).token;
+
+    const names = await listToolNames(writer);
+    expect(names).toEqual(
+      expect.arrayContaining(["agent_create", "agent_update"]),
+    );
+    expect(names).toContain("agent_get");
+    expect(await listToolNames(readerToken)).not.toContain("agent_create");
+    const marked = await toolNamesWith(writer, { [MARKER]: "1" });
+    for (const tool of TOKEN_ONLY_TOOLS) {
+      expect(marked).not.toContain(tool.name);
+    }
+
+    const created = await rpc(writer, "tools/call", {
+      name: "agent_create",
+      arguments: { name: `mcp-write-${randomUUID()}`, instructions: "x" },
+    });
+    expect(created.result?.isError).not.toBe(true);
+
+    const refused = await rpc(writer, "tools/call", {
+      name: "agent_create",
+      arguments: {
+        name: `mcp-write-${randomUUID()}`,
+        instructions: "x",
+        reportOnCompletion: true,
+      },
+    });
+    expect(refused.error ?? refused.result?.isError).toBeTruthy();
+  });
+
   it("is absent for a token without agents:read and refused when called anyway", async () => {
     expect(await listToolNames(logsOnlyToken)).not.toContain("agents_list");
     const body = await rpc(logsOnlyToken, "tools/call", {

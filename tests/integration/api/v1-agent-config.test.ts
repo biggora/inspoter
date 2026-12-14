@@ -45,7 +45,13 @@ import * as agentsService from "@/lib/services/agents";
 import * as mcpServersService from "@/lib/services/mcp-servers";
 import * as appConnectionsService from "@/lib/services/app-connections";
 import { GET as listAgents } from "@/app/api/v1/agents/route";
-import { GET as getAgent } from "@/app/api/v1/agents/[agentId]/route";
+import {
+  GET as getAgent,
+  PATCH as patchAgent,
+} from "@/app/api/v1/agents/[agentId]/route";
+import { POST as createAgentRoute } from "@/app/api/v1/agents/route";
+import { TOKEN_ONLY_TOOLS } from "@/lib/mcp/tools/agent-config";
+import * as schedulesService from "@/lib/services/agent-schedules";
 import { GET as listMcpServers } from "@/app/api/v1/mcp-servers/route";
 import { GET as getMcpServer } from "@/app/api/v1/mcp-servers/[serverId]/route";
 import { GET as listAppConnections } from "@/app/api/v1/app-connections/route";
@@ -454,21 +460,272 @@ describe("no secret, no address, no outbound call", () => {
     expect(decrypt).toHaveBeenCalled();
   });
 
-  // AC-AGT-018: a token reads servers and connections and nothing else. The
-  // routes export a handler per method, so a write method that is not exported
-  // is a 405 from the framework and shows up here first.
-  it("exports no method but GET on any of the five routes", () => {
-    for (const routeModule of [
-      agentsRoute,
-      agentRoute,
-      serversRoute,
-      serverRoute,
-      connectionsRoute,
-    ]) {
-      const methods = Object.keys(routeModule).filter((key) =>
-        ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(key),
-      );
-      expect(methods).toEqual(["GET"]);
+  // AC-AGT-018: a token reads servers and connections and nothing else, and
+  // writes agents only by creating and patching. The routes export a handler
+  // per method, so a method that is not exported is a 405 from the framework
+  // and a new one shows up here first.
+  it("exports exactly the documented methods on the five routes", () => {
+    const expected: Array<[Record<string, unknown>, string[]]> = [
+      [agentsRoute, ["GET", "POST"]],
+      [agentRoute, ["GET", "PATCH"]],
+      [serversRoute, ["GET"]],
+      [serverRoute, ["GET"]],
+      [connectionsRoute, ["GET"]],
+    ];
+    for (const [routeModule, methods] of expected) {
+      const exported = Object.keys(routeModule)
+        .filter((key) =>
+          ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(key),
+        )
+        .sort();
+      expect(exported).toEqual(methods);
     }
+  });
+});
+
+// Slice C2: agents:write over REST, and parity with the MCP tools.
+describe("agent writes", () => {
+  let writeToken: string;
+  let writeTokenId: string;
+
+  function send(
+    method: "POST" | "PATCH",
+    path: string,
+    token: string | null,
+    body: unknown,
+  ): NextRequest {
+    const headers = new Headers({ "content-type": "application/json" });
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return new NextRequest(`http://localhost${path}`, {
+      method,
+      headers,
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+  }
+
+  const create = (token: string | null, body: unknown) =>
+    createAgentRoute(send("POST", "/api/v1/agents", token, body));
+  const patch = (token: string | null, id: string, body: unknown) =>
+    patchAgent(
+      send("PATCH", `/api/v1/agents/${id}`, token, body),
+      params({ agentId: id }),
+    );
+
+  beforeAll(async () => {
+    const created = await webhookTokensService.create(workspaceId, "writer", [
+      "agents:read",
+      "agents:write",
+      "logs:read",
+    ]);
+    writeToken = created.token;
+    writeTokenId = created.id;
+  });
+
+  it("answers 401 without a valid token and 403 with agents:read only", async () => {
+    for (const token of [null, revokedToken, scopelessToken, "nope"]) {
+      const response = await create(token, { name: "x", instructions: "y" });
+      expect(response.status).toBe(401);
+      expect((await patch(token, agentId, { name: "x" })).status).toBe(401);
+    }
+    for (const response of [
+      await create(readToken, { name: "x", instructions: "y" }),
+      await patch(readToken, agentId, { name: "x" }),
+      await create(mcpOnlyToken, { name: "x", instructions: "y" }),
+    ]) {
+      const body = (await response.json()) as { error: { code: string } };
+      expect(response.status).toBe(403);
+      expect(body.error.code).toBe("FORBIDDEN");
+    }
+  });
+
+  it("answers 403 for a token holding agents:write but not agents:read", async () => {
+    // The token form refuses this pair, but a row saved before that rule (or
+    // by hand) still must not act.
+    const created = await webhookTokensService.create(
+      workspaceId,
+      "write-only",
+      ["agents:write"],
+    );
+
+    const response = await create(created.token, {
+      name: "x",
+      instructions: "y",
+    });
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(403);
+    expect(body.error.code).toBe("AGENTS_READ_REQUIRED");
+  });
+
+  it("creates with 201, flags the prompt and carries tokenPromptEdit", async () => {
+    const response = await create(writeToken, {
+      name: `${PREFIX} created`,
+      instructions: "Watch the logs.",
+      scopes: ["logs:read"],
+    });
+    const body = (await response.json()) as {
+      id: string;
+      scopes: string[];
+      tokenPromptEdit: { tokenId: string; pending: boolean };
+    };
+
+    expect(response.status).toBe(201);
+    expect(body.scopes).toEqual(["logs:read"]);
+    expect(body.tokenPromptEdit).toMatchObject({
+      tokenId: writeTokenId,
+      pending: true,
+    });
+  });
+
+  it.each([
+    ["reportOnCompletion", { reportOnCompletion: true }],
+    ["appConnectionIds", { appConnectionIds: ["a"] }],
+    ["mcpServerIds", { mcpServerIds: ["s"] }],
+    ["isActive", { isActive: false }],
+    ["scopes: agents:write", { scopes: ["agents:write"] }],
+    ["scopes: apps:read", { scopes: ["apps:read"] }],
+    ["an unknown key", { acknowledgeTokenEdit: true }],
+  ])("answers 400 on create with %s", async (_label, extra) => {
+    const response = await create(writeToken, {
+      name: `${PREFIX} bad`,
+      instructions: "x",
+      ...extra,
+    });
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("VALIDATION_FAILED");
+  });
+
+  it.each([
+    ["isActive: true", { isActive: true }],
+    ["an empty patch", {}],
+    ["reportOnCompletion", { reportOnCompletion: true }],
+    ["a target", { mcpServerIds: ["s"] }],
+    ["a body that is not JSON", "not json"],
+  ])("answers 400 on update with %s", async (_label, body) => {
+    expect((await patch(writeToken, agentId, body)).status).toBe(400);
+  });
+
+  it("refuses beyond-the-token scopes with 403 and AGENT_EXCEEDS_TOKEN", async () => {
+    const response = await create(writeToken, {
+      name: `${PREFIX} too much`,
+      instructions: "x",
+      scopes: ["mail:write"],
+    });
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(403);
+    expect(body.error.code).toBe("AGENT_EXCEEDS_TOKEN");
+  });
+
+  it("answers 404 for another workspace's agent and leaves it untouched", async () => {
+    const before = await agentsService.getAgent(otherWorkspaceId, otherAgentId);
+    const response = await patch(writeToken, otherAgentId, {
+      name: "mine now",
+    });
+
+    expect(response.status).toBe(404);
+    expect(
+      await agentsService.getAgent(otherWorkspaceId, otherAgentId),
+    ).toEqual(before);
+  });
+
+  it("answers 409 AGENT_SCHEDULED for a prompt edit of a scheduled agent", async () => {
+    const scheduled = await agentsService.createAgent(workspaceId, {
+      name: `${PREFIX} scheduled`,
+      instructions: "Scheduled.",
+      scopes: ["logs:read"],
+    });
+    await schedulesService.createSchedule(workspaceId, scheduled.id, {
+      name: "Hourly",
+      kind: "INTERVAL",
+      intervalSeconds: 3600,
+      timeZone: "UTC",
+    });
+
+    const refused = await patch(writeToken, scheduled.id, {
+      instructions: "new text",
+    });
+    const body = (await refused.json()) as { error: { code: string } };
+    const described = await patch(writeToken, scheduled.id, {
+      description: "fine",
+    });
+
+    expect(refused.status).toBe(409);
+    expect(body.error.code).toBe("AGENT_SCHEDULED");
+    expect(described.status).toBe(200);
+  });
+
+  it("answers 409 AGENT_NAME_CONFLICT for a taken name", async () => {
+    const response = await create(writeToken, {
+      name: `${PREFIX} agent`,
+      instructions: "x",
+    });
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(409);
+    expect(body.error.code).toBe("AGENT_NAME_CONFLICT");
+  });
+
+  it("creates the same agent through MCP and REST", async () => {
+    const tool = TOKEN_ONLY_TOOLS.find(
+      (entry) => entry.name === "agent_create",
+    )!;
+    const input = {
+      instructions: "Same on both surfaces.",
+      description: "Parity",
+      scopes: ["logs:read"],
+      maxSteps: 6,
+    };
+
+    const rest = (await (
+      await create(writeToken, { ...input, name: `${PREFIX} parity rest` })
+    ).json()) as Record<string, unknown>;
+    const result = await tool.invoke(
+      { ...input, name: `${PREFIX} parity mcp` },
+      {
+        workspaceId,
+        scopes: ["agents:read", "agents:write", "logs:read"],
+        tokenId: writeTokenId,
+        tokenName: "writer",
+      },
+    );
+    const mcp = JSON.parse(
+      (result.content[0] as { text: string }).text,
+    ) as Record<string, unknown>;
+
+    expect(result.isError).not.toBe(true);
+    // Everything but the identity, the name and the clock-stamped fields.
+    const shape = (value: Record<string, unknown>) => ({
+      ...value,
+      id: undefined,
+      name: undefined,
+      createdAt: undefined,
+      updatedAt: undefined,
+      tokenPromptEdit: {
+        ...(value.tokenPromptEdit as object),
+        at: undefined,
+      },
+    });
+    expect(shape(mcp)).toEqual(shape(rest));
+
+    const surfaces = (
+      await db.activity.findMany({
+        where: { workspaceId, operatorId: writeTokenId, entityType: "agent" },
+      })
+    ).map(
+      (entry) => (JSON.parse(entry.details!) as { surface: string }).surface,
+    );
+    expect(surfaces).toEqual(expect.arrayContaining(["rest", "mcp"]));
+  });
+
+  it("reaches no server, app or decryption", async () => {
+    vi.mocked(decrypt).mockClear();
+    await create(writeToken, { name: `${PREFIX} quiet`, instructions: "x" });
+
+    expect(decrypt).not.toHaveBeenCalled();
+    expect(openMcpClient).not.toHaveBeenCalled();
+    expect(createConnectionClient).not.toHaveBeenCalled();
   });
 });

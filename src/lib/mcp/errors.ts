@@ -83,7 +83,16 @@ import {
   NoteImageUnsupportedTypeError,
 } from "@/lib/services/note-images";
 import { ChannelWebhookNotFoundError } from "@/lib/services/webhookTokens";
-import { AgentNotFoundError } from "@/lib/services/agents";
+import {
+  AgentLimitReachedError,
+  AgentNameConflictError,
+  AgentNotFoundError,
+} from "@/lib/services/agents";
+import {
+  AgentChangedError,
+  AgentDelegationError,
+  TokenAgentLimitError,
+} from "@/lib/services/agent-config-token";
 import { McpServerNotFoundError } from "@/lib/services/mcp-servers";
 import { logError } from "@/lib/services/logs";
 
@@ -155,6 +164,11 @@ const EXPECTED_ERRORS = [
   MessageNameConflictError,
   ChannelWebhookNotFoundError,
   AgentNotFoundError,
+  AgentNameConflictError,
+  AgentLimitReachedError,
+  AgentDelegationError,
+  AgentChangedError,
+  TokenAgentLimitError,
   McpServerNotFoundError,
   NoteImageTooLargeError,
   NoteImageUnsupportedTypeError,

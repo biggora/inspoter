@@ -7,6 +7,7 @@ import {
 import { parseAgentScopes, type AgentScope } from "@/lib/agents/scopes";
 import type {
   AgentCreateInput,
+  AgentTokenUpdateInput,
   AgentUpdateInput,
 } from "@/lib/validation/agents";
 
@@ -292,9 +293,22 @@ export async function getAgent(
   return toDetail(row, await liveConnectionIds(workspaceId, [row]));
 }
 
+/** The review flag a token write sets in the same statement (FR-AGT-007). */
+export interface TokenPromptEditStamp {
+  tokenId: string;
+  at: Date;
+}
+
+const TOKEN_EDIT_DATA = (stamp: TokenPromptEditStamp) => ({
+  tokenPromptEditAt: stamp.at,
+  tokenPromptEditTokenId: stamp.tokenId,
+  tokenPromptEditPending: true,
+});
+
 export async function createAgent(
   workspaceId: string,
   input: AgentCreateInput,
+  tokenEdit?: TokenPromptEditStamp,
 ): Promise<AgentDetail> {
   await assertConnectionsInWorkspace(workspaceId, input.appConnectionIds ?? []);
   await assertMcpServersInWorkspace(workspaceId, input.mcpServerIds ?? []);
@@ -326,6 +340,7 @@ export async function createAgent(
             ? { reportOnCompletion: input.reportOnCompletion }
             : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(tokenEdit ? TOKEN_EDIT_DATA(tokenEdit) : {}),
         },
         select: DETAIL_SELECT,
       });
@@ -396,6 +411,105 @@ export async function updateAgent(
   }
 }
 
+/**
+ * What the token write rules (agents/delegation.ts) decide on. `scopes` is the
+ * raw stored array, unfiltered: an unknown value must refuse, not vanish.
+ */
+export interface AgentGuard {
+  scopes: string[];
+  systemKey: string | null;
+  updatedAt: Date;
+  /** Any AgentSchedule.isActive, whether or not the agent itself is. */
+  hasActiveSchedule: boolean;
+  name: string;
+  description: string | null;
+  instructions: string;
+  maxSteps: number;
+  maxTokens: number;
+  timeoutSeconds: number;
+  isActive: boolean;
+  tokenPromptEditPending: boolean;
+}
+
+export async function getAgentGuard(
+  workspaceId: string,
+  id: string,
+): Promise<AgentGuard> {
+  const row = await db.agent.findFirst({
+    where: { id, workspaceId },
+    select: {
+      scopes: true,
+      systemKey: true,
+      updatedAt: true,
+      name: true,
+      description: true,
+      instructions: true,
+      maxSteps: true,
+      maxTokens: true,
+      timeoutSeconds: true,
+      isActive: true,
+      tokenPromptEditPending: true,
+      _count: { select: { schedules: { where: { isActive: true } } } },
+    },
+  });
+  if (!row) throw new AgentNotFoundError();
+  const { _count, ...rest } = row;
+  return { ...rest, hasActiveSchedule: _count.schedules > 0 };
+}
+
+/**
+ * Writes only if the row is still the one that was read: `updatedAt` is in the
+ * `where`, and every write to an agent (a run finishing, an operator saving)
+ * moves it. Returns null when the row changed or is gone, and writes nothing.
+ */
+export async function updateAgentIfUnchanged(
+  workspaceId: string,
+  id: string,
+  expectedUpdatedAt: Date,
+  input: AgentTokenUpdateInput,
+  tokenEdit?: TokenPromptEditStamp,
+): Promise<AgentDetail | null> {
+  try {
+    const result = await db.agent.updateMany({
+      where: { id, workspaceId, updatedAt: expectedUpdatedAt },
+      data: {
+        ...(input.name !== undefined
+          ? {
+              name: normalizeLabelDisplayName(input.name),
+              normalizedName: normalizeLabelName(input.name),
+            }
+          : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.instructions !== undefined
+          ? { instructions: input.instructions }
+          : {}),
+        ...(input.scopes !== undefined ? { scopes: input.scopes } : {}),
+        ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
+        ...(input.maxTokens !== undefined
+          ? { maxTokens: input.maxTokens }
+          : {}),
+        ...(input.timeoutSeconds !== undefined
+          ? { timeoutSeconds: input.timeoutSeconds }
+          : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(tokenEdit ? TOKEN_EDIT_DATA(tokenEdit) : {}),
+      },
+    });
+    if (result.count === 0) return null;
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new AgentNameConflictError();
+    }
+    throw error;
+  }
+  return getAgent(workspaceId, id);
+}
+
 // Deleting an agent leaves its runs behind with agentId set to null; the run
 // snapshot keeps the history readable. That is the point of the SET NULL in
 // the migration, not an oversight.
@@ -464,4 +578,13 @@ export async function setAgentSkills(
     });
   });
   return toDetail(row, await liveConnectionIds(workspaceId, [row]));
+}
+
+/** How many of these ids are still agents of this workspace. */
+export async function countAgentsAmong(
+  workspaceId: string,
+  ids: readonly string[],
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  return db.agent.count({ where: { workspaceId, id: { in: [...ids] } } });
 }

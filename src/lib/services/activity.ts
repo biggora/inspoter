@@ -522,3 +522,24 @@ export async function list(
 
   return { items, nextCursor };
 }
+
+// Ids of the entities an actor created, newest first, for the best-effort
+// per-token agent cap (FR-AGT-007). The journal loses rows by design, so this
+// is an upper bound on what was journalled, never a record of ownership; the
+// caller intersects it with the rows that still exist. Bounded so a token that
+// has churned through many agents cannot make the read unbounded.
+const CREATED_IDS_LIMIT = 500;
+
+export async function listCreatedEntityIds(
+  workspaceId: string,
+  operatorId: string,
+  entityType: string,
+): Promise<string[]> {
+  const rows = await db.activity.findMany({
+    where: { workspaceId, operatorId, entityType, action: "create" },
+    select: { entityId: true },
+    orderBy: [{ timestamp: "desc" }, { id: "desc" }],
+    take: CREATED_IDS_LIMIT,
+  });
+  return rows.flatMap((row) => (row.entityId ? [row.entityId] : []));
+}
