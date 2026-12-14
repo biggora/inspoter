@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { Link, useRouter } from "@/i18n/navigation";
 import { PageBody } from "@/components/shell/page-body";
 import { PageHeader } from "@/components/shell/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -99,6 +100,7 @@ export function ChatsView({
   initialAgentId,
 }: ChatsViewProps) {
   const t = useTranslations("agents");
+  const format = useFormatter();
   const router = useRouter();
   const activeAgents = agents.filter((agent) => agent.isActive);
   const [selected, setSelected] = useState(initialSelected);
@@ -118,6 +120,14 @@ export function ChatsView({
   const [pendingDowngrade, setPendingDowngrade] = useState<AgentScope[] | null>(
     null,
   );
+
+  // The agent this chat runs with right now: the selector for a new chat, the
+  // conversation's own agent otherwise. Looked up in the full list, since a
+  // conversation may belong to a paused agent. Derived, so changing the
+  // selector or reassigning the conversation moves the notice with it.
+  const chatAgentId = selected ? selected.agentId : agentId;
+  const unreviewedEdit =
+    agents.find((agent) => agent.id === chatAgentId)?.tokenPromptEdit ?? null;
 
   const activeRun = useMemo(
     () => selected?.runs.find((run) => !TERMINAL.has(run.status)) ?? null,
@@ -450,6 +460,32 @@ export function ChatsView({
                     </SelectContent>
                   </Select>
                 </div>
+              ) : null}
+              {chatAgentId && unreviewedEdit?.pending ? (
+                <Alert
+                  variant="warning"
+                  role="status"
+                  aria-label={t("tokenEditBannerLabel")}
+                  className="mb-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <AlertDescription className="flex items-center gap-2">
+                    <Icon name="ri-alert-line" aria-hidden />
+                    <span>
+                      {t("chatTokenEditBanner", {
+                        date: format.dateTime(new Date(unreviewedEdit.at), {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }),
+                      })}
+                    </span>
+                  </AlertDescription>
+                  <Link
+                    href={`/agents/${chatAgentId}`}
+                    className="text-sm font-medium underline underline-offset-3"
+                  >
+                    {t("chatTokenEditOpenAgent")}
+                  </Link>
+                </Alert>
               ) : null}
               <div className="flex items-end gap-2">
                 <Textarea

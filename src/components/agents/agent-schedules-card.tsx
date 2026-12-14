@@ -28,15 +28,18 @@ import { Icon } from "@/components/ui/icon";
 import type { AgentScheduleSummary } from "@/lib/services/agent-schedules";
 import { agentSchedulesApi, ApiError } from "./api";
 import { ScheduleDialog, type ScheduleDialogState } from "./schedule-dialog";
+import type { TokenPromptEditState } from "./token-edit-guard";
 
 interface AgentSchedulesCardProps {
   agentId: string;
   schedules: AgentScheduleSummary[];
+  tokenPromptEdit?: TokenPromptEditState | null;
 }
 
 export function AgentSchedulesCard({
   agentId,
   schedules,
+  tokenPromptEdit,
 }: AgentSchedulesCardProps) {
   const t = useTranslations("agents");
   const format = useFormatter();
@@ -169,6 +172,7 @@ export function AgentSchedulesCard({
 
       <ScheduleDialog
         agentId={agentId}
+        tokenPromptEdit={tokenPromptEdit}
         state={dialogState}
         onOpenChange={(open) => {
           if (!open) setDialogState(null);

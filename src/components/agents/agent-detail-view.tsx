@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { Link, useRouter } from "@/i18n/navigation";
@@ -34,6 +34,11 @@ import {
 import { AgentScopesField } from "./agent-scopes-field";
 import { AgentSchedulesCard } from "./agent-schedules-card";
 import { RunDialog } from "./run-dialog";
+import {
+  TOKEN_EDIT_UNREVIEWED,
+  tokenEditAt,
+  useTokenEditGuard,
+} from "./token-edit-guard";
 
 // Read scopes whose content other people or systems write: mail and chat
 // messages, webhook-ingested alerts, and logs.
@@ -60,7 +65,12 @@ export function AgentDetailView({
   mcpServers = [],
 }: AgentDetailViewProps) {
   const t = useTranslations("agents");
+  const format = useFormatter();
   const router = useRouter();
+  const { guard, dialog: tokenEditDialog } = useTokenEditGuard(
+    agent.tokenPromptEdit,
+  );
+  const [reviewing, setReviewing] = useState(false);
   const [dialogState, setDialogState] = useState<AgentDialogState | null>(null);
   const [runOpen, setRunOpen] = useState(false);
 
@@ -103,17 +113,56 @@ export function AgentDetailView({
       // The connection ids are sent even when apps:read is unticked: the
       // resolver ignores them without the scope, and keeping them spares the
       // operator re-picking after a re-tick.
-      await agentsApi.update(agent.id, {
-        scopes,
-        appConnectionIds,
-        mcpServerIds,
-      });
+      const saved = await guard((ack) =>
+        agentsApi.update(agent.id, {
+          scopes,
+          appConnectionIds,
+          mcpServerIds,
+          ...ack,
+        }),
+      );
+      if (saved.status === "stopped") return;
       toast.success(t("accessSavedToast"));
       router.refresh();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("saveAgentError"));
     } finally {
       setSavingScopes(false);
+    }
+  }
+
+  // "Mark reviewed" names the edit the screen shows. If the token wrote again
+  // in the meantime the server answers 409 and the page reloads with the new
+  // date instead.
+  const pendingEdit = agent.tokenPromptEdit?.pending
+    ? agent.tokenPromptEdit
+    : null;
+
+  function formatEditDate(at: Date | string): string {
+    return format.dateTime(new Date(at), {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  }
+
+  async function markReviewed() {
+    if (!pendingEdit) return;
+    setReviewing(true);
+    try {
+      await agentsApi.reviewTokenEdit(agent.id, tokenEditAt(pendingEdit.at));
+      toast.success(t("tokenEditReviewedToast"));
+      router.refresh();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === TOKEN_EDIT_UNREVIEWED) {
+        toast.error(t("tokenEditChangedReload"));
+        router.refresh();
+      } else {
+        toast.error(
+          err instanceof ApiError ? err.message : t("saveAgentError"),
+        );
+      }
+    } finally {
+      setReviewing(false);
     }
   }
 
@@ -180,7 +229,43 @@ export function AgentDetailView({
       />
       <PageBody>
         <div className="flex flex-col gap-6">
-          <AgentSchedulesCard agentId={agent.id} schedules={schedules} />
+          {pendingEdit ? (
+            <Alert
+              variant="warning"
+              role="status"
+              aria-label={t("tokenEditBannerLabel")}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
+              <AlertDescription className="flex items-center gap-2">
+                <Icon name="ri-alert-line" aria-hidden />
+                <span>
+                  {pendingEdit.tokenName
+                    ? t("tokenEditBanner", {
+                        name: pendingEdit.tokenName,
+                        date: formatEditDate(pendingEdit.at),
+                      })
+                    : t("tokenEditBannerUnknownToken", {
+                        date: formatEditDate(pendingEdit.at),
+                      })}
+                </span>
+              </AlertDescription>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={reviewing}
+                onClick={markReviewed}
+              >
+                {t("markTokenEditReviewed")}
+              </Button>
+            </Alert>
+          ) : null}
+
+          <AgentSchedulesCard
+            agentId={agent.id}
+            schedules={schedules}
+            tokenPromptEdit={agent.tokenPromptEdit}
+          />
 
           <Card>
             <CardHeader>
@@ -190,6 +275,9 @@ export function AgentDetailView({
               <CardDescription>{t("accessDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              <p className="text-muted-foreground text-sm">
+                {t("accessTokenNote")}
+              </p>
               <AgentScopesField
                 value={scopes}
                 onChange={setScopes}
@@ -343,6 +431,8 @@ export function AgentDetailView({
           </Card>
         </div>
       </PageBody>
+
+      {tokenEditDialog}
 
       <AgentDialog
         state={dialogState}

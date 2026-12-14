@@ -56,6 +56,7 @@ import {
   ApiError,
   webhookTokensApi,
   type CreatedWebhookTokenDto,
+  type EditedAgentDto,
   type WebhookTokenDto,
 } from "./webhook-tokens-api";
 
@@ -92,6 +93,13 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
   const [revokeTarget, setRevokeTarget] = useState<WebhookTokenDto | null>(
     null,
   );
+  // The agents the token under the open permissions or revoke dialog has
+  // changed. Tagged with the token id so a slow answer for a dialog that was
+  // closed and reopened on another token is never shown.
+  const [editedAgents, setEditedAgents] = useState<{
+    tokenId: string;
+    agents: EditedAgentDto[];
+  } | null>(null);
   const [revoking, setRevoking] = useState(false);
 
   const [rotateTarget, setRotateTarget] = useState<WebhookTokenDto | null>(
@@ -165,9 +173,31 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
     }
   }
 
+  // Best effort: the list is a hint, so a failed read just shows nothing.
+  function loadEditedAgents(token: WebhookTokenDto) {
+    setEditedAgents(null);
+    webhookTokensApi
+      .editedAgents(token.id)
+      .then((agents) => setEditedAgents({ tokenId: token.id, agents }))
+      .catch(() => undefined);
+  }
+
+  function editedAgentsNote(token: WebhookTokenDto | null) {
+    if (!token || editedAgents?.tokenId !== token.id) return null;
+    if (editedAgents.agents.length === 0) return null;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("tokenEditedAgents", {
+          list: editedAgents.agents.map((agent) => agent.name).join(", "),
+        })}
+      </p>
+    );
+  }
+
   function openScopesDialog(token: WebhookTokenDto) {
     setScopesTarget(token);
     setEditedScopes(token.scopes);
+    loadEditedAgents(token);
   }
 
   async function handleScopesSubmit(event: FormEvent<HTMLFormElement>) {
@@ -362,7 +392,10 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setRevokeTarget(token)}
+                          onClick={() => {
+                            setRevokeTarget(token);
+                            loadEditedAgents(token);
+                          }}
                         >
                           {t("revokeButton")}
                         </Button>
@@ -467,6 +500,7 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
           >
             <FieldGroup>
               <McpScopeFields value={editedScopes} onChange={setEditedScopes} />
+              {editedAgentsNote(scopesTarget)}
             </FieldGroup>
             <DialogFooter>
               <DialogClose render={<Button variant="outline" type="button" />}>
@@ -499,6 +533,7 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
             <AlertDialogDescription>
               {t("revokeConfirmDescription")}
             </AlertDialogDescription>
+            {editedAgentsNote(revokeTarget)}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancelButton")}</AlertDialogCancel>

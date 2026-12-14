@@ -252,7 +252,7 @@
   "scopeGroupActivity": "Aktivitāte",
   "scopeGroupDomains": "Domēni",
   "scopeGroupAgents": "Asistenta konfigurācija",
-  "scopeGroupAgentsHint": "Tikai lasīšana. Nekad netiek piešķirta lietotnes aģentam. Lietotnes, MCP serveri un piekļuve tiem tiek mainīta tikai šeit.",
+  "scopeGroupAgentsHint": "Nekad netiek piešķirta lietotnes aģentam. Rediģēšanai nepieciešama lasīšana. Lietotnes, MCP serveri un piekļuve tiem tiek mainīta tikai šeit.",
   "embeddingProfileTitle": "Piezīmju iegultnes",
   "embeddingProfileDescription": "Izvēlieties atsevišķu OpenAI saderīgu akreditācijas ierakstu un iegultņu modeli semantiskai Piezīmju meklēšanai.",
   "embeddingCloudWarning": "Piezīmju Markdown saturs tiks nosūtīts izvēlētajam iegultņu galapunktam. Izmantojiet lokālu galapunktu, ja piezīmes nedrīkst atstāt šo serveri.",
@@ -271,5 +271,7 @@
   "embeddingProfileDisabledToast": "Iegultņu profils atspējots",
   "embeddingProfileSaveError": "Neizdevās atjaunināt iegultņu profilu.",
   "appConnectionsTitle": "Lietotņu savienojumi",
-  "appConnectionsCardDescription": "AdGuard Home, Radarr, qBittorrent un citu pašmitināto lietotņu adreses un akreditācijas dati"
+  "appConnectionsCardDescription": "AdGuard Home, Radarr, qBittorrent un citu pašmitināto lietotņu adreses un akreditācijas dati",
+  "scopeAccessConfigureAgents": "Izveidot un rediģēt aģentus šīs pilnvaras tiesību robežās",
+  "tokenEditedAgents": "Aģenti, ko mainīja šī pilnvara: {list}. Pilnvaras atsaukšana šīs izmaiņas neatceļ. Rotācija sāk jaunu sarakstu."
 }

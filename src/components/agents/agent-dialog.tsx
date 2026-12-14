@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { AgentDetail } from "@/lib/services/agents";
 import { AiDraftButton } from "./ai-draft-button";
 import { agentsApi, ApiError } from "./api";
+import { useTokenEditGuard } from "./token-edit-guard";
 import { useAiDraft } from "./use-ai-draft";
 
 export type AgentDialogState =
@@ -89,6 +90,14 @@ export function AgentDialog({
 
   const isEdit = state?.mode === "edit";
 
+  // Resuming a paused agent with an unreviewed token edit needs a confirmation
+  // (FR-AGT-007). When the data turns out stale the dialog closes: its agent
+  // is a snapshot, and reopening it shows the reloaded one.
+  const { guard, dialog: tokenEditDialog } = useTokenEditGuard(
+    state?.mode === "edit" ? state.agent.tokenPromptEdit : null,
+    () => handleOpenChange(false),
+  );
+
   // Reset when the dialog target changes, using React's "adjust state while
   // rendering on prop change" pattern instead of an effect.
   const [prevState, setPrevState] = useState(state);
@@ -142,7 +151,10 @@ export function AgentDialog({
         isActive,
       };
       if (state?.mode === "edit") {
-        await agentsApi.update(state.agent.id, payload);
+        const saved = await guard((ack) =>
+          agentsApi.update(state.agent.id, { ...payload, ...ack }),
+        );
+        if (saved.status === "stopped") return;
         toast.success(t("agentUpdatedToast"));
       } else {
         await agentsApi.create(payload);
@@ -357,6 +369,7 @@ export function AgentDialog({
             </Button>
           </DialogFooter>
         </form>
+        {tokenEditDialog}
       </DialogContent>
     </Dialog>
   );

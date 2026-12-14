@@ -100,6 +100,12 @@ export interface AgentTokenPromptEdit {
   tokenId: string | null;
   at: Date;
   pending: boolean;
+  /**
+   * The token's name, revoked tokens included; null once it is deleted. Only
+   * withTokenName() sets it, for the dashboard card. The token-facing views
+   * never carry it, so the /api/v1 and MCP agent shapes stay as pinned.
+   */
+  tokenName?: string | null;
 }
 
 export interface AgentSummary {
@@ -291,6 +297,29 @@ export async function getAgent(
   });
   if (!row) throw new AgentNotFoundError();
   return toDetail(row, await liveConnectionIds(workspaceId, [row]));
+}
+
+/**
+ * Adds the name of the token that wrote the pending edit, for the banner on the
+ * agent card. A separate read, scoped to the workspace, so the shared
+ * summary and detail reads (and the token views built on them) are unchanged.
+ */
+export async function withTokenName(
+  workspaceId: string,
+  agent: AgentDetail,
+): Promise<AgentDetail> {
+  const edit = agent.tokenPromptEdit;
+  if (!edit) return agent;
+  const token = edit.tokenId
+    ? await db.webhookToken.findFirst({
+        where: { id: edit.tokenId, workspaceId },
+        select: { name: true },
+      })
+    : null;
+  return {
+    ...agent,
+    tokenPromptEdit: { ...edit, tokenName: token?.name ?? null },
+  };
 }
 
 /** The review flag a token write sets in the same statement (FR-AGT-007). */

@@ -238,5 +238,17 @@
   "ragFullTextOnly": "Full-text only",
   "ragSourcesTitle": "Context sources",
   "sourceUnavailable": "unavailable",
-  "toolActivityTitle": "Activity ({count})"
+  "toolActivityTitle": "Activity ({count})",
+  "accessTokenNote": "API tokens can edit this agent within their own permissions. Changes to the instructions wait for your review.",
+  "tokenEditBannerLabel": "Unreviewed API token edit",
+  "tokenEditBanner": "Instructions changed by token {name} on {date}, not reviewed",
+  "tokenEditBannerUnknownToken": "Instructions changed by an API token on {date}, not reviewed",
+  "markTokenEditReviewed": "Mark reviewed",
+  "tokenEditReviewedToast": "Marked as reviewed",
+  "confirmTokenEditTitle": "This agent has an unreviewed token edit",
+  "confirmTokenEditBody": "This agent runs instructions an API token wrote. Review them before letting it run with more access or on its own.",
+  "confirmTokenEditAction": "Continue anyway",
+  "tokenEditChangedReload": "The token changed this agent again. The latest version is loaded; review it before confirming.",
+  "chatTokenEditBanner": "This agent runs instructions an API token changed on {date}. They have not been reviewed.",
+  "chatTokenEditOpenAgent": "Open agent"
 }

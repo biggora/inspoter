@@ -82,6 +82,63 @@ describe("McpScopeFields", () => {
     expect(onChange).toHaveBeenCalledWith(["agents:read"]);
   });
 
+  it("offers agents:write under Assistant configuration and ticks read with it", async () => {
+    const onChange = vi.fn();
+    renderWithIntl(<McpScopeFields value={[]} onChange={onChange} />);
+
+    const group = screen.getByRole("group", {
+      name: "Assistant configuration",
+    });
+    expect(
+      within(group).getByText(/Editing requires read\./),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      within(group).getByRole("checkbox", {
+        name: "Create and edit agents within this token's permissions",
+      }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith(["agents:write", "agents:read"]);
+  });
+
+  it("clears agents:write when agents:read is cleared, keeping the others", async () => {
+    const onChange = vi.fn();
+    renderWithIntl(
+      <McpScopeFields
+        value={["mail:read", "agents:read", "agents:write"]}
+        onChange={onChange}
+      />,
+    );
+
+    const group = screen.getByRole("group", {
+      name: "Assistant configuration",
+    });
+    await userEvent.click(
+      within(group).getByRole("checkbox", { name: "Search and read" }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith(["mail:read"]);
+  });
+
+  it("clears only agents:write when it is unticked", async () => {
+    const onChange = vi.fn();
+    renderWithIntl(
+      <McpScopeFields
+        value={["agents:read", "agents:write"]}
+        onChange={onChange}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Create and edit agents within this token's permissions",
+      }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith(["agents:read"]);
+  });
+
   it("reflects the granted scopes as checked boxes", () => {
     renderWithIntl(
       <McpScopeFields value={["mail:write"]} onChange={vi.fn()} />,

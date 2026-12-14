@@ -30,12 +30,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentScheduleSummary } from "@/lib/services/agent-schedules";
 import { agentSchedulesApi, ApiError } from "./api";
+import {
+  useTokenEditGuard,
+  type TokenPromptEditState,
+} from "./token-edit-guard";
 
 export type ScheduleDialogState =
   { mode: "create" } | { mode: "edit"; schedule: AgentScheduleSummary };
 
 interface ScheduleDialogProps {
   agentId: string;
+  /** The agent's latest token prompt edit, for the confirmation on enabling. */
+  tokenPromptEdit?: TokenPromptEditState | null;
   state: ScheduleDialogState | null;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
@@ -77,11 +83,15 @@ function browserTimeZone(): string {
 
 export function ScheduleDialog({
   agentId,
+  tokenPromptEdit,
   state,
   onOpenChange,
   onSaved,
 }: ScheduleDialogProps) {
   const t = useTranslations("agents");
+  // The prop follows router.refresh(), so after a stale-edit reload the next
+  // save asks about the edit the operator now sees; the dialog stays open.
+  const { guard, dialog: tokenEditDialog } = useTokenEditGuard(tokenPromptEdit);
   const nameId = useId();
   const nameErrorId = useId();
   const kindId = useId();
@@ -155,10 +165,19 @@ export function ScheduleDialog({
         isActive,
       };
       if (state?.mode === "edit") {
-        await agentSchedulesApi.update(agentId, state.schedule.id, payload);
+        const saved = await guard((ack) =>
+          agentSchedulesApi.update(agentId, state.schedule.id, {
+            ...payload,
+            ...ack,
+          }),
+        );
+        if (saved.status === "stopped") return;
         toast.success(t("scheduleUpdatedToast"));
       } else {
-        await agentSchedulesApi.create(agentId, payload);
+        const saved = await guard((ack) =>
+          agentSchedulesApi.create(agentId, { ...payload, ...ack }),
+        );
+        if (saved.status === "stopped") return;
         toast.success(t("scheduleCreatedToast"));
       }
       onSaved();
@@ -346,6 +365,7 @@ export function ScheduleDialog({
             </Button>
           </DialogFooter>
         </form>
+        {tokenEditDialog}
       </DialogContent>
     </Dialog>
   );

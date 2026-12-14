@@ -105,6 +105,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+// Set on the retry after the operator confirmed an unreviewed token edit.
+export interface TokenEditAckInput {
+  acknowledgeTokenEdit?: boolean;
+  expectedTokenPromptEditAt?: string;
+}
+
 export interface AgentInput {
   name: string;
   description?: string;
@@ -135,13 +141,19 @@ export const agentsApi = {
       method: "POST",
       body: JSON.stringify(input),
     }),
-  update: (id: string, input: Partial<AgentInput>) =>
+  update: (id: string, input: Partial<AgentInput> & TokenEditAckInput) =>
     request<AgentDetail>(`/api/agents/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
   remove: (id: string) =>
     request<void>(`/api/agents/${id}`, { method: "DELETE" }),
+  // "Mark reviewed": the date is the edit the screen showed (ISO string).
+  reviewTokenEdit: (id: string, expectedTokenPromptEditAt: string) =>
+    request<AgentDetail>(`/api/agents/${id}/token-review`, {
+      method: "POST",
+      body: JSON.stringify({ expectedTokenPromptEditAt }),
+    }),
   // The array order is the injection order of the skill bodies.
   setSkills: (id: string, skillIds: string[]) =>
     request<AgentDetail>(`/api/agents/${id}/skills`, {
@@ -170,7 +182,7 @@ export interface ScheduleInput {
 export const agentSchedulesApi = {
   list: (agentId: string) =>
     request<AgentScheduleSummary[]>(`/api/agents/${agentId}/schedules`),
-  create: (agentId: string, input: ScheduleInput) =>
+  create: (agentId: string, input: ScheduleInput & TokenEditAckInput) =>
     request<AgentScheduleSummary>(`/api/agents/${agentId}/schedules`, {
       method: "POST",
       body: JSON.stringify(input),
@@ -178,7 +190,7 @@ export const agentSchedulesApi = {
   update: (
     agentId: string,
     scheduleId: string,
-    input: Partial<ScheduleInput>,
+    input: Partial<ScheduleInput> & TokenEditAckInput,
   ) =>
     request<AgentScheduleSummary>(
       `/api/agents/${agentId}/schedules/${scheduleId}`,

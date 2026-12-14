@@ -238,5 +238,17 @@
   "ragFullTextOnly": "Только полнотекстовый поиск",
   "ragSourcesTitle": "Источники контекста",
   "sourceUnavailable": "недоступно",
-  "toolActivityTitle": "Активность ({count})"
+  "toolActivityTitle": "Активность ({count})",
+  "accessTokenNote": "API-токены могут изменять этого агента в пределах своих прав. Изменения инструкций ждут вашего просмотра.",
+  "tokenEditBannerLabel": "Непросмотренная правка API-токена",
+  "tokenEditBanner": "Инструкции изменены токеном {name} {date}, не просмотрены",
+  "tokenEditBannerUnknownToken": "Инструкции изменены API-токеном {date}, не просмотрены",
+  "markTokenEditReviewed": "Отметить как просмотренное",
+  "tokenEditReviewedToast": "Отмечено как просмотренное",
+  "confirmTokenEditTitle": "У этого агента есть непросмотренная правка токена",
+  "confirmTokenEditBody": "Этот агент выполняет инструкции, которые написал API-токен. Просмотрите их, прежде чем давать агенту больше доступа или запускать его самостоятельно.",
+  "confirmTokenEditAction": "Всё равно продолжить",
+  "tokenEditChangedReload": "Токен снова изменил этого агента. Загружена последняя версия; просмотрите её, прежде чем подтверждать.",
+  "chatTokenEditBanner": "Этот агент выполняет инструкции, которые API-токен изменил {date}. Они не просмотрены.",
+  "chatTokenEditOpenAgent": "Открыть агента"
 }

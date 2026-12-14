@@ -59,3 +59,35 @@ test("a token can be granted the Assistant configuration permission", async ({
     .click();
   await expect(row).toHaveCount(0);
 });
+
+// Editing agents needs reading them, so the picker ties the two together:
+// ticking write ticks read, and clearing read clears write (design §4.3).
+test("agents:write ticks agents:read and clearing read clears write", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/settings/webhooks");
+  await page.getByRole("button", { name: "New token", exact: true }).click();
+
+  const group = page
+    .getByRole("dialog")
+    .getByRole("group", { name: "Assistant configuration" });
+  const read = group.getByRole("checkbox", { name: "Search and read" });
+  const write = group.getByRole("checkbox", {
+    name: "Create and edit agents within this token's permissions",
+  });
+  await expect(group).toContainText("Editing requires read.");
+
+  await write.click();
+  await expect(write).toBeChecked();
+  await expect(read).toBeChecked();
+
+  await read.click();
+  await expect(read).not.toBeChecked();
+  await expect(write).not.toBeChecked();
+
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+});

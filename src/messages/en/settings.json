@@ -252,7 +252,7 @@
   "scopeGroupActivity": "Activity",
   "scopeGroupDomains": "Domains",
   "scopeGroupAgents": "Assistant configuration",
-  "scopeGroupAgentsHint": "Read-only. Never given to an in-app agent. Apps, MCP servers and their access are changed only here.",
+  "scopeGroupAgentsHint": "Never given to an in-app agent. Editing requires read. Apps, MCP servers and their access are changed only here.",
   "embeddingProfileTitle": "Notes embeddings",
   "embeddingProfileDescription": "Select a separate OpenAI-compatible credential and embedding model for semantic Notes retrieval.",
   "embeddingCloudWarning": "Markdown note content will be sent to the selected embedding endpoint. Use a local endpoint if notes must not leave this deployment.",
@@ -271,5 +271,7 @@
   "embeddingProfileDisabledToast": "Embedding profile disabled",
   "embeddingProfileSaveError": "Failed to update the embedding profile.",
   "appConnectionsTitle": "App connections",
-  "appConnectionsCardDescription": "Addresses and credentials of AdGuard Home, Radarr, qBittorrent and other self-hosted apps"
+  "appConnectionsCardDescription": "Addresses and credentials of AdGuard Home, Radarr, qBittorrent and other self-hosted apps",
+  "scopeAccessConfigureAgents": "Create and edit agents within this token's permissions",
+  "tokenEditedAgents": "Agents this token has changed: {list}. Revoking the token does not undo those changes. Rotating starts a new list."
 }

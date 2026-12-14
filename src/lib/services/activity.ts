@@ -543,3 +543,33 @@ export async function listCreatedEntityIds(
   });
   return rows.flatMap((row) => (row.entityId ? [row.entityId] : []));
 }
+
+// The agents an API token created or edited, for the token dialogs
+// (FR-AGT-007). Reads by the operatorId index; the journal loses rows by
+// design, so this is a display aid and not a record of ownership. Agents that
+// were deleted since are left out, and so are rows of other workspaces.
+const EDITED_AGENTS_LIMIT = 500;
+
+export async function listAgentsEditedByToken(
+  workspaceId: string,
+  tokenId: string,
+): Promise<{ id: string; name: string }[]> {
+  const rows = await db.activity.findMany({
+    where: {
+      workspaceId,
+      operatorId: tokenId,
+      entityType: "agent",
+      action: { in: ["create", "update"] },
+    },
+    select: { entityId: true },
+    orderBy: [{ timestamp: "desc" }, { id: "desc" }],
+    take: EDITED_AGENTS_LIMIT,
+  });
+  const ids = [...new Set(rows.flatMap((row) => row.entityId ?? []))];
+  if (ids.length === 0) return [];
+  return db.agent.findMany({
+    where: { workspaceId, id: { in: ids } },
+    select: { id: true, name: true },
+    orderBy: [{ normalizedName: "asc" }, { id: "asc" }],
+  });
+}

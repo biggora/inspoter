@@ -19,6 +19,12 @@ export interface WebhookTokenDto {
   scopes: TokenScope[];
 }
 
+/** An agent an API token created or edited (FR-AGT-007). */
+export interface EditedAgentDto {
+  id: string;
+  name: string;
+}
+
 export interface CreatedWebhookTokenDto {
   id: string;
   token: string;
@@ -89,6 +95,8 @@ export const webhookTokensApi = {
       method: "PATCH",
       body: JSON.stringify({ scopes }),
     }),
+  editedAgents: (id: string) =>
+    request<EditedAgentDto[]>(`/api/webhook-tokens/${id}/edited-agents`),
   revoke: (id: string) =>
     request<void>(`/api/webhook-tokens/${id}`, { method: "DELETE" }),
   rotate: (id: string) =>

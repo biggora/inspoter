@@ -110,7 +110,10 @@ const SCOPE_GROUPS: ReadonlyArray<{
     key: "agents",
     labelKey: "scopeGroupAgents",
     hintKey: "scopeGroupAgentsHint",
-    scopes: [{ scope: "agents:read", accessKey: "scopeAccessRead" }],
+    scopes: [
+      { scope: "agents:read", accessKey: "scopeAccessRead" },
+      { scope: "agents:write", accessKey: "scopeAccessConfigureAgents" },
+    ],
   },
 ];
 
@@ -124,9 +127,17 @@ export function McpScopeFields({ value, onChange }: McpScopeFieldsProps) {
   const idPrefix = useId();
 
   function toggle(scope: TokenScope, checked: boolean) {
-    onChange(
-      checked ? [...value, scope] : value.filter((entry) => entry !== scope),
-    );
+    // Editing agents needs reading them: ticking write ticks read, and
+    // clearing read clears write.
+    const next = new Set(value);
+    if (checked) {
+      next.add(scope);
+      if (scope === "agents:write") next.add("agents:read");
+    } else {
+      next.delete(scope);
+      if (scope === "agents:read") next.delete("agents:write");
+    }
+    onChange([...next]);
   }
 
   return (
