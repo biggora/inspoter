@@ -357,51 +357,286 @@ export async function createAgent(
   }
 }
 
+// Raised when an operator write would run, widen or enable a token's unreviewed
+// prompt edit without acknowledging it, when the acknowledged date is not the
+// edit now on the row, or when the flag changed between the decision and the
+// lock. Nothing was written. The interface reloads on it (FR-AGT-007, plan 5.f).
+export class AgentTokenEditUnreviewedError extends Error {
+  readonly code = "AGENT_TOKEN_EDIT_UNREVIEWED";
+
+  constructor() {
+    super(
+      "A token edited this agent's instructions and an operator has not reviewed it. Review the edit and confirm again.",
+    );
+    this.name = "AgentTokenEditUnreviewedError";
+  }
+}
+
+/**
+ * The operator's side of the review flag. `seam` orders a race in tests (like
+ * `runtime.now` elsewhere): production never passes it.
+ */
+export interface OperatorFlagActor {
+  acknowledgeTokenEdit?: boolean;
+  expectedTokenPromptEditAt?: Date;
+  seam?: {
+    /** After the flag state is read, before the lock is taken. */
+    afterRead?: () => Promise<void> | void;
+    /** Inside the transaction, right after the lock, before the write. */
+    afterLock?: () => Promise<void> | void;
+  };
+}
+
+export interface FlagState {
+  pending: boolean;
+  at: Date | null;
+}
+
+/** Reads the flag state an operator decision is made on. */
+export async function readFlagState(
+  workspaceId: string,
+  id: string,
+): Promise<FlagState> {
+  const row = await db.agent.findFirst({
+    where: { id, workspaceId },
+    select: { tokenPromptEditPending: true, tokenPromptEditAt: true },
+  });
+  if (!row) throw new AgentNotFoundError();
+  return { pending: row.tokenPromptEditPending, at: row.tokenPromptEditAt };
+}
+
+/**
+ * The state the lock must still find: the values the operator acknowledged, or
+ * the ones just read when there is no acknowledgement. An acknowledgement of
+ * another date than the stored one therefore fails the lock, not just a check.
+ */
+export function lockExpectation(
+  read: FlagState,
+  actor: OperatorFlagActor | undefined,
+): FlagState {
+  return actor?.acknowledgeTokenEdit === true && actor.expectedTokenPromptEditAt
+    ? { pending: true, at: actor.expectedTokenPromptEditAt }
+    : read;
+}
+
+/**
+ * First statement of every operator transaction that decides on the flag: a
+ * conditional update that matches only while the flag still has the state the
+ * decision was made on, and moves `updatedAt`. A token write that committed
+ * first changed the flag, so this matches nothing (409). A token write that
+ * starts after it waits for the commit, re-checks its `updatedAt` on the new
+ * row and fails with AGENT_CHANGED, then retries against the new state.
+ */
+export async function lockAgentFlag(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  id: string,
+  expected: FlagState,
+): Promise<void> {
+  const locked = await tx.agent.updateMany({
+    where: {
+      id,
+      workspaceId,
+      tokenPromptEditPending: expected.pending,
+      tokenPromptEditAt: expected.at,
+    },
+    data: { updatedAt: new Date() },
+  });
+  if (locked.count === 1) return;
+  const exists = await tx.agent.count({ where: { id, workspaceId } });
+  throw exists === 0
+    ? new AgentNotFoundError()
+    : new AgentTokenEditUnreviewedError();
+}
+
+/**
+ * While a token's prompt edit is unreviewed, running it with wider rights or
+ * unattended needs the operator's acknowledgement. The acknowledgement is
+ * checked by the lock (it carries the date), so a missing one is all that is
+ * left to refuse here.
+ */
+export function assertAcknowledged(
+  pending: boolean,
+  needsAck: boolean,
+  actor: OperatorFlagActor | undefined,
+): void {
+  // An acknowledgement is the pair: without the date it covers no edit.
+  if (
+    pending &&
+    needsAck &&
+    !(actor?.acknowledgeTokenEdit === true && actor.expectedTokenPromptEditAt)
+  ) {
+    throw new AgentTokenEditUnreviewedError();
+  }
+}
+
+type StoredForUpdate = Prisma.AgentGetPayload<{
+  select: {
+    name: true;
+    description: true;
+    instructions: true;
+    scopes: true;
+    appConnectionIds: true;
+    mcpServerIds: true;
+    maxSteps: true;
+    maxTokens: true;
+    timeoutSeconds: true;
+    reportOnCompletion: true;
+    isActive: true;
+    tokenPromptEditPending: true;
+  };
+}>;
+
+function sameSet(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value) => b.includes(value));
+}
+
+function widens(
+  next: readonly string[] | undefined,
+  stored: readonly string[],
+) {
+  return next !== undefined && next.some((value) => !stored.includes(value));
+}
+
+// What the write really changes, against the stored row. The dashboard dialog
+// sends every field every time, so the body's keys say nothing.
+function changedFieldsOf(
+  stored: StoredForUpdate,
+  input: AgentUpdateInput,
+): string[] {
+  const fields: string[] = [];
+  if (
+    input.name !== undefined &&
+    normalizeLabelDisplayName(input.name) !== stored.name
+  ) {
+    fields.push("name");
+  }
+  if (
+    input.description !== undefined &&
+    input.description !== (stored.description ?? "")
+  ) {
+    fields.push("description");
+  }
+  if (
+    input.instructions !== undefined &&
+    input.instructions !== stored.instructions
+  ) {
+    fields.push("instructions");
+  }
+  for (const key of ["scopes", "appConnectionIds", "mcpServerIds"] as const) {
+    const next = input[key];
+    if (next !== undefined && !sameSet(next, stored[key])) fields.push(key);
+  }
+  for (const key of [
+    "maxSteps",
+    "maxTokens",
+    "timeoutSeconds",
+    "reportOnCompletion",
+    "isActive",
+  ] as const) {
+    if (input[key] !== undefined && input[key] !== stored[key]) {
+      fields.push(key);
+    }
+  }
+  return fields;
+}
+
+export type AgentUpdateResult = AgentDetail & { changedFields: string[] };
+
+/**
+ * Operator (cookie) update. Reads the flag, then in one transaction takes the
+ * flag lock, re-reads the stored row and decides on it: the changed fields are
+ * computed here, never taken from the body, and a flagged agent needs the
+ * operator's acknowledgement to widen its scopes or targets or to resume.
+ * Only changed instructions clear the flag.
+ */
 export async function updateAgent(
   workspaceId: string,
   id: string,
   input: AgentUpdateInput,
-): Promise<AgentDetail> {
+  actor?: OperatorFlagActor,
+): Promise<AgentUpdateResult> {
   await assertConnectionsInWorkspace(workspaceId, input.appConnectionIds ?? []);
   await assertMcpServersInWorkspace(workspaceId, input.mcpServerIds ?? []);
+  const read = await readFlagState(workspaceId, id);
+  await actor?.seam?.afterRead?.();
   try {
-    const row = await db.agent.update({
-      where: { id_workspaceId: { id, workspaceId } },
-      data: {
-        ...(input.name !== undefined
-          ? {
-              name: normalizeLabelDisplayName(input.name),
-              normalizedName: normalizeLabelName(input.name),
-            }
-          : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.instructions !== undefined
-          ? { instructions: input.instructions }
-          : {}),
-        ...(input.scopes !== undefined ? { scopes: input.scopes } : {}),
-        ...(input.appConnectionIds !== undefined
-          ? { appConnectionIds: input.appConnectionIds }
-          : {}),
-        ...(input.mcpServerIds !== undefined
-          ? { mcpServerIds: input.mcpServerIds }
-          : {}),
-        ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
-        ...(input.maxTokens !== undefined
-          ? { maxTokens: input.maxTokens }
-          : {}),
-        ...(input.timeoutSeconds !== undefined
-          ? { timeoutSeconds: input.timeoutSeconds }
-          : {}),
-        ...(input.reportOnCompletion !== undefined
-          ? { reportOnCompletion: input.reportOnCompletion }
-          : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      },
-      select: DETAIL_SELECT,
+    const { row, changedFields } = await db.$transaction(async (tx) => {
+      await lockAgentFlag(tx, workspaceId, id, lockExpectation(read, actor));
+      await actor?.seam?.afterLock?.();
+      const stored = await tx.agent.findFirstOrThrow({
+        where: { id, workspaceId },
+        select: {
+          name: true,
+          description: true,
+          instructions: true,
+          scopes: true,
+          appConnectionIds: true,
+          mcpServerIds: true,
+          maxSteps: true,
+          maxTokens: true,
+          timeoutSeconds: true,
+          reportOnCompletion: true,
+          isActive: true,
+          tokenPromptEditPending: true,
+        },
+      });
+      const changed = changedFieldsOf(stored, input);
+      assertAcknowledged(
+        stored.tokenPromptEditPending,
+        widens(input.scopes, stored.scopes) ||
+          widens(input.appConnectionIds, stored.appConnectionIds) ||
+          widens(input.mcpServerIds, stored.mcpServerIds) ||
+          (input.isActive === true && !stored.isActive),
+        actor,
+      );
+      const updated = await tx.agent.update({
+        where: { id_workspaceId: { id, workspaceId } },
+        data: {
+          ...(input.name !== undefined
+            ? {
+                name: normalizeLabelDisplayName(input.name),
+                normalizedName: normalizeLabelName(input.name),
+              }
+            : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+          ...(input.instructions !== undefined
+            ? { instructions: input.instructions }
+            : {}),
+          ...(input.scopes !== undefined ? { scopes: input.scopes } : {}),
+          ...(input.appConnectionIds !== undefined
+            ? { appConnectionIds: input.appConnectionIds }
+            : {}),
+          ...(input.mcpServerIds !== undefined
+            ? { mcpServerIds: input.mcpServerIds }
+            : {}),
+          ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
+          ...(input.maxTokens !== undefined
+            ? { maxTokens: input.maxTokens }
+            : {}),
+          ...(input.timeoutSeconds !== undefined
+            ? { timeoutSeconds: input.timeoutSeconds }
+            : {}),
+          ...(input.reportOnCompletion !== undefined
+            ? { reportOnCompletion: input.reportOnCompletion }
+            : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          // Only changed instructions are a review; the date and the token
+          // stay as history.
+          ...(changed.includes("instructions") && stored.tokenPromptEditPending
+            ? { tokenPromptEditPending: false }
+            : {}),
+        },
+        select: DETAIL_SELECT,
+      });
+      return { row: updated, changedFields: changed };
     });
-    return toDetail(row, await liveConnectionIds(workspaceId, [row]));
+    return {
+      ...toDetail(row, await liveConnectionIds(workspaceId, [row])),
+      changedFields,
+    };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002") throw new AgentNameConflictError();
@@ -409,6 +644,34 @@ export async function updateAgent(
     }
     throw error;
   }
+}
+
+/**
+ * "Mark reviewed": clears the flag if it still stands for the edit the
+ * operator was shown. A stale date, an already cleared flag and a race with a
+ * token rewrite all match nothing and answer the same 409.
+ */
+export async function markTokenEditReviewed(
+  workspaceId: string,
+  id: string,
+  expectedTokenPromptEditAt: Date,
+): Promise<AgentDetail> {
+  const result = await db.agent.updateMany({
+    where: {
+      id,
+      workspaceId,
+      tokenPromptEditPending: true,
+      tokenPromptEditAt: expectedTokenPromptEditAt,
+    },
+    data: { tokenPromptEditPending: false },
+  });
+  if (result.count === 0) {
+    const exists = await db.agent.count({ where: { id, workspaceId } });
+    throw exists === 0
+      ? new AgentNotFoundError()
+      : new AgentTokenEditUnreviewedError();
+  }
+  return getAgent(workspaceId, id);
 }
 
 /**

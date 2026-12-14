@@ -103,6 +103,29 @@ const timeoutSecondsSchema = z
   .min(AGENT_TIMEOUT_SECONDS_MIN, { error: () => M.timeoutRange })
   .max(AGENT_TIMEOUT_SECONDS_MAX, { error: () => M.timeoutRange });
 
+// An operator's acknowledgement of an unreviewed token edit (FR-AGT-007,
+// AC-AGT-019). It is dashboard-only: the token schemas below are strict and
+// carry neither key. The date is the edit date the interface showed, so an
+// acknowledgement cannot cover a rewrite it never saw.
+const expectedTokenPromptEditAtSchema = z.iso
+  .datetime({ error: () => M.expectedDateInvalid })
+  .transform((value) => new Date(value));
+
+const ackShape = {
+  acknowledgeTokenEdit: z.boolean().optional(),
+  expectedTokenPromptEditAt: expectedTokenPromptEditAtSchema.optional(),
+};
+
+function ackIsComplete(input: {
+  acknowledgeTokenEdit?: boolean;
+  expectedTokenPromptEditAt?: Date;
+}): boolean {
+  return (
+    input.acknowledgeTokenEdit !== true ||
+    input.expectedTokenPromptEditAt !== undefined
+  );
+}
+
 export const agentCreateSchema = z
   .object({
     name: nameSchema,
@@ -132,11 +155,29 @@ export const agentUpdateSchema = z
     timeoutSeconds: timeoutSecondsSchema.optional(),
     reportOnCompletion: z.boolean().optional(),
     isActive: z.boolean().optional(),
+    ...ackShape,
   })
   .strict()
-  .refine((input) => Object.keys(input).length > 0, {
-    error: () => M.updateFieldsRequired,
+  // The acknowledgement keys alone change nothing.
+  .refine(
+    (input) =>
+      Object.keys(input).some(
+        (key) =>
+          key !== "acknowledgeTokenEdit" && key !== "expectedTokenPromptEditAt",
+      ),
+    { error: () => M.updateFieldsRequired },
+  )
+  .refine((input) => !input.acknowledgeTokenEdit || ackIsComplete(input), {
+    path: ["expectedTokenPromptEditAt"],
+    error: () => M.expectedDateRequired,
   });
+
+// Body of POST /api/agents/{id}/token-review ("Mark reviewed").
+export const agentTokenReviewSchema = z
+  .object({
+    expectedTokenPromptEditAt: expectedTokenPromptEditAtSchema,
+  })
+  .strict();
 
 // What an API token holding agents:write may send (FR-AGT-007, plan 5.b). The
 // keys are spelt out rather than derived from the dashboard schemas, so a field
@@ -304,9 +345,13 @@ function requireKindFields(input: {
 }
 
 export const agentScheduleCreateSchema = z
-  .object(scheduleShape)
+  .object({ ...scheduleShape, ...ackShape })
   .strict()
-  .refine(requireKindFields, { error: () => M.scheduleFieldsRequired });
+  .refine(requireKindFields, { error: () => M.scheduleFieldsRequired })
+  .refine((input) => !input.acknowledgeTokenEdit || ackIsComplete(input), {
+    path: ["expectedTokenPromptEditAt"],
+    error: () => M.expectedDateRequired,
+  });
 
 export const agentScheduleUpdateSchema = z
   .object({
@@ -314,12 +359,22 @@ export const agentScheduleUpdateSchema = z
     name: scheduleNameSchema.optional(),
     kind: scheduleShape.kind.optional(),
     timeZone: timeZoneSchema.optional(),
+    ...ackShape,
   })
   .strict()
-  .refine((input) => Object.keys(input).length > 0, {
-    error: () => M.updateFieldsRequired,
-  })
-  .refine(requireKindFields, { error: () => M.scheduleFieldsRequired });
+  .refine(
+    (input) =>
+      Object.keys(input).some(
+        (key) =>
+          key !== "acknowledgeTokenEdit" && key !== "expectedTokenPromptEditAt",
+      ),
+    { error: () => M.updateFieldsRequired },
+  )
+  .refine(requireKindFields, { error: () => M.scheduleFieldsRequired })
+  .refine((input) => !input.acknowledgeTokenEdit || ackIsComplete(input), {
+    path: ["expectedTokenPromptEditAt"],
+    error: () => M.expectedDateRequired,
+  });
 
 // The task text of a single run. Optional: an agent whose instructions already
 // say what to do every time does not need one.
@@ -350,6 +405,7 @@ export type AgentScheduleUpdateInput = z.output<
   typeof agentScheduleUpdateSchema
 >;
 export type AgentUpdateInput = z.output<typeof agentUpdateSchema>;
+export type AgentTokenReviewInput = z.output<typeof agentTokenReviewSchema>;
 export type AgentTokenCreateInput = z.output<typeof agentTokenCreateSchema>;
 export type AgentTokenUpdateInput = z.output<typeof agentTokenUpdateSchema>;
 export type SkillCreateInput = z.output<typeof skillCreateSchema>;

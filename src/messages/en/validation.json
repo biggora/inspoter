@@ -164,6 +164,8 @@
   },
   "agent": {
     "nameRequired": "Name is required",
+    "expectedDateInvalid": "The edit date is not a valid date",
+    "expectedDateRequired": "Acknowledging a token edit needs the edit date the screen showed",
     "nameTooLong": "Name must not exceed 80 characters",
     "descriptionTooLong": "Description must not exceed 280 characters",
     "instructionsRequired": "Instructions are required",

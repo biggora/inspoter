@@ -37,4 +37,20 @@ describe("proxy auth exemptions", () => {
   it("lets a request with a session cookie through", () => {
     expect(proxy(request("/api/webhook-tokens", true)).status).not.toBe(307);
   });
+
+  // FR-AGT-007: "Mark reviewed" is session-only. A bearer token is not a
+  // session, so the proxy sends it to /login (307) before the route runs; the
+  // route's own DAL check refuses it again.
+  it("does not let a bearer token reach the token-review route without a session", () => {
+    const headers = new Headers({ authorization: "Bearer inspoter_whatever" });
+    const response = proxy(
+      new NextRequest("http://localhost:3800/api/agents/a1/token-review", {
+        method: "POST",
+        headers,
+      }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/login");
+  });
 });

@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { updateAgentAsToken } from "@/lib/services/agent-config-token";
 import { db } from "@/lib/db";
 import * as agentsService from "@/lib/services/agents";
 import * as skillsService from "@/lib/services/skills";
@@ -440,5 +449,412 @@ describe("agent MCP servers (slice B1)", () => {
       mcpServerIds: [keep],
     });
     expect(saved.mcpServerIds).toEqual([keep]);
+  });
+});
+
+// FR-AGT-007 / AC-AGT-019, operator side: the review flag a token's prompt
+// edit leaves, what clears it, and what needs an acknowledgement of that very
+// edit while it stands.
+describe("an unreviewed token edit (operator side)", () => {
+  const EDIT_AT = new Date("2026-12-14T09:00:00.000Z");
+  const STALE_AT = new Date("2026-12-14T08:00:00.000Z");
+  const ack = {
+    acknowledgeTokenEdit: true,
+    expectedTokenPromptEditAt: EDIT_AT,
+  };
+  const unreviewed = { code: "AGENT_TOKEN_EDIT_UNREVIEWED" };
+
+  // The payload agent-dialog.tsx sends on every save: all fields, trimmed.
+  function dialogPayload(
+    agent: Awaited<ReturnType<typeof agentsService.getAgent>>,
+    overrides: Record<string, unknown> = {},
+  ) {
+    return {
+      name: agent.name,
+      description: agent.description ?? "",
+      instructions: agent.instructions,
+      maxSteps: agent.maxSteps,
+      maxTokens: agent.maxTokens,
+      timeoutSeconds: agent.timeoutSeconds,
+      reportOnCompletion: agent.reportOnCompletion,
+      isActive: agent.isActive,
+      ...overrides,
+    };
+  }
+
+  async function flagged(
+    data: {
+      scopes?: Array<"logs:read" | "mail:read">;
+      isActive?: boolean;
+      pending?: boolean;
+    } = {},
+  ) {
+    const agent = await agentsService.createAgent(workspaceId, {
+      name: `Flagged ${randomUUID().slice(0, 8)}`,
+      instructions: "Written by a token.",
+      scopes: data.scopes ?? ["logs:read"],
+      isActive: data.isActive ?? true,
+    });
+    await db.agent.update({
+      where: { id: agent.id },
+      data: {
+        tokenPromptEditAt: EDIT_AT,
+        tokenPromptEditTokenId: "tok-1",
+        tokenPromptEditPending: data.pending ?? true,
+      },
+    });
+    return agentsService.getAgent(workspaceId, agent.id);
+  }
+
+  const stored = (id: string) => db.agent.findUniqueOrThrow({ where: { id } });
+
+  it("keeps the flag when the dialog saves the same instructions with a new limit or a pause", async () => {
+    const agent = await flagged();
+
+    const first = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(agent, { maxSteps: 12 }),
+    );
+    const second = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(agent, { maxSteps: 12, isActive: false }),
+    );
+
+    expect(first.changedFields).toEqual(["maxSteps"]);
+    expect(second.changedFields).toEqual(["isActive"]);
+    const row = await stored(agent.id);
+    expect(row.tokenPromptEditPending).toBe(true);
+    expect(row.tokenPromptEditAt).toEqual(EDIT_AT);
+    expect(second.tokenPromptEdit).toMatchObject({ pending: true });
+  });
+
+  it("reports only what differs from the stored row, and nothing for an unchanged save", async () => {
+    const agent = await flagged();
+
+    const saved = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(agent),
+    );
+    const renamed = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(agent, { name: "Renamed", description: "Now described" }),
+    );
+
+    expect(saved.changedFields).toEqual([]);
+    expect(renamed.changedFields.sort()).toEqual(["description", "name"]);
+    expect((await stored(agent.id)).tokenPromptEditPending).toBe(true);
+  });
+
+  it("clears the flag only when the instructions really change, and keeps the date and token as history", async () => {
+    const agent = await flagged();
+
+    const saved = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(agent, { instructions: "Reviewed and rewritten." }),
+    );
+
+    expect(saved.changedFields).toEqual(["instructions"]);
+    const row = await stored(agent.id);
+    expect(row.tokenPromptEditPending).toBe(false);
+    expect(row.tokenPromptEditAt).toEqual(EDIT_AT);
+    expect(row.tokenPromptEditTokenId).toBe("tok-1");
+  });
+
+  it("needs the acknowledgement to widen scopes, and refuses a stale date without writing", async () => {
+    const agent = await flagged();
+    const widened: { scopes: Array<"logs:read" | "mail:read"> } = {
+      scopes: ["logs:read", "mail:read"],
+    };
+
+    await expect(
+      agentsService.updateAgent(workspaceId, agent.id, widened),
+    ).rejects.toMatchObject(unreviewed);
+    await expect(
+      agentsService.updateAgent(workspaceId, agent.id, widened, {
+        acknowledgeTokenEdit: true,
+        expectedTokenPromptEditAt: STALE_AT,
+      }),
+    ).rejects.toMatchObject(unreviewed);
+    expect((await stored(agent.id)).scopes).toEqual(["logs:read"]);
+
+    const saved = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      widened,
+      ack,
+    );
+    expect(saved.scopes).toEqual(["logs:read", "mail:read"]);
+    // The acknowledgement is single-use and does not clear the flag.
+    expect((await stored(agent.id)).tokenPromptEditPending).toBe(true);
+  });
+
+  it("treats an acknowledgement without the date as none", async () => {
+    const agent = await flagged();
+
+    await expect(
+      agentsService.updateAgent(
+        workspaceId,
+        agent.id,
+        { scopes: ["logs:read", "mail:read"] },
+        { acknowledgeTokenEdit: true },
+      ),
+    ).rejects.toMatchObject(unreviewed);
+    expect((await stored(agent.id)).scopes).toEqual(["logs:read"]);
+  });
+
+  it("needs the acknowledgement to widen the targets", async () => {
+    const agent = await flagged();
+    const server = await db.mcpServerConnection.create({
+      data: {
+        workspaceId,
+        label: "Docs",
+        prefix: `docs${randomUUID().slice(0, 6)}`,
+        url: "https://mcp.example.invalid/mcp",
+        encryptedData: "x",
+        iv: "x",
+        authTag: "x",
+        maskedHint: "****",
+        updatedAt: new Date(),
+      },
+    });
+
+    await expect(
+      agentsService.updateAgent(workspaceId, agent.id, {
+        mcpServerIds: [server.id],
+      }),
+    ).rejects.toMatchObject(unreviewed);
+    const saved = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      { mcpServerIds: [server.id] },
+      ack,
+    );
+    expect(saved.mcpServerIds).toEqual([server.id]);
+  });
+
+  it("needs the acknowledgement to resume a paused agent", async () => {
+    const agent = await flagged({ isActive: false });
+
+    await expect(
+      agentsService.updateAgent(workspaceId, agent.id, { isActive: true }),
+    ).rejects.toMatchObject(unreviewed);
+    expect((await stored(agent.id)).isActive).toBe(false);
+
+    const saved = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      { isActive: true },
+      ack,
+    );
+    expect(saved.isActive).toBe(true);
+  });
+
+  it("lets narrowing, pausing and saving a resumed-unchanged agent through without one", async () => {
+    const agent = await flagged({ scopes: ["logs:read", "mail:read"] });
+
+    const narrowed = await agentsService.updateAgent(workspaceId, agent.id, {
+      scopes: ["logs:read"],
+    });
+    const paused = await agentsService.updateAgent(workspaceId, agent.id, {
+      isActive: false,
+    });
+    const same = await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(await agentsService.getAgent(workspaceId, agent.id)),
+    );
+
+    expect(narrowed.scopes).toEqual(["logs:read"]);
+    expect(paused.isActive).toBe(false);
+    expect(same.changedFields).toEqual([]);
+  });
+
+  it("refuses an acknowledgement once the flag is gone or belongs to another edit", async () => {
+    const cleared = await flagged({ pending: false });
+
+    await expect(
+      agentsService.updateAgent(
+        workspaceId,
+        cleared.id,
+        { scopes: ["logs:read", "mail:read"] },
+        ack,
+      ),
+    ).rejects.toMatchObject(unreviewed);
+    expect((await stored(cleared.id)).scopes).toEqual(["logs:read"]);
+  });
+
+  it("behaves as before when no edit is pending", async () => {
+    const agent = await agentsService.createAgent(workspaceId, {
+      name: `Plain ${randomUUID().slice(0, 8)}`,
+      instructions: "Operator text.",
+      isActive: false,
+    });
+
+    const saved = await agentsService.updateAgent(workspaceId, agent.id, {
+      scopes: ["logs:read", "mail:read"],
+      isActive: true,
+    });
+
+    expect(saved.scopes).toEqual(["logs:read", "mail:read"]);
+    expect(saved.isActive).toBe(true);
+    expect(saved.tokenPromptEdit).toBeNull();
+  });
+
+  describe("races with a token write", () => {
+    const token = () => ({
+      tokenId: "tok-race",
+      tokenName: "race bot",
+      workspaceId,
+      scopes: ["agents:read", "agents:write", "logs:read"] as never[],
+    });
+
+    it("a token rewrite between the operator's read and the lock: 409, nothing written", async () => {
+      const agent = await agentsService.createAgent(workspaceId, {
+        name: `Racing ${randomUUID().slice(0, 8)}`,
+        instructions: "Operator text.",
+        scopes: ["logs:read"],
+      });
+
+      await expect(
+        agentsService.updateAgent(
+          workspaceId,
+          agent.id,
+          { maxSteps: 3, scopes: ["logs:read", "mail:read"] },
+          {
+            seam: {
+              afterRead: async () => {
+                await updateAgentAsToken(
+                  token(),
+                  agent.id,
+                  { instructions: "Rewritten by a token." },
+                  "mcp",
+                );
+              },
+            },
+          },
+        ),
+      ).rejects.toMatchObject(unreviewed);
+
+      const row = await stored(agent.id);
+      expect(row.maxSteps).toBe(8);
+      expect(row.scopes).toEqual(["logs:read"]);
+      expect(row.tokenPromptEditPending).toBe(true);
+    });
+
+    it("a token write during the operator's transaction fails its guard, retries and then lands", async () => {
+      const agent = await agentsService.createAgent(workspaceId, {
+        name: `Racing ${randomUUID().slice(0, 8)}`,
+        instructions: "Operator text.",
+        scopes: ["logs:read"],
+      });
+      const attempts: number[] = [];
+      let tokenWrite: Promise<unknown> | undefined;
+
+      await agentsService.updateAgent(
+        workspaceId,
+        agent.id,
+        { maxSteps: 3 },
+        {
+          seam: {
+            afterLock: async () => {
+              tokenWrite = updateAgentAsToken(
+                token(),
+                agent.id,
+                { description: "Written during the transaction" },
+                "mcp",
+                {
+                  now: () => new Date(),
+                  afterGuardRead: (attempt) => {
+                    attempts.push(attempt);
+                  },
+                },
+              );
+              await vi.waitFor(() => expect(attempts).toEqual([0]));
+              await new Promise((resolve) => setTimeout(resolve, 250));
+            },
+          },
+        },
+      );
+
+      await tokenWrite;
+      expect(attempts).toEqual([0, 1]);
+      const row = await stored(agent.id);
+      expect(row.maxSteps).toBe(3);
+      expect(row.description).toBe("Written during the transaction");
+    });
+  });
+});
+
+describe("markTokenEditReviewed", () => {
+  const EDIT_AT = new Date("2026-12-14T09:00:00.000Z");
+
+  async function flagged(pending = true) {
+    const agent = await makeAgent(
+      workspaceId,
+      `Review ${randomUUID().slice(0, 8)}`,
+    );
+    await db.agent.update({
+      where: { id: agent.id },
+      data: {
+        tokenPromptEditAt: EDIT_AT,
+        tokenPromptEditTokenId: "tok-1",
+        tokenPromptEditPending: pending,
+      },
+    });
+    return agent;
+  }
+
+  it("clears the flag for the edit that was shown and keeps the history", async () => {
+    const agent = await flagged();
+
+    const reviewed = await agentsService.markTokenEditReviewed(
+      workspaceId,
+      agent.id,
+      EDIT_AT,
+    );
+
+    expect(reviewed.tokenPromptEdit).toEqual({
+      tokenId: "tok-1",
+      at: EDIT_AT,
+      pending: false,
+    });
+  });
+
+  it("refuses a stale date, a cleared flag and a repeat, changing nothing", async () => {
+    const agent = await flagged();
+
+    await expect(
+      agentsService.markTokenEditReviewed(
+        workspaceId,
+        agent.id,
+        new Date("2026-12-14T08:00:00.000Z"),
+      ),
+    ).rejects.toMatchObject({ code: "AGENT_TOKEN_EDIT_UNREVIEWED" });
+    expect(
+      (await db.agent.findUniqueOrThrow({ where: { id: agent.id } }))
+        .tokenPromptEditPending,
+    ).toBe(true);
+
+    await agentsService.markTokenEditReviewed(workspaceId, agent.id, EDIT_AT);
+    await expect(
+      agentsService.markTokenEditReviewed(workspaceId, agent.id, EDIT_AT),
+    ).rejects.toMatchObject({ code: "AGENT_TOKEN_EDIT_UNREVIEWED" });
+    const none = await flagged(false);
+    await expect(
+      agentsService.markTokenEditReviewed(workspaceId, none.id, EDIT_AT),
+    ).rejects.toMatchObject({ code: "AGENT_TOKEN_EDIT_UNREVIEWED" });
+  });
+
+  it("answers not found for another workspace's agent", async () => {
+    const foreign = await makeAgent(otherWorkspaceId, "Theirs");
+
+    await expect(
+      agentsService.markTokenEditReviewed(workspaceId, foreign.id, EDIT_AT),
+    ).rejects.toBeInstanceOf(agentsService.AgentNotFoundError);
   });
 });

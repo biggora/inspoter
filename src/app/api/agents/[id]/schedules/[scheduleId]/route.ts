@@ -24,11 +24,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     return jsonResponse({ error: parsed.error.issues }, { status: 400 });
   }
 
+  const { acknowledgeTokenEdit, expectedTokenPromptEditAt, ...fields } =
+    parsed.data;
+
   try {
     const schedule = await schedulesService.updateSchedule(
       workspace.id,
       scheduleId,
-      parsed.data,
+      fields,
+      undefined,
+      { acknowledgeTokenEdit, expectedTokenPromptEditAt },
     );
     recordActivity(workspace.id, {
       operatorId: operator.id,

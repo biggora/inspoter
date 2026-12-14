@@ -39,11 +39,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     return jsonResponse({ error: parsed.error.issues }, { status: 400 });
   }
 
+  const { acknowledgeTokenEdit, expectedTokenPromptEditAt, ...fields } =
+    parsed.data;
+
   try {
     const schedule = await schedulesService.createSchedule(
       workspace.id,
       id,
-      parsed.data,
+      fields,
+      undefined,
+      { acknowledgeTokenEdit, expectedTokenPromptEditAt },
     );
     recordActivity(workspace.id, {
       operatorId: operator.id,

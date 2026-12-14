@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { updateAgentAsToken } from "@/lib/services/agent-config-token";
 import { db } from "@/lib/db";
 import * as agentsService from "@/lib/services/agents";
 import * as runsService from "@/lib/services/agent-runs";
@@ -262,5 +271,292 @@ describe("deleteSchedule", () => {
     await expect(
       schedulesService.deleteSchedule(workspaceId, schedule.id),
     ).rejects.toBeInstanceOf(schedulesService.AgentScheduleNotFoundError);
+  });
+});
+
+// FR-AGT-007 / AC-AGT-019: while a token's prompt edit is unreviewed, creating
+// an active schedule and enabling one need the operator's acknowledgement of
+// that very edit, and both take the agent's flag lock so a token write racing
+// them is caught on one side or the other.
+describe("an unreviewed token edit", () => {
+  const EDIT_AT = new Date("2026-12-14T09:00:00.000Z");
+  const OTHER_AT = new Date("2026-12-14T09:30:00.000Z");
+  const ack = {
+    acknowledgeTokenEdit: true,
+    expectedTokenPromptEditAt: EDIT_AT,
+  };
+  const input = {
+    name: "Hourly",
+    kind: "INTERVAL" as const,
+    intervalSeconds: 3_600,
+    timeZone: "UTC",
+  };
+
+  async function flag(pending = true, at: Date | null = EDIT_AT) {
+    await db.agent.update({
+      where: { id: agentId },
+      data: {
+        tokenPromptEditPending: pending,
+        tokenPromptEditAt: at,
+        tokenPromptEditTokenId: "tok-1",
+      },
+    });
+  }
+
+  const count = () => db.agentSchedule.count({ where: { workspaceId } });
+  const unreviewed = { code: "AGENT_TOKEN_EDIT_UNREVIEWED" };
+
+  it.each([
+    ["omits isActive", {}],
+    ["asks for isActive: true", { isActive: true }],
+  ])(
+    "refuses a schedule that %s, without an acknowledgement",
+    async (_l, extra) => {
+      await flag();
+
+      await expect(
+        schedulesService.createSchedule(workspaceId, agentId, {
+          ...input,
+          ...extra,
+        }),
+      ).rejects.toMatchObject(unreviewed);
+      expect(await count()).toBe(0);
+    },
+  );
+
+  it("lets an inactive schedule through without one, and creates an active one with the right date", async () => {
+    await flag();
+
+    const paused = await schedulesService.createSchedule(workspaceId, agentId, {
+      ...input,
+      isActive: false,
+    });
+    const active = await schedulesService.createSchedule(
+      workspaceId,
+      agentId,
+      input,
+      undefined,
+      ack,
+    );
+
+    expect(paused.isActive).toBe(false);
+    expect(active.isActive).toBe(true);
+    // An acknowledgement does not clear the flag.
+    expect(
+      (await db.agent.findUniqueOrThrow({ where: { id: agentId } }))
+        .tokenPromptEditPending,
+    ).toBe(true);
+  });
+
+  it("treats an acknowledgement without the date as none", async () => {
+    await flag();
+
+    await expect(
+      schedulesService.createSchedule(workspaceId, agentId, input, undefined, {
+        acknowledgeTokenEdit: true,
+      }),
+    ).rejects.toMatchObject(unreviewed);
+    expect(await count()).toBe(0);
+  });
+
+  it("refuses an acknowledgement of a date that is not the stored one", async () => {
+    await flag();
+
+    await expect(
+      schedulesService.createSchedule(workspaceId, agentId, input, undefined, {
+        acknowledgeTokenEdit: true,
+        expectedTokenPromptEditAt: OTHER_AT,
+      }),
+    ).rejects.toMatchObject(unreviewed);
+    expect(await count()).toBe(0);
+  });
+
+  it("creates an active schedule freely when no edit is pending", async () => {
+    const created = await schedulesService.createSchedule(
+      workspaceId,
+      agentId,
+      input,
+    );
+
+    expect(created.isActive).toBe(true);
+  });
+
+  it("moves the agent's updatedAt when it creates an active schedule, so a token write that read it earlier fails its guard", async () => {
+    const before = (
+      await db.agent.findUniqueOrThrow({ where: { id: agentId } })
+    ).updatedAt;
+    await schedulesService.createSchedule(workspaceId, agentId, input);
+
+    const after = (await db.agent.findUniqueOrThrow({ where: { id: agentId } }))
+      .updatedAt;
+    expect(after.getTime()).toBeGreaterThan(before.getTime());
+  });
+
+  describe("enabling a paused schedule", () => {
+    async function paused() {
+      return schedulesService.createSchedule(workspaceId, agentId, {
+        ...input,
+        isActive: false,
+      });
+    }
+
+    it("needs the acknowledgement, and passes with it", async () => {
+      const schedule = await paused();
+      await flag();
+
+      await expect(
+        schedulesService.updateSchedule(workspaceId, schedule.id, {
+          isActive: true,
+        }),
+      ).rejects.toMatchObject(unreviewed);
+      await expect(
+        schedulesService.updateSchedule(
+          workspaceId,
+          schedule.id,
+          { isActive: true },
+          undefined,
+          { acknowledgeTokenEdit: true, expectedTokenPromptEditAt: OTHER_AT },
+        ),
+      ).rejects.toMatchObject(unreviewed);
+      expect(
+        (
+          await db.agentSchedule.findUniqueOrThrow({
+            where: { id: schedule.id },
+          })
+        ).isActive,
+      ).toBe(false);
+
+      const enabled = await schedulesService.updateSchedule(
+        workspaceId,
+        schedule.id,
+        { isActive: true },
+        undefined,
+        ack,
+      );
+      expect(enabled.isActive).toBe(true);
+    });
+
+    it("is not needed to pause, rename or re-save an active schedule", async () => {
+      const active = await schedulesService.createSchedule(
+        workspaceId,
+        agentId,
+        input,
+      );
+      await flag();
+
+      await schedulesService.updateSchedule(workspaceId, active.id, {
+        name: "Renamed",
+        isActive: true,
+      });
+      const stopped = await schedulesService.updateSchedule(
+        workspaceId,
+        active.id,
+        { isActive: false },
+      );
+      expect(stopped.isActive).toBe(false);
+    });
+
+    it("enables freely when no edit is pending", async () => {
+      const schedule = await paused();
+
+      const enabled = await schedulesService.updateSchedule(
+        workspaceId,
+        schedule.id,
+        { isActive: true },
+      );
+      expect(enabled.isActive).toBe(true);
+    });
+  });
+
+  describe("races with a token write", () => {
+    const tokenWriter = {
+      tokenId: "tok-race",
+      tokenName: "race bot",
+      workspaceId: "",
+      scopes: ["agents:read", "agents:write", "logs:read"] as const,
+    };
+
+    it("a token rewrite between the read and the lock fails the lock: 409, no schedule", async () => {
+      await expect(
+        schedulesService.createSchedule(
+          workspaceId,
+          agentId,
+          input,
+          undefined,
+          {
+            seam: {
+              afterRead: async () => {
+                await updateAgentAsToken(
+                  {
+                    ...tokenWriter,
+                    workspaceId,
+                    scopes: [...tokenWriter.scopes],
+                  },
+                  agentId,
+                  { instructions: "Rewritten while the operator clicked." },
+                  "mcp",
+                );
+              },
+            },
+          },
+        ),
+      ).rejects.toMatchObject(unreviewed);
+      expect(await count()).toBe(0);
+    });
+
+    it("a token write during the operator's transaction fails its guard, retries, and meets the schedule", async () => {
+      const attempts: number[] = [];
+      let tokenWrite: Promise<unknown> | undefined;
+
+      await schedulesService.createSchedule(
+        workspaceId,
+        agentId,
+        input,
+        undefined,
+        {
+          seam: {
+            afterLock: async () => {
+              tokenWrite = updateAgentAsToken(
+                {
+                  ...tokenWriter,
+                  workspaceId,
+                  scopes: [...tokenWriter.scopes],
+                },
+                agentId,
+                { instructions: "Rewritten during the transaction." },
+                "mcp",
+                {
+                  now: () => new Date(),
+                  afterGuardRead: (attempt) => {
+                    attempts.push(attempt);
+                  },
+                },
+              ).catch((error: unknown) => error);
+              await vi.waitFor(() => expect(attempts).toEqual([0]));
+              // Let its conditional write reach the row the lock holds.
+              await new Promise((resolve) => setTimeout(resolve, 250));
+            },
+          },
+        },
+      );
+
+      const outcome = await tokenWrite;
+      expect(outcome).toMatchObject({ code: "AGENT_SCHEDULED" });
+      // The hook runs after the rules pass: the retry was refused before it.
+      expect(attempts).toEqual([0]);
+      expect(
+        (await db.agent.findUniqueOrThrow({ where: { id: agentId } }))
+          .instructions,
+      ).toBe("Summarize what broke overnight.");
+      // The refusal's warning is written fire-and-forget: wait for it so it
+      // cannot land after the workspace is torn down.
+      await vi.waitFor(async () => {
+        expect(
+          await db.logEntry.count({
+            where: { workspaceId, source: "agent-config-token" },
+          }),
+        ).toBeGreaterThan(0);
+      });
+    });
   });
 });

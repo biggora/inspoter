@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  agentScheduleCreateSchema,
+  agentScheduleUpdateSchema,
+  agentTokenReviewSchema,
   agentCreateSchema,
   agentTokenCreateSchema,
   agentTokenUpdateSchema,
@@ -341,6 +344,119 @@ describe("token write schemas", () => {
     );
     expect(
       agentTokenUpdateSchema.safeParse({ timeoutSeconds: 29 }).success,
+    ).toBe(false);
+  });
+});
+
+// FR-AGT-007 / AC-AGT-019: the operator's acknowledgement of a token edit. It
+// exists only in the dashboard schemas, always with the edit date it covers.
+describe("acknowledging an unreviewed token edit", () => {
+  const AT = "2026-12-14T09:00:00.000Z";
+  const schedule = {
+    name: "Hourly",
+    kind: "INTERVAL",
+    intervalSeconds: 3600,
+    timeZone: "UTC",
+  };
+
+  it("agentUpdateSchema takes the pair and turns the date into a Date", () => {
+    const parsed = agentUpdateSchema.parse({
+      scopes: ["logs:read"],
+      acknowledgeTokenEdit: true,
+      expectedTokenPromptEditAt: AT,
+    });
+
+    expect(parsed.expectedTokenPromptEditAt).toEqual(new Date(AT));
+  });
+
+  it("refuses acknowledgeTokenEdit: true without the date, on all three dashboard schemas", () => {
+    expect(
+      agentUpdateSchema.safeParse({
+        scopes: [],
+        acknowledgeTokenEdit: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      agentScheduleCreateSchema.safeParse({
+        ...schedule,
+        acknowledgeTokenEdit: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      agentScheduleUpdateSchema.safeParse({
+        isActive: true,
+        acknowledgeTokenEdit: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts the date alone or acknowledgeTokenEdit: false", () => {
+    expect(
+      agentUpdateSchema.safeParse({
+        maxSteps: 3,
+        expectedTokenPromptEditAt: AT,
+      }).success,
+    ).toBe(true);
+    expect(
+      agentUpdateSchema.safeParse({ maxSteps: 3, acknowledgeTokenEdit: false })
+        .success,
+    ).toBe(true);
+  });
+
+  it("is not an update by itself", () => {
+    expect(
+      agentUpdateSchema.safeParse({
+        acknowledgeTokenEdit: true,
+        expectedTokenPromptEditAt: AT,
+      }).success,
+    ).toBe(false);
+    expect(
+      agentScheduleUpdateSchema.safeParse({
+        acknowledgeTokenEdit: true,
+        expectedTokenPromptEditAt: AT,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a date that is not an ISO timestamp", () => {
+    for (const value of ["yesterday", "2026-12-14", 1_765_000_000_000, null]) {
+      expect(
+        agentUpdateSchema.safeParse({
+          maxSteps: 3,
+          expectedTokenPromptEditAt: value,
+        }).success,
+        String(value),
+      ).toBe(false);
+    }
+  });
+
+  it("the schedule schemas carry the pair too", () => {
+    const create = agentScheduleCreateSchema.parse({
+      ...schedule,
+      acknowledgeTokenEdit: true,
+      expectedTokenPromptEditAt: AT,
+    });
+    const update = agentScheduleUpdateSchema.parse({
+      isActive: true,
+      acknowledgeTokenEdit: true,
+      expectedTokenPromptEditAt: AT,
+    });
+
+    expect(create.expectedTokenPromptEditAt).toEqual(new Date(AT));
+    expect(update.expectedTokenPromptEditAt).toEqual(new Date(AT));
+  });
+
+  it("agentTokenReviewSchema needs exactly the date", () => {
+    expect(
+      agentTokenReviewSchema.parse({ expectedTokenPromptEditAt: AT })
+        .expectedTokenPromptEditAt,
+    ).toEqual(new Date(AT));
+    expect(agentTokenReviewSchema.safeParse({}).success).toBe(false);
+    expect(
+      agentTokenReviewSchema.safeParse({
+        expectedTokenPromptEditAt: AT,
+        acknowledgeTokenEdit: true,
+      }).success,
     ).toBe(false);
   });
 });

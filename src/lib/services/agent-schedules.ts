@@ -3,7 +3,14 @@ import { Prisma, type AgentScheduleKind } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { computeNextRunAt } from "@/lib/agents/schedule";
 import { LLM_PROVIDER_TYPES } from "@/lib/providers/registry";
-import { AgentNotFoundError } from "@/lib/services/agents";
+import {
+  AgentNotFoundError,
+  assertAcknowledged,
+  lockAgentFlag,
+  lockExpectation,
+  readFlagState,
+  type OperatorFlagActor,
+} from "@/lib/services/agents";
 import { createRun, type AgentRunRuntime } from "@/lib/services/agent-runs";
 import {
   createScheduledExecutiveBriefGeneration,
@@ -79,33 +86,50 @@ export async function createSchedule(
   agentId: string,
   input: AgentScheduleCreateInput,
   runtime: Pick<AgentRunRuntime, "now"> = DEFAULT_RUNTIME,
+  actor?: OperatorFlagActor,
 ): Promise<AgentScheduleSummary> {
-  const agent = await db.agent.findFirst({
-    where: { id: agentId, workspaceId },
-    select: { id: true },
-  });
-  if (!agent) throw new AgentNotFoundError();
+  // The flag state the decision rests on (FR-AGT-007, plan 5.b / 5.f). The
+  // default of a schedule is active, so only an explicit false is exempt: an
+  // active schedule runs the agent's text without an operator.
+  const read = await readFlagState(workspaceId, agentId);
+  await actor?.seam?.afterRead?.();
 
   // Stamped from the injected clock, never from a database default: the claim
   // side of the queue filters on Node's clock (fc111d5).
   const nextRunAt = computeNextRunAt(input, runtime.now());
+  const activates = input.isActive !== false;
+  assertAcknowledged(read.pending, activates, actor);
 
-  return db.agentSchedule.create({
-    data: {
-      workspaceId,
-      agentId,
-      agentWorkspaceId: workspaceId,
-      name: input.name,
-      kind: input.kind,
-      intervalSeconds: input.intervalSeconds ?? null,
-      minuteOfDay: input.minuteOfDay ?? null,
-      daysOfWeek: input.daysOfWeek ?? [],
-      timeZone: input.timeZone,
-      input: input.input ?? null,
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      nextRunAt,
-    },
-    select: SELECT,
+  return db.$transaction(async (tx) => {
+    // The lock also moves the agent's updatedAt, so a token write that read
+    // the agent before this schedule existed fails its guard and re-checks
+    // rule 4 against it.
+    if (activates) {
+      await lockAgentFlag(
+        tx,
+        workspaceId,
+        agentId,
+        lockExpectation(read, actor),
+      );
+      await actor?.seam?.afterLock?.();
+    }
+    return tx.agentSchedule.create({
+      data: {
+        workspaceId,
+        agentId,
+        agentWorkspaceId: workspaceId,
+        name: input.name,
+        kind: input.kind,
+        intervalSeconds: input.intervalSeconds ?? null,
+        minuteOfDay: input.minuteOfDay ?? null,
+        daysOfWeek: input.daysOfWeek ?? [],
+        timeZone: input.timeZone,
+        input: input.input ?? null,
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        nextRunAt,
+      },
+      select: SELECT,
+    });
   });
 }
 
@@ -114,12 +138,24 @@ export async function updateSchedule(
   id: string,
   input: AgentScheduleUpdateInput,
   runtime: Pick<AgentRunRuntime, "now"> = DEFAULT_RUNTIME,
+  actor?: OperatorFlagActor,
 ): Promise<AgentScheduleSummary> {
   const current = await db.agentSchedule.findFirst({
     where: { id, workspaceId },
     select: SELECT,
   });
   if (!current) throw new AgentScheduleNotFoundError();
+
+  // Enabling a paused schedule starts the agent's text unattended: the same
+  // flag lock and acknowledgement as creating an active one.
+  const enables = input.isActive === true && !current.isActive;
+  const read = enables
+    ? await readFlagState(workspaceId, current.agentId)
+    : null;
+  if (read) {
+    await actor?.seam?.afterRead?.();
+    assertAcknowledged(read.pending, true, actor);
+  }
 
   const merged = {
     kind: input.kind ?? current.kind,
@@ -137,28 +173,40 @@ export async function updateSchedule(
     input.daysOfWeek !== undefined ||
     input.timeZone !== undefined;
 
-  return db.agentSchedule.update({
-    where: { id_workspaceId: { id, workspaceId } },
-    data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.kind !== undefined ? { kind: input.kind } : {}),
-      ...(input.intervalSeconds !== undefined
-        ? { intervalSeconds: input.intervalSeconds }
-        : {}),
-      ...(input.minuteOfDay !== undefined
-        ? { minuteOfDay: input.minuteOfDay }
-        : {}),
-      ...(input.daysOfWeek !== undefined
-        ? { daysOfWeek: input.daysOfWeek }
-        : {}),
-      ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
-      ...(input.input !== undefined ? { input: input.input } : {}),
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      ...(recurrenceChanged
-        ? { nextRunAt: computeNextRunAt(merged, runtime.now()) }
-        : {}),
-    },
-    select: SELECT,
+  const write = (client: Prisma.TransactionClient | typeof db) =>
+    client.agentSchedule.update({
+      where: { id_workspaceId: { id, workspaceId } },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.kind !== undefined ? { kind: input.kind } : {}),
+        ...(input.intervalSeconds !== undefined
+          ? { intervalSeconds: input.intervalSeconds }
+          : {}),
+        ...(input.minuteOfDay !== undefined
+          ? { minuteOfDay: input.minuteOfDay }
+          : {}),
+        ...(input.daysOfWeek !== undefined
+          ? { daysOfWeek: input.daysOfWeek }
+          : {}),
+        ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
+        ...(input.input !== undefined ? { input: input.input } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(recurrenceChanged
+          ? { nextRunAt: computeNextRunAt(merged, runtime.now()) }
+          : {}),
+      },
+      select: SELECT,
+    });
+  if (!read) return write(db);
+  return db.$transaction(async (tx) => {
+    await lockAgentFlag(
+      tx,
+      workspaceId,
+      current.agentId,
+      lockExpectation(read, actor),
+    );
+    await actor?.seam?.afterLock?.();
+    return write(tx);
   });
 }
 

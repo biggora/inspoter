@@ -358,7 +358,7 @@ describe("update: the updatedAt guard", () => {
     expect((await row(agent.id)).lastRunAt).not.toBeNull();
   });
 
-  it("re-checks every rule on the retry, so a changed schedule state is seen", async () => {
+  it("a schedule created in the race moves updatedAt, so the retry sees it and closes the prompt", async () => {
     const agent = await seedAgent({});
 
     await expect(
@@ -376,16 +376,6 @@ describe("update: the updatedAt guard", () => {
                 kind: "INTERVAL",
                 intervalSeconds: 3600,
                 timeZone: "UTC",
-              });
-              // KNOWN GAP until slice C2 part 3: createSchedule does not yet
-              // move the agent's updatedAt, so a schedule created between
-              // the guard read and the write is not caught by the guard.
-              // This test moves it by hand, as the operator-side lock will,
-              // and proves only that the retry re-runs the rules. Delete the
-              // manual update when part 3 lands.
-              await db.agent.update({
-                where: { id: agent.id },
-                data: { description: "touched by the schedule" },
               });
             }
           },

@@ -39,12 +39,19 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     return jsonResponse({ error: parsed.error.issues }, { status: 400 });
   }
 
+  // The acknowledgement is the operator's answer to a 409, not agent data.
+  const { acknowledgeTokenEdit, expectedTokenPromptEditAt, ...fields } =
+    parsed.data;
+
   try {
-    const agent = await agentsService.updateAgent(
+    const { changedFields, ...agent } = await agentsService.updateAgent(
       workspace.id,
       id,
-      parsed.data,
+      fields,
+      { acknowledgeTokenEdit, expectedTokenPromptEditAt },
     );
+    // The fields come from the server's comparison with the stored row: the
+    // dialog sends all of them every time.
     recordActivity(workspace.id, {
       operatorId: operator.id,
       operatorName: operator.username,
@@ -52,6 +59,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       entityType: "agent",
       entityId: id,
       entityLabel: agent.name,
+      details: JSON.stringify({ via: "dashboard", fields: changedFields }),
     });
     return jsonResponse(agent);
   } catch (error) {

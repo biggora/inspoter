@@ -29,6 +29,7 @@ import {
   AgentLimitReachedError,
   AgentNameConflictError,
   AgentNotFoundError,
+  AgentTokenEditUnreviewedError,
   AppConnectionNotInWorkspaceError,
   McpServerNotInWorkspaceError,
   SkillNotInWorkspaceError,
@@ -282,6 +283,15 @@ export function toErrorResponse(
     error instanceof AgentInactiveError ||
     error instanceof AgentRunNotCancellableError
   ) {
+    return jsonResponse(
+      { error: error.code, message: error.message },
+      { status: 409 },
+    );
+  }
+  // The operator's write met an unreviewed token edit it did not acknowledge,
+  // or one that is not the edit it saw. The interface decides between asking
+  // and reloading; nothing was written.
+  if (error instanceof AgentTokenEditUnreviewedError) {
     return jsonResponse(
       { error: error.code, message: error.message },
       { status: 409 },

@@ -164,6 +164,8 @@
   },
   "agent": {
     "nameRequired": "Jānorāda nosaukums",
+    "expectedDateInvalid": "Labojuma datums nav derīgs",
+    "expectedDateRequired": "Lai apstiprinātu marķiera labojumu, nepieciešams ekrānā redzamais labojuma datums",
     "nameTooLong": "Nosaukums nedrīkst pārsniegt 80 rakstzīmes",
     "descriptionTooLong": "Apraksts nedrīkst pārsniegt 280 rakstzīmes",
     "instructionsRequired": "Jānorāda instrukcijas",
