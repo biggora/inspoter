@@ -1,10 +1,10 @@
 # Inspot Dashboard — Architecture
 
-**Version:** 1.30
+**Version:** 1.32
 **Status:** Note images (editor paste/drop/upload and MCP `note_image_upload`) implemented and verified; workspace-in-URL (Q-16, plan Slices 0–5) implemented in source; the other Q-13 targets stay not implemented
 **Owner:** Architect
-**Date:** 2026-10-12
-**Normative inputs:** `docs/prd.md` v3.24, `docs/plans/workspace-in-url.md` v3 (Q-16), `docs/design.md` v2.26, Q-13, Q-14, Q-15, `specs/mail-label-filtering-plan.md` v0.3, `docs/remediation-plan.md`, `docs/progress.md`, `docs/idea.md`
+**Date:** 2026-12-14
+**Normative inputs:** `docs/prd.md` v3.26, `docs/plans/workspace-in-url.md` v3 (Q-16), `docs/design.md` v2.26, Q-13, Q-14, Q-15, `specs/mail-label-filtering-plan.md` v0.3, `docs/remediation-plan.md`, `docs/progress.md`, `docs/idea.md`
 **Implementation evidence:** repository state and retained Phase 5 runtime evidence on 2026-07-21
 
 ## 0. Reading contract
@@ -19,6 +19,7 @@ The repository is authoritative for **CURRENT**. PRD v3.1, Design v2, accepted Q
 
 ### 0.1 Changelog
 
+- **v1.32 (2026-12-14):** records the target of `docs/plans/agent-config-via-mcp-and-api.md` v1.4 (PRD v3.26, FR-AGT-007, D-26): an API token reads agents, external MCP servers and app connections and edits agents within its own scopes. Adds the token-only scopes `agents:read` and `agents:write` (`TOKEN_ONLY_SCOPES` and `TOKEN_SCOPES`, separate from `MCP_SCOPES` and `AGENT_SCOPES`), token-only tools kept out of `ALL_TOOLS`, a journal for configuration writes, and three entries for the unreachable list. Updates §6.6, §7I.1, §7I.6 and §7I.8 with **(planned, FR-AGT-007)** statements; every CURRENT statement and count stays as it is until slices C1 and C2 ship, and the architect updates the counts at the end of each. The Version header was 1.30 although v1.31 was already recorded; it now reads 1.32. No code change.
 - **v1.31 (2026-12-12):** agent-only servers can be deleted from the Servers page. New `DELETE /api/servers/local/[id]` (204/404/409) backed by `deleteAgentServer()` in `src/lib/services/servers.ts`; provider-origin servers are refused. Adds §7C.8. No migration.
 - **v1.30 (2026-10-12):** records the Q-16 target from `docs/plans/workspace-in-url.md` v3 (PRD v3.24). The workspace of a tab lives in the URL `/w/<slug>`. `X-Inspoter-Workspace` becomes a membership-verified selector (`403 WORKSPACE_ACCESS_DENIED`) and replaces the `409 WORKSPACE_CONTEXT_STALE` precondition. `Session.activeWorkspaceId` keeps only the last-used workspace, which serves prefix-less URLs. `WorkspaceBoundary` is the keyed `[workspace]` layout. Updates §4.2, §5, §5.1, §5.2, ADR-011, ADR-020, §11.1, §12, and §13. CURRENT statements stay unchanged until the slices ship. No code change.
 - **v1.29 (2026-10-12):** adds images to notes. The `NoteImage` model (migration `20260831120000_note_images`) stores the bytes in Postgres next to the note, with the content type detected from the magic bytes (PNG, JPEG, WebP; at most 2 MiB) rather than from the declared upload type. `POST /api/notes/images` uploads (workspace header guard) and `GET /api/notes/images/[id]` serves (session-authenticated; an `<img>` cannot send the header, so the image is served to a member of the workspace that owns it, and an unknown id and a foreign image both answer 404); the editor takes an image by paste, drop or toolbar button and inserts `![alt](/api/notes/images/<id>)`. An upload precedes the note that will reference it, so `noteId` starts null and `notes_create`/`notes_update` link every image their `content` references in the same save; a scheduler sweeps rows still unlinked after 24 hours. The new MCP tool `note_image_upload` (`notes:write`) takes standard base64 and returns `{ id, url, markdown }` for the caller to paste into `notes_create`/`notes_update`; `notes_get` returns the markdown unchanged. Note images are deliberately outside backup export/import. The public catalogue is now 121 MCP tools; `/api/v1/**` and `specs/openapi.json` are unchanged.
@@ -565,6 +566,10 @@ Three classes of action are deliberately absent from both surfaces:
 3. **Server power actions.** `servers:read` has no write counterpart.
 
 Scopes are one read plus one write for mutable domains and read-only scopes for the four deliberately non-mutating domains (`src/lib/mcp/scopes.ts`, 20 in total). Writes through the REST family are journalled in `Activity` under the token's id and name; MCP tool calls are not, matching every pre-existing tool.
+
+**(planned, FR-AGT-007)** Two further groups of scopes and tools join the token surfaces and not the agent runtime. `src/lib/mcp/scopes.ts` gains `TOKEN_ONLY_SCOPES = ["agents:read", "agents:write"]` and `TOKEN_SCOPES = [...MCP_SCOPES, ...TOKEN_ONLY_SCOPES]`, **separate from** `MCP_SCOPES` and from `AGENT_SCOPES` (which spreads `MCP_SCOPES`, so a member added there would become an agent scope at once). Only the token's own places move to `TOKEN_SCOPES`: parsing and validation of a token's scopes, `authenticateApiToken`, `requireApiToken` and the permission picker. The five read tools of slice C1 (`agents_list`, `agent_get`, `mcp_servers_list`, `mcp_server_get`, `app_connections_list`) and the two write tools of slice C2 (`agent_create`, `agent_update`) are **token-only tools** built with `defineTokenOnlyTool` (type `TokenOnlyToolDefinition`, handler context `TokenToolContext` whose `scopes` is `readonly TokenScope[]`). They live in `TOKEN_ONLY_TOOLS` (`src/lib/mcp/tools/agent-config.ts`) and never enter `ALL_TOOLS`; `buildMcpServer` registers `selectTools(mcpScopes)` plus `selectTokenOnlyTools(scopes, { loopback })`, while the agent runtime, `findTool` and skills see `ALL_TOOLS` only. Token-only tools mirror the agent-only `apps:*` bindings (§7I.1, §7I.11) in the other direction: `apps:*` is published on neither token surface, `agents:*` on both and on no agent. They are also published on `/api/v1` (five more paths, 71 → 76: `/api/v1/agents`, `/api/v1/agents/{agentId}`, `/api/v1/mcp-servers`, `/api/v1/mcp-servers/{serverId}`, `/api/v1/app-connections`), so AC-AGT-003 parity applies to them. Planned counts: after C1, 126 MCP tools, 21 scopes and 76 paths; after C2, 128 tools and 22 scopes. The current figures above stay CURRENT until then.
+
+**(planned, FR-AGT-007)** Configuration writes through a token **are journalled**, unlike every other MCP tool call: `agent_create` and `agent_update` (and the REST `POST` and `PATCH`) call one wrapper, `services/agent-config-token.ts`, which awaits `recordActivity` with `operatorId` = the token id, `details: { via: "token", surface, fields, scopesAdded, scopesRemoved }` and no instruction text; a refused write goes to Logs at `warn` and not to `Activity`. The flag `tokenPromptEditPending` (with `tokenPromptEditAt` and `tokenPromptEditTokenId`) lives in three additive `Agent` columns rather than in `Activity`, because the journal can lose a row. Delegation is bounded by `agents/delegation.ts` (PRD AC-AGT-017) and the write is atomic on `updatedAt`.
 
 The OpenAPI document shares its auth, limit and error responses through `components.responses`, and `scripts/check-public-openapi.mjs` is the single place the path inventory is pinned — `tests/unit/openapi/public-openapi.test.ts` and `e2e/api-docs.spec.ts` read the spec instead of restating it.
 
@@ -1595,6 +1600,8 @@ lists of target ids, `appConnectionIds` and `mcpServerIds`. No scope and an empt
 list are the defaults, and an empty list selects nothing. The agent still holds
 no credential: the secret of a connection stays with the connection (§7I.11).
 
+**(planned, FR-AGT-007)** An agent can never hold `agents:read` or `agents:write`: they are not members of `MCP_SCOPES` or `AGENT_SCOPES`, so the scope schema rejects them (400) and a run's snapshot drops them. The configuration tools are therefore absent from the agent's toolset (§6.6).
+
 A **Skill** is a named, reusable prompt fragment with an optional narrowing of
 the toolset. It **never grants privilege**. The effective toolset is
 `selectTools(agent.scopes)` and then, only when at least one attached skill
@@ -1771,6 +1778,8 @@ account credentials, provider credentials, outgoing-webhook secrets, backup
 export/import, workspace membership, server power actions, and the cascading
 deletes of §6.6. `tests/unit/mcp/catalog.test.ts` pins those absences by name.
 
+**(planned, FR-AGT-007)** Three more are unreachable from a run: the configuration tools (`agents_list`, `agent_get`, `mcp_servers_list`, `mcp_server_get`, `app_connections_list`, `agent_create`, `agent_update`), because they are token-only and not in `ALL_TOOLS`; the same tools through a **direct loopback**, an external MCP server of this Inspoter whose secret is an Inspoter token (held back by refusing such a secret when a token currently holds `agents:*`, `400 MCP_TOKEN_IS_INSPOTER_TOKEN`, by the check of the stored secret when the run's snapshot is built, and by `x-inspoter-mcp-client` on outgoing requests, which gives a marked request an empty token-only list); and the unreviewed-edit flag, which a run cannot clear. `tests/unit/mcp/scopes.test.ts` pins the names of the token-only tools and the forbidden ones (`agent_delete`, `agent_run_start`, `mcp_server_*` writes, `app_connection_*` writes, `skill_create`, `agent_schedule_create`).
+
 ### 7I.7 Reports
 
 One new `OutgoingWebhookEvent` member, `AGENT_RUN_COMPLETED`; a failure is a
@@ -1823,6 +1832,8 @@ hand per path, so none is created implicitly.
 `POST /api/mcp`. Those tools are agent-only bindings, not catalogue entries,
 so the counts above do not change and no `/api/v1` route is created (AC-AGT-003
 carve-out).
+
+**(planned, FR-AGT-007)** Token-only tools do widen both token surfaces — `POST /api/mcp` by five tools in C1 and two in C2, `/api/v1` by five paths — but not `ALL_TOOLS`, so the catalogue counts above (domains, `MCP_SCOPES`) do not change either: the totals become 126 tools and 21 scopes after C1 and 128 tools and 22 scopes after C2.
 
 ### 7I.9 What an image update preserves
 

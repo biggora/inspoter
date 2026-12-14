@@ -1,11 +1,11 @@
 # Design Specification — inspoter
 
-**Version:** v2.26
+**Version:** v2.27
 **Status:** The workspace of a tab lives in the URL; the switcher navigates the tab
 **Owner:** UI/UX Designer
-**Date:** 2026-10-12
+**Date:** 2026-12-14
 **Source of truth for:** frontend implementor and test engineer
-**Consumes:** docs/prd.md v3.24, docs/architecture.md v1.30, specs/mail-label-filtering-plan.md v0.3, and all three Q-3 inputs: specs/prototype/, specs/inspot-design/, specs/ui.md
+**Consumes:** docs/prd.md v3.26, docs/architecture.md v1.32, specs/mail-label-filtering-plan.md v0.3, and all three Q-3 inputs: specs/prototype/, specs/inspot-design/, specs/ui.md
 
 ---
 
@@ -204,6 +204,8 @@ Routes: /settings, /settings/workspace, and /settings/webhooks.
 Workspace settings provide complete CRUD and membership management: create, rename, delete, list members, add an existing operator, create an invite-only operator, and remove a member. Creating a workspace from Settings navigates the tab to `/w/<new slug>/settings/workspace`; creating one from the workspace switcher navigates to `/w/<new slug>/management`. Removing yourself from the workspace shown in the tab navigates to `/`, which redirects to the last-used workspace. The locale prefix is kept in all three cases. Workspace deletion sits in a visually separated danger zone, requires explicit confirmation, states that workspace-scoped database content is removed, and states that provider/external resources are not removed. If the workspace shown in the tab is deleted, the tab navigates to `/`, which redirects to the last-used workspace or, when no membership remains, reaches the permitted selection/login flow.
 
 Workspace-wide webhook-token settings are active, not a placeholder. They retain the legacy null-channel list/create/one-time reveal/copy/revoke flow and never expose channel-scoped credentials. Channel-scoped webhooks are managed inside the owning channel's settings (§5.5). Never reveal a stored secret again. Use Russian labels; token values and API examples are monospace. Both token families follow the active workspace.
+
+**API-token permissions — Assistant configuration (PLANNED, 2026-12-14):** the permission picker of the create and edit token dialogs gains one group after the data groups, titled «Конфигурация ассистента» (en "Assistant configuration", lv "Asistenta konfigurācija"), with the key `scopeGroupAgents`. It has two choices: read ("Read", `agents:read`) and "Create and edit agents within this token's permissions" (`agents:write`). Ticking write also ticks read, because a write needs read; unticking read unticks write. A hint under the group reads: "Never given to an in-app agent. Editing requires read. Apps, MCP servers and their access are changed only here." The group follows the nested-fieldset pattern of the other groups, so its legend names the checkboxes (§5.4 Messages precedent). In the permissions and revoke dialogs a line lists the agents the token has changed: "Agents this token has changed: {list}. Revoking the token does not undo those changes. Rotating starts a new list." Trace: AC-AGT-015, AC-AGT-019, AC-AGT-021. Details of the agent side are in §5.9.
 
 **Outgoing webhooks — delivery format (2026-08-02):** the create/edit dialog at /settings/outgoing-webhooks carries a «Формат доставки» select with three options — Inspoter, Discord, Discord Webhook Events — and a one-line hint under it that changes with the selection, so the operator never has to open the spec to know what goes on the wire. The list marks any non-default format with a badge beside the name. `DISCORD_EVENTS` additionally reveals the Ed25519 public key: once in the creation result next to the signing secret, and permanently in the edit dialog, both as monospace text explicitly labeled as _not_ a secret — the receiver has to be able to read it back. A webhook the scheduler disabled after repeated failures shows its disabled state plus a short reason line with the failure count; re-enabling is a deliberate operator action and clears that counter.
 
@@ -537,6 +539,24 @@ input. Closing a sheet, picker, or dialog restores focus to its exact opener.
 
 **Acceptance:** the access levels and the agent grant satisfy AC-AGT-009..010; the per-tool enable and the "changed" state satisfy AC-AGT-012.
 
+## 5.9 Unreviewed token edits on agents (PLANNED, 2026-12-14)
+
+**Route and scope:** /agents/[id] (card and dialogs), /agents chat (`chats-view`, new chat and open conversation), and the agent, Access and schedule dialogs; active-workspace records. Trace: AC-AGT-019, D-26. Not implemented; the design is `docs/plans/agent-config-via-mcp-and-api.md` §5.f and §7.2.
+
+**Banner on the agent card:** when an API token changed the agent's name or instructions and an operator has not reviewed them, the card shows a notice: "Instructions changed by token {name} on {date}, not reviewed", with a "Mark reviewed" button beside it (ru «Отметить как просмотренное», lv «Atzīmēt kā pārskatītu»). "Mark reviewed" clears the notice; it is the only control that does so besides saving changed instructions. Renaming, pausing and saving without changes do not clear it. A note on the agent's Access dialog says that API tokens may edit the agent within their own permissions (`accessTokenNote`).
+
+**Banner in the chat:** the chat shows, for the agent chosen for a new chat and for the agent of an open conversation — including after the agent is changed in the selector or the conversation is reassigned — "This agent runs instructions an API token changed on {date}. They have not been reviewed." with an "Open agent" link to the card. The banner informs and does not block starting or continuing a chat, because the operator is present.
+
+**Acknowledgement dialogs:** while the notice stands, an action that would let the text run with more access or on its own opens an `AlertDialog` before it is sent: widening scopes or target apps and MCP servers, resuming a paused agent, and creating or enabling a schedule. The dialog reads: "This agent runs instructions an API token wrote. Review them before letting it run with more access or on its own." with confirm and cancel; confirming repeats the request with the acknowledgement. The acknowledgement is single-use and does not clear the notice.
+
+**Stale edit:** if the token rewrote the instructions after the page loaded, the server refuses the acknowledgement or "Mark reviewed" (409). The interface shows a toast, "The token changed this agent again. The latest version is loaded; review it before confirming.", reloads the agent data and shows the notice with the new date.
+
+**Accessibility and mobile:** the notices are text with an icon, not colour alone, and sit in a region with an accessible name; the dialog follows the existing `AlertDialog` focus behaviour, and dialogs become sheets below 640px.
+
+**Copy:** the English strings above are drafts approved here and authored in `src/messages/en`; Russian and Latvian are translated with them. Latvian is **UNVERIFIED** until a native speaker reviews it.
+
+**Acceptance:** the notice, "Mark reviewed" and the acknowledgement satisfy AC-AGT-019; the group in the token dialog satisfies AC-AGT-021.
+
 ## 6. Cross-cutting verification contract
 
 Test every protected route at 375px and 1440px in the normative light theme. Verify no body-level horizontal overflow, correct 256/64/56 shell geometry, Russian visible copy, Remix-only outline icons, keyboard operability, accessible names, reduced motion, and shared states.
@@ -595,6 +615,12 @@ Snapshot basis: repository state reviewed 2026-07-14. Status is conformance agai
 Dark-token values present in specs/inspot-design/tokens/colors.css (the `.dark` block) are activated as of v2.2, per the same-change product decision recorded in the Changelog. They are already mirrored 1:1 in the app's own token file (src/app/inspot-tokens.css), applied via the `.dark` class on `<html>` when the operator selects dark theme from the top-bar switcher (§4.2). No other light-theme decision in this specification changes; the acceptance criteria in §7 continue to bind the light-theme presentation.
 
 ## Changelog
+
+### v2.27 — 2026-12-14 (assistant configuration through an API token, planned)
+
+- §4.3: added the "Assistant configuration" permission group of the token dialog (`agents:read`, `agents:write`), its hint, and the list of agents a token changed in the permissions and revoke dialogs (PRD v3.26, FR-AGT-007, AC-AGT-015, AC-AGT-021).
+- §5.9: added the unreviewed-token-edit notice on the agent card and in the chat, "Mark reviewed", the acknowledgement dialogs, and the stale-edit reload (AC-AGT-019). All of it is PLANNED; nothing is implemented.
+- §5.8: its PLANNED status is out of date (shipped in v0.8.0) and was not edited here.
 
 ### v2.26 — 2026-10-12 (workspace in the URL)
 
