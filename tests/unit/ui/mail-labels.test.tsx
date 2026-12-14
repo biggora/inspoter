@@ -253,7 +253,11 @@ describe("Mail client state boundaries", () => {
     expect(staleRow).toBeEnabled();
 
     await user.click(screen.getByRole("combobox", { name: "Mail account" }));
-    await user.click(screen.getByRole("option", { name: /Second inbox/ }));
+    // Base UI opens the Select on the next animation frame after mousedown,
+    // so the option is not in the DOM yet when the click resolves.
+    await user.click(
+      await screen.findByRole("option", { name: /Second inbox/ }),
+    );
 
     await waitFor(() =>
       expect(
