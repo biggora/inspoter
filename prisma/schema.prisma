@@ -2240,35 +2240,42 @@ enum AgentScheduleKind {
 }
 
 model Agent {
-  id                 String    @id @default(cuid())
-  workspaceId        String
-  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  name               String
-  normalizedName     String
-  systemKey          String?
-  description        String?
+  id                     String    @id @default(cuid())
+  workspaceId            String
+  workspace              Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name                   String
+  normalizedName         String
+  systemKey              String?
+  description            String?
   // The operator-authored half of the system prompt. Trusted input: it comes
   // from a workspace member, unlike anything a tool returns.
-  instructions       String
+  instructions           String
   // Subset of MCP_SCOPES, stored as plain strings like WebhookToken.scopes so
   // an unknown value from another deployment is dropped rather than trusted.
-  scopes             String[]  @default([])
+  scopes                 String[]  @default([])
   // Target AppConnection ids for the apps:* scopes. No FK, like `scopes`: an id
   // of a deleted connection is filtered out on read (services/agents.ts).
-  appConnectionIds   String[]  @default([])
+  appConnectionIds       String[]  @default([])
   // Target McpServerConnection ids; no FK, filtered on read like the above.
-  mcpServerIds       String[]  @default([])
+  mcpServerIds           String[]  @default([])
   // Per-agent ceilings, each clamped again by an AGENT_* env ceiling at run
   // time so one workspace cannot configure its way out of the envelope.
-  maxSteps           Int       @default(8)
-  maxTokens          Int       @default(20000)
-  timeoutSeconds     Int       @default(300)
+  maxSteps               Int       @default(8)
+  maxTokens              Int       @default(20000)
+  timeoutSeconds         Int       @default(300)
   // Emit AGENT_RUN_COMPLETED to the outgoing webhooks when a run finishes.
-  reportOnCompletion Boolean   @default(false)
-  isActive           Boolean   @default(true)
-  lastRunAt          DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  reportOnCompletion     Boolean   @default(false)
+  isActive               Boolean   @default(true)
+  lastRunAt              DateTime?
+  // Unreviewed prompt edit by an API token (FR-AGT-007). Set in the same write
+  // that changes name or instructions; cleared only by an operator's changed
+  // instructions or "Mark reviewed". The id has no FK: revoking or deleting the
+  // token must neither cascade to the agent nor erase who wrote the text.
+  tokenPromptEditAt      DateTime?
+  tokenPromptEditTokenId String?
+  tokenPromptEditPending Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   skills        AgentSkill[]
   schedules     AgentSchedule[]

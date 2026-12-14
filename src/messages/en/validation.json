@@ -98,7 +98,8 @@
     "labelIdsInvalid": "Invalid label selection"
   },
   "webhookToken": {
-    "nameRequired": "Name is required"
+    "nameRequired": "Name is required",
+    "agentsWriteNeedsRead": "Editing agents (agents:write) also needs reading them (agents:read)"
   },
   "outgoingWebhook": {
     "nameRequired": "Name is required",

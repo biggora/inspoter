@@ -104,6 +104,9 @@ beforeEach(() => {
       reportOnCompletion: false,
       lastRunAt: null,
       updatedAt: NOW,
+      tokenPromptEditAt: null,
+      tokenPromptEditTokenId: null,
+      tokenPromptEditPending: false,
       _count: { skills: 1 },
       instructions: "Summarize.",
       maxSteps: 8,
@@ -206,12 +209,32 @@ describe("agent-config read tools", () => {
         "reportOnCompletion",
         "scopes",
         "skillCount",
+        "tokenPromptEdit",
         "updatedAt",
       ].sort(),
     );
     // Unknown stored scopes are dropped, as in the dashboard.
     expect(agent.scopes).toEqual(["logs:read"]);
+    // No token has edited this agent.
+    expect(agent.tokenPromptEdit).toBeNull();
     expectNoLeak(text);
+  });
+
+  it("agents_list shows who edited the prompt, and whether it is unreviewed", async () => {
+    Object.assign(rows.agent[0] as object, {
+      tokenPromptEditAt: NOW,
+      tokenPromptEditTokenId: "tok-1",
+      tokenPromptEditPending: true,
+    });
+    const { text } = await call("agents_list");
+    const [agent] = JSON.parse(text) as Record<string, unknown>[];
+
+    expect(agent.tokenPromptEdit).toEqual({
+      tokenId: "tok-1",
+      at: NOW.toISOString(),
+      pending: true,
+    });
+    expect(keys(agent.tokenPromptEdit)).toEqual(["at", "pending", "tokenId"]);
   });
 
   it("agent_get adds exactly the detail keys", async () => {
@@ -236,6 +259,7 @@ describe("agent-config read tools", () => {
         "skillCount",
         "skills",
         "timeoutSeconds",
+        "tokenPromptEdit",
         "updatedAt",
       ].sort(),
     );

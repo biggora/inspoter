@@ -36,6 +36,15 @@ describe("isTokenOnlySecret", () => {
     expect(await isTokenOnlySecret(value)).toBe(true);
   });
 
+  // Barrier 3 keys off isTokenOnlyScope, so agents:write counts on its own too.
+  it.each([["agents:write"], ["agents:read", "agents:write"]])(
+    "detects a token holding %j",
+    async (...scopes) => {
+      seed({ scopes });
+      expect(await isTokenOnlySecret(SECRET)).toBe(true);
+    },
+  );
+
   it("is false for other secrets, plain MCP scopes, revoked and channel tokens", async () => {
     seed({ scopes: ["agents:read"] });
     expect(await isTokenOnlySecret("something-else")).toBe(false);

@@ -74,8 +74,9 @@ export function hasScope(
 // not MCP_SCOPES (which AGENT_SCOPES spreads), and their tools never enter
 // ALL_TOOLS, the catalogue an agent run selects from.
 //
-// Only agents:read exists in slice C1; agents:write joins it in C2.
-export const TOKEN_ONLY_SCOPES = ["agents:read"] as const;
+// agents:write creates and edits agents within the token's own rights (slice C2);
+// it is only meaningful with agents:read, which the token schema enforces.
+export const TOKEN_ONLY_SCOPES = ["agents:read", "agents:write"] as const;
 
 export const TOKEN_SCOPES = [...MCP_SCOPES, ...TOKEN_ONLY_SCOPES] as const;
 

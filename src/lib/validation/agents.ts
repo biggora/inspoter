@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
 import { AGENT_SCOPES } from "@/lib/agents/scopes";
+import { MCP_SCOPES } from "@/lib/mcp/scopes";
 import {
   isValidTimeZone,
   MIN_INTERVAL_SECONDS,
@@ -54,12 +55,18 @@ const instructionsSchema = z
 // An unknown scope is rejected rather than dropped: silently storing an agent
 // with fewer permissions than the operator ticked would be a worse surprise
 // than a 400.
-const scopesSchema = z
-  .array(z.enum(AGENT_SCOPES), { error: () => M.scopeInvalid })
-  .max(AGENT_SCOPES.length)
-  .refine((values) => new Set(values).size === values.length, {
-    error: () => M.scopeDuplicated,
-  });
+function scopeArraySchema<const T extends readonly [string, ...string[]]>(
+  values: T,
+) {
+  return z
+    .array(z.enum(values), { error: () => M.scopeInvalid })
+    .max(values.length)
+    .refine((entries) => new Set(entries).size === entries.length, {
+      error: () => M.scopeDuplicated,
+    });
+}
+
+const scopesSchema = scopeArraySchema(AGENT_SCOPES);
 
 // Shape only: that every id is a connection of this workspace is the service's
 // check, and it reports an unknown and a foreign id identically.
@@ -125,6 +132,44 @@ export const agentUpdateSchema = z
     timeoutSeconds: timeoutSecondsSchema.optional(),
     reportOnCompletion: z.boolean().optional(),
     isActive: z.boolean().optional(),
+  })
+  .strict()
+  .refine((input) => Object.keys(input).length > 0, {
+    error: () => M.updateFieldsRequired,
+  });
+
+// What an API token holding agents:write may send (FR-AGT-007, plan 5.b). The
+// keys are spelt out rather than derived from the dashboard schemas, so a field
+// added there never reaches a token by default (and .omit() throws on a refined
+// schema in Zod 4). Absent on purpose: appConnectionIds and mcpServerIds (LAN
+// and external targets are operator-only), reportOnCompletion (it sends results
+// to outgoing webhooks), isActive: true (resuming restarts the operator's
+// schedules) and every column the server owns, including the review flag and
+// the operator's acknowledgement fields. Scopes are limited to MCP_SCOPES; the
+// delegation ceiling (src/lib/agents/delegation.ts) narrows them further.
+export const agentTokenCreateSchema = z
+  .object({
+    name: nameSchema,
+    description: descriptionSchema.optional(),
+    instructions: instructionsSchema,
+    scopes: scopeArraySchema(MCP_SCOPES).optional(),
+    maxSteps: maxStepsSchema.optional(),
+    maxTokens: maxTokensSchema.optional(),
+    timeoutSeconds: timeoutSecondsSchema.optional(),
+  })
+  .strict();
+
+export const agentTokenUpdateSchema = z
+  .object({
+    name: nameSchema.optional(),
+    description: descriptionSchema.optional(),
+    instructions: instructionsSchema.optional(),
+    scopes: scopeArraySchema(MCP_SCOPES).optional(),
+    maxSteps: maxStepsSchema.optional(),
+    maxTokens: maxTokensSchema.optional(),
+    timeoutSeconds: timeoutSecondsSchema.optional(),
+    // Pausing only: resuming would restart the operator's schedules.
+    isActive: z.literal(false).optional(),
   })
   .strict()
   .refine((input) => Object.keys(input).length > 0, {
@@ -305,6 +350,8 @@ export type AgentScheduleUpdateInput = z.output<
   typeof agentScheduleUpdateSchema
 >;
 export type AgentUpdateInput = z.output<typeof agentUpdateSchema>;
+export type AgentTokenCreateInput = z.output<typeof agentTokenCreateSchema>;
+export type AgentTokenUpdateInput = z.output<typeof agentTokenUpdateSchema>;
 export type SkillCreateInput = z.output<typeof skillCreateSchema>;
 export type SkillUpdateInput = z.output<typeof skillUpdateSchema>;
 export type AgentSkillsSetInput = z.output<typeof agentSkillsSetSchema>;

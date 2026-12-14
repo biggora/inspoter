@@ -98,7 +98,8 @@
     "labelIdsInvalid": "Nederīga birku izvēle"
   },
   "webhookToken": {
-    "nameRequired": "Jānorāda nosaukums"
+    "nameRequired": "Jānorāda nosaukums",
+    "agentsWriteNeedsRead": "Aģentu rediģēšanai (agents:write) nepieciešama arī lasīšana (agents:read)"
   },
   "outgoingWebhook": {
     "nameRequired": "Jānorāda nosaukums",

@@ -160,18 +160,30 @@ describe("token-only scopes and tools", () => {
     );
 
     expect(overlap).toEqual([]);
-    expect([...TOKEN_ONLY_SCOPES]).toEqual(["agents:read"]);
-    expect(TOKEN_SCOPES).toHaveLength(MCP_SCOPES.length + 1);
+    expect([...TOKEN_ONLY_SCOPES]).toEqual(["agents:read", "agents:write"]);
+    expect(TOKEN_SCOPES).toHaveLength(MCP_SCOPES.length + 2);
     expect(TOKEN_SCOPES).toEqual([...MCP_SCOPES, ...TOKEN_ONLY_SCOPES]);
   });
 
   it("parses token scopes without widening the MCP parser", () => {
-    const input = ["logs:read", "agents:read", "agents:admin", "mail:delete"];
+    const input = [
+      "logs:read",
+      "agents:read",
+      "agents:write",
+      "agents:admin",
+      "mail:delete",
+    ];
 
-    expect(parseTokenScopes(input)).toEqual(["logs:read", "agents:read"]);
+    expect(parseTokenScopes(input)).toEqual([
+      "logs:read",
+      "agents:read",
+      "agents:write",
+    ]);
     expect(parseScopes(input)).toEqual(["logs:read"]);
     expect(isTokenScope("agents:read")).toBe(true);
+    expect(isTokenScope("agents:write")).toBe(true);
     expect(isMcpScope("agents:read")).toBe(false);
+    expect(isMcpScope("agents:write")).toBe(false);
     expect(hasTokenScope(["agents:read"], "agents:read")).toBe(true);
     expect(hasTokenScope(["logs:read"], "agents:read")).toBe(false);
   });
@@ -191,6 +203,22 @@ describe("token-only scopes and tools", () => {
     expect(selectTokenOnlyTools(TOKEN_SCOPES, { loopback: false })).toEqual([
       ...TOKEN_ONLY_TOOLS,
     ]);
+  });
+
+  it("gives agents:write alone none of the read tools", () => {
+    const names = selectTokenOnlyTools(["agents:write"], {
+      loopback: false,
+    }).map((tool) => tool.name);
+
+    for (const readTool of [
+      "agent_get",
+      "agents_list",
+      "app_connections_list",
+      "mcp_server_get",
+      "mcp_servers_list",
+    ]) {
+      expect(names).not.toContain(readTool);
+    }
   });
 
   it("gives no token-only tool to a token without agents:read or on loopback", () => {

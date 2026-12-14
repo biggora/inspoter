@@ -43,9 +43,9 @@ describe("apps:* agent scopes", () => {
 // token only. An agent holding one could widen its own grants after a prompt
 // injection, so none may be savable on an agent, survive into a run's
 // snapshot, or select a tool.
-// Both names are pinned literally, not read from TOKEN_ONLY_SCOPES: agents:write
-// does not exist yet, and a future constant must not be the only thing that
-// says it is token-only.
+// Both names are pinned literally, not read from TOKEN_ONLY_SCOPES: a constant
+// must not be the only thing that says they are token-only, and an agent must
+// never be able to hold agents:write.
 const TOKEN_ONLY_NAMES = ["agents:read", "agents:write"] as const;
 
 describe("token-only scopes", () => {
@@ -82,6 +82,10 @@ describe("token-only scopes", () => {
       expect(names).not.toContain(tool.name);
       expect(ALL_TOOLS.map((entry) => entry.name)).not.toContain(tool.name);
     }
+  });
+
+  it("lists exactly these two as token-only", () => {
+    expect([...TOKEN_ONLY_SCOPES]).toEqual([...TOKEN_ONLY_NAMES]);
   });
 
   it("selects no tool even if a token-only scope reached the toolset", () => {

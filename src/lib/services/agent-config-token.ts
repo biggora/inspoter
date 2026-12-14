@@ -25,6 +25,7 @@ export type AgentView = Pick<
   | "skillCount"
   | "lastRunAt"
   | "updatedAt"
+  | "tokenPromptEdit"
 >;
 
 export type AgentDetailView = AgentView &
@@ -57,6 +58,7 @@ function toAgentView(agent: agentsService.AgentSummary): AgentView {
     skillCount: agent.skillCount,
     lastRunAt: agent.lastRunAt,
     updatedAt: agent.updatedAt,
+    tokenPromptEdit: agent.tokenPromptEdit,
   };
 }
 

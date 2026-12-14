@@ -9,7 +9,16 @@ import { TOKEN_SCOPES } from "@/lib/mcp/scopes";
 // pre-MCP request body still validates unchanged.
 // TOKEN_SCOPES, not MCP_SCOPES: a token may also hold the token-only scopes
 // (agents:*) that an in-app agent can never be given (AC-AGT-015).
-const mcpScopesSchema = z.array(z.enum(TOKEN_SCOPES));
+// agents:write without agents:read is refused: the write rules read the agent
+// back first (FR-AGT-007), so a write-only token could never act and the
+// combination would only hide a mistake in the grant.
+const mcpScopesSchema = z
+  .array(z.enum(TOKEN_SCOPES))
+  .refine(
+    (scopes) =>
+      !scopes.includes("agents:write") || scopes.includes("agents:read"),
+    { error: () => VALIDATION_MESSAGES.webhookToken.agentsWriteNeedsRead },
+  );
 
 export const createWebhookTokenSchema = z.object({
   name: z

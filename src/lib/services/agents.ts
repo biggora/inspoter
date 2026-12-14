@@ -90,6 +90,17 @@ export interface AgentAttachedSkill {
   position: number;
 }
 
+// The latest prompt edit made through an API token (FR-AGT-007). The three
+// columns are written together by the token path, so `at` alone says whether
+// there is one; `pending` is whether an operator still has to review it, and
+// stays false afterwards while the date and token remain as history.
+export interface AgentTokenPromptEdit {
+  /** The token that wrote it; a revoked or deleted token leaves its id here. */
+  tokenId: string | null;
+  at: Date;
+  pending: boolean;
+}
+
 export interface AgentSummary {
   id: string;
   name: string;
@@ -104,6 +115,7 @@ export interface AgentSummary {
   skillCount: number;
   lastRunAt: Date | null;
   updatedAt: Date;
+  tokenPromptEdit: AgentTokenPromptEdit | null;
 }
 
 export interface AgentDetail extends AgentSummary {
@@ -126,6 +138,9 @@ const SUMMARY_SELECT = {
   reportOnCompletion: true,
   lastRunAt: true,
   updatedAt: true,
+  tokenPromptEditAt: true,
+  tokenPromptEditTokenId: true,
+  tokenPromptEditPending: true,
   _count: { select: { skills: true } },
 } satisfies Prisma.AgentSelect;
 
@@ -226,6 +241,14 @@ function toSummary(row: SummaryRow, live: LiveTargets): AgentSummary {
     skillCount: row._count.skills,
     lastRunAt: row.lastRunAt,
     updatedAt: row.updatedAt,
+    tokenPromptEdit:
+      row.tokenPromptEditAt === null
+        ? null
+        : {
+            tokenId: row.tokenPromptEditTokenId,
+            at: row.tokenPromptEditAt,
+            pending: row.tokenPromptEditPending,
+          },
   };
 }
 

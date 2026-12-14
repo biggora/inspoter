@@ -98,7 +98,8 @@
     "labelIdsInvalid": "Некорректный список меток"
   },
   "webhookToken": {
-    "nameRequired": "Название обязательно"
+    "nameRequired": "Название обязательно",
+    "agentsWriteNeedsRead": "Для изменения агентов (agents:write) нужно и чтение (agents:read)"
   },
   "outgoingWebhook": {
     "nameRequired": "Название обязательно",

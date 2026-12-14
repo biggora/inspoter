@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   agentCreateSchema,
+  agentTokenCreateSchema,
+  agentTokenUpdateSchema,
   agentSkillsSetSchema,
   agentUpdateSchema,
   skillCreateSchema,
@@ -194,6 +196,151 @@ describe("appConnectionIds", () => {
       agentUpdateSchema.safeParse({
         appConnectionIds: ids(AGENT_MAX_APP_CONNECTIONS + 1),
       }).success,
+    ).toBe(false);
+  });
+});
+
+// FR-AGT-007 / AC-AGT-017: what an API token holding agents:write may send.
+// The key sets are pinned literally so a field added to the dashboard schemas
+// does not reach a token unnoticed.
+describe("token write schemas", () => {
+  const FULL_CREATE = {
+    name: "Night watch",
+    description: "Reads the logs",
+    instructions: "Summarize what broke overnight.",
+    scopes: ["logs:read"],
+    maxSteps: 8,
+    maxTokens: 20_000,
+    timeoutSeconds: 300,
+  };
+
+  it("pins the exact key sets", () => {
+    expect(Object.keys(agentTokenCreateSchema.shape).sort()).toEqual([
+      "description",
+      "instructions",
+      "maxSteps",
+      "maxTokens",
+      "name",
+      "scopes",
+      "timeoutSeconds",
+    ]);
+    expect(Object.keys(agentTokenUpdateSchema.shape).sort()).toEqual([
+      "description",
+      "instructions",
+      "isActive",
+      "maxSteps",
+      "maxTokens",
+      "name",
+      "scopes",
+      "timeoutSeconds",
+    ]);
+  });
+
+  it("accepts every allowed key on create and update", () => {
+    expect(agentTokenCreateSchema.safeParse(FULL_CREATE).success).toBe(true);
+    expect(
+      agentTokenUpdateSchema.safeParse({ ...FULL_CREATE, isActive: false })
+        .success,
+    ).toBe(true);
+  });
+
+  it("requires name and instructions on create, an effective key on update", () => {
+    expect(
+      agentTokenCreateSchema.safeParse({ instructions: "x" }).success,
+    ).toBe(false);
+    expect(agentTokenCreateSchema.safeParse({ name: "x" }).success).toBe(false);
+    expect(agentTokenUpdateSchema.safeParse({}).success).toBe(false);
+    expect(agentTokenUpdateSchema.safeParse({ name: "Renamed" }).success).toBe(
+      true,
+    );
+  });
+
+  it("accepts a pause but refuses to resume", () => {
+    expect(agentTokenUpdateSchema.safeParse({ isActive: false }).success).toBe(
+      true,
+    );
+    expect(agentTokenUpdateSchema.safeParse({ isActive: true }).success).toBe(
+      false,
+    );
+    expect(
+      agentTokenCreateSchema.safeParse({ ...FULL_CREATE, isActive: false })
+        .success,
+    ).toBe(false);
+  });
+
+  it.each([
+    "reportOnCompletion",
+    "appConnectionIds",
+    "mcpServerIds",
+    "acknowledgeTokenEdit",
+    "expectedTokenPromptEditAt",
+    "tokenPromptEditAt",
+    "tokenPromptEditTokenId",
+    "tokenPromptEditPending",
+    "systemKey",
+    "workspaceId",
+    "id",
+  ])("rejects %s as an unknown key on both schemas", (key) => {
+    const value = key === "reportOnCompletion" ? true : ["x"];
+    expect(
+      agentTokenCreateSchema.safeParse({ ...FULL_CREATE, [key]: value })
+        .success,
+    ).toBe(false);
+    expect(agentTokenUpdateSchema.safeParse({ [key]: value }).success).toBe(
+      false,
+    );
+  });
+
+  it("limits scopes to MCP_SCOPES: no token-only, agent-only or unknown value", () => {
+    for (const scope of [
+      "agents:read",
+      "agents:write",
+      "apps:read",
+      "management:write",
+      "future:x",
+    ]) {
+      expect(
+        agentTokenCreateSchema.safeParse({ ...FULL_CREATE, scopes: [scope] })
+          .success,
+        scope,
+      ).toBe(false);
+      expect(
+        agentTokenUpdateSchema.safeParse({ scopes: [scope] }).success,
+        scope,
+      ).toBe(false);
+    }
+  });
+
+  it("refuses duplicate scopes and a list longer than MCP_SCOPES", () => {
+    expect(
+      agentTokenUpdateSchema.safeParse({ scopes: ["logs:read", "logs:read"] })
+        .success,
+    ).toBe(false);
+    expect(
+      agentTokenUpdateSchema.safeParse({
+        scopes: [...MCP_SCOPES, "logs:read"],
+      }).success,
+    ).toBe(false);
+    expect(
+      agentTokenUpdateSchema.safeParse({ scopes: [...MCP_SCOPES] }).success,
+    ).toBe(true);
+  });
+
+  it("keeps the dashboard limits on the text and the ceilings", () => {
+    expect(
+      agentTokenCreateSchema.safeParse({
+        ...FULL_CREATE,
+        instructions: "x".repeat(AGENT_INSTRUCTIONS_MAX + 1),
+      }).success,
+    ).toBe(false);
+    expect(agentTokenUpdateSchema.safeParse({ maxSteps: 25 }).success).toBe(
+      false,
+    );
+    expect(agentTokenUpdateSchema.safeParse({ maxTokens: 999 }).success).toBe(
+      false,
+    );
+    expect(
+      agentTokenUpdateSchema.safeParse({ timeoutSeconds: 29 }).success,
     ).toBe(false);
   });
 });

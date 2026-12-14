@@ -36,6 +36,43 @@ describe("createWebhookTokenSchema", () => {
   });
 });
 
+describe("agents:write needs agents:read (FR-AGT-007)", () => {
+  it("accepts the pair, in either order, alongside MCP scopes", () => {
+    for (const scopes of [
+      ["agents:read", "agents:write"],
+      ["agents:write", "logs:read", "agents:read"],
+    ]) {
+      expect(
+        createWebhookTokenSchema.safeParse({ name: "Config", scopes }).success,
+      ).toBe(true);
+      expect(updateWebhookTokenScopesSchema.safeParse({ scopes }).success).toBe(
+        true,
+      );
+    }
+  });
+
+  it("refuses agents:write without agents:read on create and update", () => {
+    for (const scopes of [["agents:write"], ["logs:read", "agents:write"]]) {
+      const create = createWebhookTokenSchema.safeParse({
+        name: "Config",
+        scopes,
+      });
+      const update = updateWebhookTokenScopesSchema.safeParse({ scopes });
+
+      expect(create.success).toBe(false);
+      expect(update.success).toBe(false);
+      expect(update.error?.issues[0]?.message).toContain("agents:read");
+    }
+  });
+
+  it("still accepts agents:read alone", () => {
+    expect(
+      updateWebhookTokenScopesSchema.safeParse({ scopes: ["agents:read"] })
+        .success,
+    ).toBe(true);
+  });
+});
+
 describe("updateWebhookTokenScopesSchema", () => {
   it("accepts an empty array, which downgrades the token to webhooks only", () => {
     expect(updateWebhookTokenScopesSchema.parse({ scopes: [] })).toEqual({
