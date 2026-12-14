@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -88,8 +88,8 @@ describe("AppConnectionDialog origin change", () => {
     vi.clearAllMocks();
   });
 
-  function renderDialog() {
-    return renderWithIntl(
+  async function renderDialog() {
+    renderWithIntl(
       <AppConnectionDialog
         open
         onOpenChange={vi.fn()}
@@ -97,17 +97,22 @@ describe("AppConnectionDialog origin change", () => {
         onSaved={vi.fn()}
       />,
     );
+    // Base UI moves focus into the dialog (the Name field, since the App
+    // select is disabled when editing) on the next animation frame. Wait for
+    // it, or it can land mid-typing and send the keystrokes to Name.
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
   }
 
   it("warns on a new host and flags the secret the server asks for", async () => {
     mocks.update.mockRejectedValue(secretRequired("apiKey"));
     const user = userEvent.setup();
-    renderDialog();
+    await renderDialog();
     expect(screen.queryByText(WARNING)).toBeNull();
 
     const url = screen.getByLabelText("Address");
     await user.clear(url);
     await user.type(url, "http://evil.example:7878");
+    expect(url).toHaveValue("http://evil.example:7878");
     expect(screen.getByText(WARNING)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -124,10 +129,11 @@ describe("AppConnectionDialog origin change", () => {
 
   it("does not warn for a path change on the same origin", async () => {
     const user = userEvent.setup();
-    renderDialog();
+    await renderDialog();
     const url = screen.getByLabelText("Address");
     await user.clear(url);
     await user.type(url, "http://nas.lan:7878/radarr");
+    expect(url).toHaveValue("http://nas.lan:7878/radarr");
     expect(screen.queryByText(WARNING)).toBeNull();
   });
 });
