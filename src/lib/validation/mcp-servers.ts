@@ -17,7 +17,7 @@ const TOOLS_MAX = 200;
 
 // Visible ASCII only: the token travels in a header, and a space or a control
 // character is invalid there (and would make a valid Bearer value ambiguous).
-const TOKEN_CHARACTERS = /^[\x21-\x7e]+$/;
+export const TOKEN_CHARACTERS = /^[\x21-\x7e]+$/;
 // RFC 7230 token.
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/;
 // Headers the transport owns; the token must not be able to overwrite them.

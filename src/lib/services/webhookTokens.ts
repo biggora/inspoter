@@ -209,7 +209,12 @@ export async function updateScopes(
 // workspace that token belongs to. `secret` may carry the "Bearer " prefix
 // (the form a pasted Authorization value takes).
 export async function isTokenOnlySecret(secret: string): Promise<boolean> {
-  const bare = secret.replace(/^Bearer\s+/i, "").trim();
+  // Same normalization as mcp/auth.ts: the Headers API trims the value, then
+  // the Bearer prefix and the remaining whitespace go.
+  const bare = secret
+    .trim()
+    .replace(/^Bearer\s+/i, "")
+    .trim();
   const token = await db.webhookToken.findUnique({
     where: {
       tokenHash: crypto.createHash("sha256").update(bare).digest("hex"),

@@ -164,3 +164,67 @@ describe("management backup serialization", () => {
     expect(backupPayloadSchema.safeParse(payload).success).toBe(false);
   });
 });
+
+// An archive's MCP server rows (SEC-C1-001, SEC-C1-002).
+describe("backup MCP server rows", () => {
+  function archive(server: Record<string, unknown>) {
+    const base = managementPayload();
+    return {
+      manifest: { ...base.manifest, sections: ["providers"] },
+      data: {
+        mcpServers: [
+          {
+            id: "srv-1",
+            label: "Docs",
+            prefix: "docs",
+            url: "https://mcp.example.com/mcp",
+            headerName: null,
+            secretData: { type: "MCP_SERVER", token: "tok-abc" },
+            maskedHint: "****abc",
+            allowInsecureTls: false,
+            agentAccess: "READ",
+            enabledTools: [],
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            ...server,
+          },
+        ],
+      },
+    };
+  }
+
+  it("accepts a plain row", () => {
+    expect(backupPayloadSchema.safeParse(archive({})).success).toBe(true);
+  });
+
+  it.each(["X-Inspoter-Foo", "x-inspoter-mcp-client", "x-inspoter-"])(
+    "keeps the row and resets the reserved header %j to the default",
+    (headerName) => {
+      const parsed = backupPayloadSchema.safeParse(archive({ headerName }));
+
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.data.mcpServers?.[0].headerName).toBeNull();
+    },
+  );
+
+  it("keeps a valid custom header and still rejects an invalid one", () => {
+    const ok = backupPayloadSchema.safeParse(
+      archive({ headerName: "x-api-key" }),
+    );
+    expect(ok.data?.data.mcpServers?.[0].headerName).toBe("x-api-key");
+    expect(
+      backupPayloadSchema.safeParse(archive({ headerName: "cookie" })).success,
+    ).toBe(false);
+  });
+
+  it.each([" Bearer tok", "tok with space", "tok\n", ""])(
+    "rejects the secret %j, which the API could not have stored",
+    (token) => {
+      expect(
+        backupPayloadSchema.safeParse(
+          archive({ secretData: { type: "MCP_SERVER", token } }),
+        ).success,
+      ).toBe(false);
+    },
+  );
+});

@@ -3,6 +3,7 @@ import { MCP_PREFIX_REGEX } from "@/lib/agents/integrations/mcp/naming";
 import {
   isValidMcpHeaderName,
   isValidMcpUrl,
+  TOKEN_CHARACTERS,
 } from "@/lib/validation/mcp-servers";
 import {
   AlertCategorySource,
@@ -717,8 +718,28 @@ const mcpServerSchema = z.object({
   // sees, and the header carries the token.
   prefix: z.string().regex(MCP_PREFIX_REGEX),
   url: z.string().refine(isValidMcpUrl),
-  headerName: z.string().refine(isValidMcpHeaderName).nullable(),
-  secretData: z.object({ type: z.literal("MCP_SERVER"), token: z.string() }),
+  // A name under the reserved x-inspoter- prefix may sit in an archive saved
+  // before the prefix was reserved. Failing it would make the whole archive
+  // unrestorable (one safeParse), so the row is kept and the name becomes null
+  // (the default Authorization: Bearer). The restore report has no per-row
+  // notice, so the operator re-enters a custom header in the dashboard.
+  headerName: z
+    .string()
+    .transform((value) =>
+      value.toLowerCase().startsWith("x-inspoter-") ? null : value,
+    )
+    .refine((value) => value === null || isValidMcpHeaderName(value))
+    .nullable(),
+  // The same characters the API accepts. A secret with whitespace is not a
+  // value the dashboard can produce, and it must not slip past the Inspoter
+  // token check (isTokenOnlySecret) by normalizing differently.
+  secretData: z.object({
+    type: z.literal("MCP_SERVER"),
+    token: z
+      .string()
+      .min(1)
+      .refine((value) => TOKEN_CHARACTERS.test(value)),
+  }),
   maskedHint: z.string(),
   allowInsecureTls: z.boolean(),
   agentAccess: z.enum(AssistantAccess),
