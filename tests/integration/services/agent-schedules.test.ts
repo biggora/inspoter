@@ -218,6 +218,78 @@ describe("materializeDueSchedules", () => {
     expect(await db.agentRun.count({ where: { workspaceId } })).toBe(0);
   });
 
+  it("does not fire a schedule disabled after the sweep read it (SEC-C2-002)", async () => {
+    const schedule = await makeDueSchedule(workspaceId, agentId);
+    const due = await db.agentSchedule.findFirstOrThrow({
+      where: { id: schedule.id },
+    });
+    // The operator disables it between the sweep's read and its advance.
+    const realFindMany = db.agentSchedule.findMany.bind(db.agentSchedule);
+    const spy = vi
+      .spyOn(db.agentSchedule, "findMany")
+      .mockImplementationOnce((async (
+        args: Parameters<typeof realFindMany>[0],
+      ) => {
+        const found = await realFindMany(args);
+        await db.agentSchedule.update({
+          where: { id: schedule.id },
+          data: { isActive: false },
+        });
+        return found;
+      }) as never);
+    try {
+      expect(await schedulesService.materializeDueSchedules(10)).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(await db.agentRun.count({ where: { workspaceId } })).toBe(0);
+    const after = await db.agentSchedule.findFirstOrThrow({
+      where: { id: schedule.id },
+    });
+    expect(after.nextRunAt).toEqual(due.nextRunAt);
+  });
+
+  it("creates no run for a schedule disabled, or an agent paused, after the advance (SEC-C2-002)", async () => {
+    for (const disable of ["schedule", "agent"] as const) {
+      await db.agentRun.deleteMany({ where: { workspaceId } });
+      await db.agentSchedule.deleteMany({ where: { workspaceId } });
+      await db.agent.update({
+        where: { id: agentId },
+        data: { isActive: true },
+      });
+      const schedule = await makeDueSchedule(workspaceId, agentId);
+      // The credential lookup runs after the advance and before the run is
+      // created: that is where the operator's write lands.
+      const realCount = db.providerCredential.count.bind(db.providerCredential);
+      const spy = vi
+        .spyOn(db.providerCredential, "count")
+        .mockImplementationOnce((async (
+          args: Parameters<typeof realCount>[0],
+        ) => {
+          const count = await realCount(args);
+          if (disable === "schedule") {
+            await db.agentSchedule.update({
+              where: { id: schedule.id },
+              data: { isActive: false },
+            });
+          } else {
+            await db.agent.update({
+              where: { id: agentId },
+              data: { isActive: false },
+            });
+          }
+          return count;
+        }) as never);
+      try {
+        expect(await schedulesService.materializeDueSchedules(10)).toBe(0);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await db.agentRun.count({ where: { workspaceId } })).toBe(0);
+    }
+  });
+
   it("advances a workspace with no model configured without queueing a run", async () => {
     const schedule = await makeDueSchedule(
       unconfiguredWorkspaceId,

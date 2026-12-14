@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { computeNextRunAt } from "@/lib/agents/schedule";
 import { LLM_PROVIDER_TYPES } from "@/lib/providers/registry";
 import {
-  AgentNotFoundError,
   assertAcknowledged,
   lockAgentFlag,
   lockExpectation,
@@ -275,9 +274,11 @@ export async function materializeDueSchedules(
     const occurrence = schedule.nextRunAt;
 
     // Advance first, guarded on the value we read: losing this race means
-    // another tick already owns the occurrence.
+    // another tick already owns the occurrence. A schedule disabled since the
+    // read does not advance either, so it never fires after the operator
+    // turned it off.
     const advanced = await db.agentSchedule.updateMany({
-      where: { id: schedule.id, nextRunAt: occurrence },
+      where: { id: schedule.id, nextRunAt: occurrence, isActive: true },
       data: {
         nextRunAt: computeNextRunAt(schedule, now),
         lastRunAt: now,
@@ -315,17 +316,28 @@ export async function materializeDueSchedules(
         if (createdGeneration) created += 1;
         continue;
       }
-      const run = await createRun(
-        schedule.workspaceId,
-        {
-          agentId: schedule.agentId,
-          trigger: "SCHEDULE",
-          scheduleId: schedule.id,
-          idempotencyKey: `sched:${schedule.id}:${occurrence.getTime()}`,
-          input: schedule.input,
-        },
-        runtime,
-      );
+      // The schedule and the agent are share-locked until the run exists, so
+      // a disable or a pause that lands after the advance waits for the run
+      // instead of racing it; one that committed first leaves nothing to run.
+      const run = await db.$transaction(async (tx) => {
+        const live = await tx.$queryRaw<{ id: string }[]>`
+          SELECT s."id" FROM "AgentSchedule" s
+          JOIN "Agent" a ON a."id" = s."agentId" AND a."workspaceId" = s."agentWorkspaceId"
+          WHERE s."id" = ${schedule.id} AND s."isActive" AND a."isActive"
+          FOR SHARE OF s, a`;
+        if (live.length === 0) return null;
+        return createRun(
+          schedule.workspaceId,
+          {
+            agentId: schedule.agentId,
+            trigger: "SCHEDULE",
+            scheduleId: schedule.id,
+            idempotencyKey: `sched:${schedule.id}:${occurrence.getTime()}`,
+            input: schedule.input,
+          },
+          runtime,
+        );
+      });
       if (run) created += 1;
     } catch {
       // A paused or deleted agent must not stop the sweep; the schedule has

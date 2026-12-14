@@ -6,6 +6,7 @@ import {
   buildExecutiveSnapshot,
   canonicalizeExecutiveSnapshot,
 } from "@/lib/management/snapshot";
+import { normalizeLabelName } from "@/lib/label-normalization";
 import { LLM_PROVIDER_TYPES } from "@/lib/providers/registry";
 import {
   actionPayload,
@@ -15,6 +16,9 @@ import {
 import type { PublishExecutiveBriefInput } from "@/lib/validation/management";
 
 export const EXECUTIVE_BRIEF_AGENT_KEY = "management.executive-brief-agent";
+// A token cannot take this name (agent-config-token.ts), so the setup below
+// never meets it already used.
+export const EXECUTIVE_BRIEF_AGENT_NAME = "Executive brief agent";
 export const EXECUTIVE_BRIEF_SKILL_KEY = "management.executive-brief-skill";
 export const EXECUTIVE_BRIEF_DAILY_SCHEDULE_KEY =
   "management.executive-brief-daily";
@@ -201,8 +205,8 @@ export async function ensureExecutiveBriefSetup(workspaceId: string) {
         data: {
           workspaceId,
           systemKey: EXECUTIVE_BRIEF_AGENT_KEY,
-          name: "Executive brief agent",
-          normalizedName: "executive brief agent",
+          name: EXECUTIVE_BRIEF_AGENT_NAME,
+          normalizedName: normalizeLabelName(EXECUTIVE_BRIEF_AGENT_NAME),
           description: "Creates daily and weekly executive briefs.",
           instructions: BRIEF_INSTRUCTIONS,
           scopes: ["management:read", "management:write"],

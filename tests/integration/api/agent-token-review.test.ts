@@ -193,7 +193,11 @@ describe("POST /api/agents/[id]/token-review", () => {
     expect((await stored()).tokenPromptEditPending).toBe(false);
     const entry = await vi.waitFor(async () => {
       const found = await db.activity.findFirst({
-        where: { workspaceId: workspace.id, entityId: agentId },
+        where: {
+          workspaceId: workspace.id,
+          entityId: agentId,
+          details: { contains: '"reviewedTokenEdit"' },
+        },
       });
       expect(found).not.toBeNull();
       return found!;
@@ -282,9 +286,16 @@ describe("PATCH /api/agents/[id] with an unreviewed token edit", () => {
     });
 
     expect(response.status).toBe(200);
+    // The dashboard routes journal fire-and-forget (house pattern), so an entry
+    // of an earlier test can land after the deleteMany above: wait for this
+    // save's own entry, not for any entry of the agent.
     const entry = await vi.waitFor(async () => {
       const found = await db.activity.findFirst({
-        where: { workspaceId: workspace.id, entityId: agentId },
+        where: {
+          workspaceId: workspace.id,
+          entityId: agentId,
+          details: { contains: '"maxSteps"' },
+        },
       });
       expect(found).not.toBeNull();
       return found!;
@@ -329,5 +340,161 @@ describe("PATCH /api/agents/[id] with an unreviewed token edit", () => {
     expect(active.status).toBe(409);
     expect(paused.status).toBe(201);
     expect(acknowledged.status).toBe(201);
+  });
+});
+
+// SEC-C2-001 / SEC-C2-003: the form names the token edit it was loaded with
+// (baseTokenPromptEditAt). A save holds only while the agent still has that
+// edit, and only such a save can review it.
+describe("PATCH /api/agents/[id] with a base token edit date", () => {
+  const NEWER_AT = new Date("2026-12-14T10:00:00.000Z");
+
+  // What the dialog sends: every field, every time.
+  async function dialogSave(overrides: Record<string, unknown>) {
+    const agent = await stored();
+    return patch({
+      name: agent.name,
+      description: agent.description ?? "",
+      instructions: agent.instructions,
+      maxSteps: agent.maxSteps,
+      maxTokens: agent.maxTokens,
+      timeoutSeconds: agent.timeoutSeconds,
+      reportOnCompletion: agent.reportOnCompletion,
+      isActive: agent.isActive,
+      ...overrides,
+    });
+  }
+
+  async function reset(name: string) {
+    await setFlag(true);
+    // An active schedule closes the prompt to a token (rule 4).
+    await db.agentSchedule.deleteMany({ where: { agentId } });
+    await db.agent.update({
+      where: { id: agentId },
+      data: {
+        name,
+        normalizedName: name.toLowerCase(),
+        description: null,
+        instructions: "A: written by a token.",
+      },
+    });
+  }
+
+  it("refuses a description-only save from a form opened on A after the token wrote A', and writes nothing", async () => {
+    await reset(`${PREFIX} stale`);
+    const opened = await stored(); // the dialog shows A and the date of A
+    const shown = {
+      instructions: opened.instructions,
+      base: opened.tokenPromptEditAt!.toISOString(),
+    };
+    // The token rewrites the text after the dialog opened.
+    await db.agent.update({
+      where: { id: agentId },
+      data: {
+        instructions: "A': written by a token later.",
+        tokenPromptEditAt: NEWER_AT,
+      },
+    });
+
+    const response = await dialogSave({
+      description: "only the description changed",
+      instructions: shown.instructions,
+      baseTokenPromptEditAt: shown.base,
+    });
+    const body = (await response.json()) as { error: string };
+
+    expect(response.status).toBe(409);
+    expect(body.error).toBe("AGENT_TOKEN_EDIT_UNREVIEWED");
+    const after = await stored();
+    expect(after.tokenPromptEditPending).toBe(true);
+    expect(after.tokenPromptEditAt).toEqual(NEWER_AT);
+    expect(after.instructions).toBe("A': written by a token later.");
+    expect(after.description).toBeNull();
+  });
+
+  it("refuses a form that showed no token edit once a token wrote one", async () => {
+    await reset(`${PREFIX} null base`);
+
+    const response = await dialogSave({
+      instructions: "Operator text.",
+      baseTokenPromptEditAt: null,
+    });
+
+    expect(response.status).toBe(409);
+    expect((await stored()).tokenPromptEditPending).toBe(true);
+  });
+
+  it("clears the flag when the instructions really change and the base is the current edit", async () => {
+    await reset(`${PREFIX} review`);
+
+    const response = await dialogSave({
+      instructions: "Reviewed and rewritten by the operator.",
+      baseTokenPromptEditAt: EDIT_AT.toISOString(),
+    });
+
+    expect(response.status).toBe(200);
+    const after = await stored();
+    expect(after.tokenPromptEditPending).toBe(false);
+    expect(after.instructions).toBe("Reviewed and rewritten by the operator.");
+    expect(after.tokenPromptEditAt).toEqual(EDIT_AT);
+  });
+
+  it("saves a request without a base but never clears the flag for it", async () => {
+    await reset(`${PREFIX} no base`);
+
+    const response = await dialogSave({
+      instructions: "Changed, but the form named no edit.",
+    });
+
+    expect(response.status).toBe(200);
+    expect((await stored()).tokenPromptEditPending).toBe(true);
+  });
+
+  it("lets an operator review a token rename by saving the instructions with the right base, and refuses a stale base", async () => {
+    await reset(`${PREFIX} before rename`);
+    const { updateAgentAsToken } =
+      await import("@/lib/services/agent-config-token");
+    const token = {
+      tokenId: "tok-2",
+      tokenName: "renamer",
+      workspaceId: workspace.id,
+      scopes: ["agents:read", "agents:write", "logs:read"] as const,
+    };
+    // A reviewed agent first, so the token's rename sets a new flag.
+    await db.agent.update({
+      where: { id: agentId },
+      data: { tokenPromptEditPending: false },
+    });
+    const renamedAt = new Date("2026-12-14T11:00:00.000Z");
+    await updateAgentAsToken(
+      token,
+      agentId,
+      { name: `${PREFIX} renamed by token` },
+      "rest",
+      { now: () => renamedAt },
+    );
+    expect(await stored()).toMatchObject({
+      tokenPromptEditPending: true,
+      tokenPromptEditAt: renamedAt,
+    });
+
+    // The form was opened before the rename: its base is the old date.
+    const stale = await dialogSave({
+      instructions: "Operator text, stale form.",
+      baseTokenPromptEditAt: EDIT_AT.toISOString(),
+    });
+    expect(stale.status).toBe(409);
+    expect((await stored()).tokenPromptEditPending).toBe(true);
+
+    // The form shows the new name and carries the new date: a review.
+    const reviewed = await dialogSave({
+      instructions: "Operator text, current form.",
+      baseTokenPromptEditAt: renamedAt.toISOString(),
+    });
+    expect(reviewed.status).toBe(200);
+    expect(await stored()).toMatchObject({
+      tokenPromptEditPending: false,
+      name: `${PREFIX} renamed by token`,
+    });
   });
 });

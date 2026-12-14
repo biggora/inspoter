@@ -109,6 +109,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export interface TokenEditAckInput {
   acknowledgeTokenEdit?: boolean;
   expectedTokenPromptEditAt?: string;
+  // The token edit date the form loaded, null when it showed none.
+  baseTokenPromptEditAt?: string | null;
 }
 
 export interface AgentInput {

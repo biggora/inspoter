@@ -1,4 +1,8 @@
-import { normalizeLabelDisplayName } from "@/lib/label-normalization";
+import {
+  normalizeLabelDisplayName,
+  normalizeLabelName,
+} from "@/lib/label-normalization";
+import { db } from "@/lib/db";
 import {
   checkTokenDelegation,
   type DelegationRefusal,
@@ -8,6 +12,7 @@ import * as activityService from "@/lib/services/activity";
 import * as agentsService from "@/lib/services/agents";
 import * as appConnectionsService from "@/lib/services/app-connections";
 import { logWarn } from "@/lib/services/logs";
+import { EXECUTIVE_BRIEF_AGENT_NAME } from "@/lib/services/executive-briefs";
 import * as mcpServersService from "@/lib/services/mcp-servers";
 import type {
   AgentTokenCreateInput,
@@ -242,7 +247,7 @@ function changedFields(
 
 // Journal entry: the token is the actor. Names of changed fields and the
 // scopes that moved, never the text of the instructions (AC-AGT-004).
-async function journal(
+function journalEntry(
   writer: TokenWriter,
   surface: TokenSurface,
   action: "create" | "update",
@@ -250,8 +255,8 @@ async function journal(
   fields: string[],
   before: readonly string[],
   after: readonly string[],
-): Promise<void> {
-  await activityService.recordActivity(writer.workspaceId, {
+): activityService.RecordActivityInput {
+  return {
     operatorId: writer.tokenId,
     operatorName: writer.tokenName,
     action,
@@ -265,7 +270,33 @@ async function journal(
       scopesAdded: after.filter((scope) => !before.includes(scope)),
       scopesRemoved: before.filter((scope) => !after.includes(scope)),
     }),
-  });
+  };
+}
+
+async function journal(
+  writer: TokenWriter,
+  surface: TokenSurface,
+  action: "create" | "update",
+  agent: { id: string; name: string },
+  fields: string[],
+  before: readonly string[],
+  after: readonly string[],
+): Promise<void> {
+  await activityService.recordActivity(
+    writer.workspaceId,
+    journalEntry(writer, surface, action, agent, fields, before, after),
+  );
+}
+
+// The system agent's name belongs to the system: a token that took it would
+// make the brief setup fail on the unique name later. Same normalisation as
+// the unique index, same error as any other taken name.
+function assertNotSystemName(name: string): void {
+  if (
+    normalizeLabelName(name) === normalizeLabelName(EXECUTIVE_BRIEF_AGENT_NAME)
+  ) {
+    throw new agentsService.AgentNameConflictError();
+  }
 }
 
 export async function createAgentAsToken(
@@ -284,24 +315,7 @@ export async function createAgentAsToken(
     throw new AgentDelegationError(decision.reason, decision.missingScopes);
   }
 
-  // Best effort, as the plan says: the journal can lose a row and two creates
-  // can race past the count. The hard ceiling is AGENT_LIMIT.
-  const created = await activityService.listCreatedEntityIds(
-    writer.workspaceId,
-    writer.tokenId,
-    "agent",
-  );
-  const live = await agentsService.countAgentsAmong(
-    writer.workspaceId,
-    created,
-  );
-  if (live >= TOKEN_AGENT_LIMIT) {
-    refuse(writer, surface, null, {
-      reason: "TOKEN_AGENT_LIMIT_REACHED",
-      missingScopes: [],
-    });
-    throw new TokenAgentLimitError();
-  }
+  assertNotSystemName(input.name);
 
   // Carried over by name, like the update write: a key the schema should have
   // refused (a target, reportOnCompletion, isActive) cannot reach the row even
@@ -319,20 +333,59 @@ export async function createAgentAsToken(
       ? { timeoutSeconds: input.timeoutSeconds }
       : {}),
   };
-  // The flag is set on every token create: the text is the token's.
-  const agent = await agentsService.createAgent(writer.workspaceId, picked, {
-    tokenId: writer.tokenId,
-    at: runtime.now(),
-  });
-  await journal(
-    writer,
-    surface,
-    "create",
-    agent,
-    Object.keys(picked),
-    [],
-    agent.scopes,
-  );
+  // The cap counts the agents the journal says this token created, so the
+  // count, the create and the create's journal row share one transaction under
+  // a per-token lock: a parallel create waits for the row and counts it. The
+  // journal can still lose a row elsewhere (best effort, as the plan says);
+  // the hard ceiling is AGENT_LIMIT.
+  let agent: agentsService.AgentDetail;
+  try {
+    agent = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`token-agent-cap:${writer.tokenId}`}))`;
+      const created = await activityService.listCreatedEntityIds(
+        writer.workspaceId,
+        writer.tokenId,
+        "agent",
+        tx,
+      );
+      const live = await agentsService.countAgentsAmong(
+        writer.workspaceId,
+        created,
+        tx,
+      );
+      if (live >= TOKEN_AGENT_LIMIT) throw new TokenAgentLimitError();
+
+      // The flag is set on every token create: the text is the token's.
+      const row = await agentsService.createAgent(
+        writer.workspaceId,
+        picked,
+        { tokenId: writer.tokenId, at: runtime.now() },
+        tx,
+      );
+      await activityService.recordActivityIn(
+        tx,
+        writer.workspaceId,
+        journalEntry(
+          writer,
+          surface,
+          "create",
+          row,
+          Object.keys(picked),
+          [],
+          row.scopes,
+        ),
+      );
+      return row;
+    });
+  } catch (error) {
+    if (error instanceof TokenAgentLimitError) {
+      refuse(writer, surface, null, {
+        reason: "TOKEN_AGENT_LIMIT_REACHED",
+        missingScopes: [],
+      });
+    }
+    throw error;
+  }
   return toAgentDetailView(agent);
 }
 
@@ -343,6 +396,7 @@ export async function updateAgentAsToken(
   surface: TokenSurface,
   runtime: TokenWriteRuntime = DEFAULT_RUNTIME,
 ): Promise<AgentDetailView> {
+  if (input.name !== undefined) assertNotSystemName(input.name);
   // A prompt edit makes a second pass cheap to reason about: the guard is read
   // again, every rule is checked again on the new row, and only then written.
   // A run finishing moves updatedAt, so one retry absorbs it; a second change

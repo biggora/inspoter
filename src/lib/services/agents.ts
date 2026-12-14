@@ -338,11 +338,16 @@ export async function createAgent(
   workspaceId: string,
   input: AgentCreateInput,
   tokenEdit?: TokenPromptEditStamp,
+  // The caller's transaction, when the create must commit together with its
+  // own bookkeeping (the per-token cap).
+  outer?: Prisma.TransactionClient,
 ): Promise<AgentDetail> {
   await assertConnectionsInWorkspace(workspaceId, input.appConnectionIds ?? []);
   await assertMcpServersInWorkspace(workspaceId, input.mcpServerIds ?? []);
   try {
-    const row = await db.$transaction(async (tx) => {
+    const run = <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
+      outer ? fn(outer) : db.$transaction(fn);
+    const row = await run(async (tx) => {
       // Best-effort cap; the unique index on (workspaceId, normalizedName)
       // remains the authoritative guard, same as kanban-labels.ts.
       const count = await tx.agent.count({ where: { workspaceId } });
@@ -408,6 +413,12 @@ export class AgentTokenEditUnreviewedError extends Error {
 export interface OperatorFlagActor {
   acknowledgeTokenEdit?: boolean;
   expectedTokenPromptEditAt?: Date;
+  /**
+   * The `tokenPromptEditAt` the dashboard form loaded, or null when it showed
+   * no token edit. The write holds only while the row still has it; an omitted
+   * base is "unknown" and never clears the flag.
+   */
+  baseTokenPromptEditAt?: Date | null;
   seam?: {
     /** After the flag state is read, before the lock is taken. */
     afterRead?: () => Promise<void> | void;
@@ -446,6 +457,27 @@ export function lockExpectation(
   return actor?.acknowledgeTokenEdit === true && actor.expectedTokenPromptEditAt
     ? { pending: true, at: actor.expectedTokenPromptEditAt }
     : read;
+}
+
+/**
+ * The expectation of an agent update: what the form loaded when it names a
+ * base, else the shared one. A base that is not the date of the edit the
+ * acknowledgement names cannot be a decision on one screen: refused.
+ */
+function updateLockExpectation(
+  read: FlagState,
+  actor: OperatorFlagActor | undefined,
+): FlagState {
+  const shared = lockExpectation(read, actor);
+  const base = actor?.baseTokenPromptEditAt;
+  if (base === undefined) return shared;
+  if (
+    actor?.acknowledgeTokenEdit === true &&
+    actor.expectedTokenPromptEditAt?.getTime() !== base?.getTime()
+  ) {
+    throw new AgentTokenEditUnreviewedError();
+  }
+  return { pending: shared.pending, at: base };
 }
 
 /**
@@ -591,7 +623,12 @@ export async function updateAgent(
   await actor?.seam?.afterRead?.();
   try {
     const { row, changedFields } = await db.$transaction(async (tx) => {
-      await lockAgentFlag(tx, workspaceId, id, lockExpectation(read, actor));
+      await lockAgentFlag(
+        tx,
+        workspaceId,
+        id,
+        updateLockExpectation(read, actor),
+      );
       await actor?.seam?.afterLock?.();
       const stored = await tx.agent.findFirstOrThrow({
         where: { id, workspaceId },
@@ -652,9 +689,13 @@ export async function updateAgent(
             ? { reportOnCompletion: input.reportOnCompletion }
             : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-          // Only changed instructions are a review; the date and the token
-          // stay as history.
-          ...(changed.includes("instructions") && stored.tokenPromptEditPending
+          // Only changed instructions are a review, and only of the text the
+          // form showed: the lock above held the row to the form's base date,
+          // and a write that names no base (undefined) is never a review. The
+          // date and the token stay as history.
+          ...(changed.includes("instructions") &&
+          stored.tokenPromptEditPending &&
+          actor?.baseTokenPromptEditAt !== undefined
             ? { tokenPromptEditPending: false }
             : {}),
         },
@@ -876,7 +917,8 @@ export async function setAgentSkills(
 export async function countAgentsAmong(
   workspaceId: string,
   ids: readonly string[],
+  client: Prisma.TransactionClient | typeof db = db,
 ): Promise<number> {
   if (ids.length === 0) return 0;
-  return db.agent.count({ where: { workspaceId, id: { in: [...ids] } } });
+  return client.agent.count({ where: { workspaceId, id: { in: [...ids] } } });
 }

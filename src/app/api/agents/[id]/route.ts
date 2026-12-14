@@ -40,15 +40,23 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   }
 
   // The acknowledgement is the operator's answer to a 409, not agent data.
-  const { acknowledgeTokenEdit, expectedTokenPromptEditAt, ...fields } =
-    parsed.data;
+  const {
+    acknowledgeTokenEdit,
+    expectedTokenPromptEditAt,
+    baseTokenPromptEditAt,
+    ...fields
+  } = parsed.data;
 
   try {
     const { changedFields, ...agent } = await agentsService.updateAgent(
       workspace.id,
       id,
       fields,
-      { acknowledgeTokenEdit, expectedTokenPromptEditAt },
+      {
+        acknowledgeTokenEdit,
+        expectedTokenPromptEditAt,
+        baseTokenPromptEditAt,
+      },
     );
     // The fields come from the server's comparison with the stored row: the
     // dialog sends all of them every time.

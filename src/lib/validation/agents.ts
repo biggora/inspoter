@@ -155,15 +155,26 @@ export const agentUpdateSchema = z
     timeoutSeconds: timeoutSecondsSchema.optional(),
     reportOnCompletion: z.boolean().optional(),
     isActive: z.boolean().optional(),
+    // The edit date the form loaded (null: it showed none). The write holds
+    // only while the agent still has it, and only a write that names it can
+    // clear the review flag. Optional: a caller that omits it (the Access card)
+    // saves what it sends but never reviews anything.
+    baseTokenPromptEditAt: z.iso
+      .datetime({ error: () => M.expectedDateInvalid })
+      .transform((value) => new Date(value))
+      .nullable()
+      .optional(),
     ...ackShape,
   })
   .strict()
-  // The acknowledgement keys alone change nothing.
+  // The acknowledgement and base keys alone change nothing.
   .refine(
     (input) =>
       Object.keys(input).some(
         (key) =>
-          key !== "acknowledgeTokenEdit" && key !== "expectedTokenPromptEditAt",
+          key !== "acknowledgeTokenEdit" &&
+          key !== "expectedTokenPromptEditAt" &&
+          key !== "baseTokenPromptEditAt",
       ),
     { error: () => M.updateFieldsRequired },
   )

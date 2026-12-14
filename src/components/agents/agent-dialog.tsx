@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { AgentDetail } from "@/lib/services/agents";
 import { AiDraftButton } from "./ai-draft-button";
 import { agentsApi, ApiError } from "./api";
-import { useTokenEditGuard } from "./token-edit-guard";
+import { tokenEditAt, useTokenEditGuard } from "./token-edit-guard";
 import { useAiDraft } from "./use-ai-draft";
 
 export type AgentDialogState =
@@ -152,7 +152,15 @@ export function AgentDialog({
       };
       if (state?.mode === "edit") {
         const saved = await guard((ack) =>
-          agentsApi.update(state.agent.id, { ...payload, ...ack }),
+          agentsApi.update(state.agent.id, {
+            ...payload,
+            // The edit the form was loaded with: a token rewrite since then
+            // answers 409 and the dialog reloads instead of reviewing it.
+            baseTokenPromptEditAt: state.agent.tokenPromptEdit
+              ? tokenEditAt(state.agent.tokenPromptEdit.at)
+              : null,
+            ...ack,
+          }),
         );
         if (saved.status === "stopped") return;
         toast.success(t("agentUpdatedToast"));

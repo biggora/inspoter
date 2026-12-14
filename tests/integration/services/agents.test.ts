@@ -552,10 +552,19 @@ describe("an unreviewed token edit (operator side)", () => {
   it("clears the flag only when the instructions really change, and keeps the date and token as history", async () => {
     const agent = await flagged();
 
+    // A write that names no base date is never a review (SEC-C2-001).
+    await agentsService.updateAgent(
+      workspaceId,
+      agent.id,
+      dialogPayload(agent, { instructions: "Rewritten without a base." }),
+    );
+    expect((await stored(agent.id)).tokenPromptEditPending).toBe(true);
+
     const saved = await agentsService.updateAgent(
       workspaceId,
       agent.id,
       dialogPayload(agent, { instructions: "Reviewed and rewritten." }),
+      { baseTokenPromptEditAt: EDIT_AT },
     );
 
     expect(saved.changedFields).toEqual(["instructions"]);

@@ -187,6 +187,37 @@ describe("create", () => {
       createAgentAsToken(token, { name: "same", instructions: "b" }, "mcp"),
     ).rejects.toBeInstanceOf(agentsService.AgentNameConflictError);
   });
+
+  it("refuses the system agent's name, in any spelling, and writes nothing (SEC-C2-005)", async () => {
+    const token = writer([]);
+
+    for (const name of ["Executive brief agent", "  EXECUTIVE  brief AGENT "]) {
+      await expect(
+        createAgentAsToken(token, { name, instructions: "a" }, "mcp"),
+      ).rejects.toBeInstanceOf(agentsService.AgentNameConflictError);
+    }
+    expect(await db.agent.count({ where: { workspaceId } })).toBe(0);
+    expect(await activityFor(token.tokenId)).toHaveLength(0);
+  });
+
+  it("refuses a rename to the system agent's name and keeps the old name", async () => {
+    const token = writer(["logs:read"]);
+    const agent = await createAgentAsToken(
+      token,
+      { name: unique("renamed"), instructions: "a", scopes: ["logs:read"] },
+      "mcp",
+    );
+
+    await expect(
+      updateAgentAsToken(
+        token,
+        agent.id,
+        { name: "executive brief agent" },
+        "mcp",
+      ),
+    ).rejects.toBeInstanceOf(agentsService.AgentNameConflictError);
+    expect((await row(agent.id)).name).toBe(agent.name);
+  });
 });
 
 describe("update: the review flag", () => {
@@ -676,6 +707,36 @@ describe("the per-token cap of created agents", () => {
       { name: unique("after delete"), instructions: "x" },
       "rest",
     );
+  });
+
+  it("lets exactly TOKEN_AGENT_LIMIT of parallel creates through at the boundary (SEC-C2-004)", async () => {
+    const token = writer([]);
+    await createMany(token, TOKEN_AGENT_LIMIT - 3);
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 8 }, () =>
+        createAgentAsToken(
+          token,
+          { name: unique("race"), instructions: "x" },
+          "rest",
+        ),
+      ),
+    );
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(rejected).toHaveLength(5);
+    for (const r of rejected) {
+      expect(r.reason).toBeInstanceOf(TokenAgentLimitError);
+    }
+    expect(await db.agent.count({ where: { workspaceId } })).toBe(
+      TOKEN_AGENT_LIMIT,
+    );
+    expect(
+      await db.activity.count({
+        where: { workspaceId, operatorId: token.tokenId, action: "create" },
+      }),
+    ).toBe(TOKEN_AGENT_LIMIT);
   });
 
   it("starts again after the operator rotates the token", async () => {

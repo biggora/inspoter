@@ -454,6 +454,30 @@ export async function recordActivity(
   }
 }
 
+/**
+ * The journal row written inside the caller's transaction, so it commits with
+ * the change it records. Unlike recordActivity it does not swallow a failure:
+ * in a transaction the change and its row stand or fall together.
+ */
+export async function recordActivityIn(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  input: RecordActivityInput,
+): Promise<void> {
+  await tx.activity.create({
+    data: {
+      workspaceId,
+      operatorId: input.operatorId,
+      operatorName: input.operatorName,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId ?? null,
+      entityLabel: input.entityLabel ?? null,
+      details: input.details ?? null,
+    },
+  });
+}
+
 export async function list(
   workspaceId: string,
   params: ListActivitiesParams,
@@ -534,8 +558,9 @@ export async function listCreatedEntityIds(
   workspaceId: string,
   operatorId: string,
   entityType: string,
+  client: Prisma.TransactionClient | typeof db = db,
 ): Promise<string[]> {
-  const rows = await db.activity.findMany({
+  const rows = await client.activity.findMany({
     where: { workspaceId, operatorId, entityType, action: "create" },
     select: { entityId: true },
     orderBy: [{ timestamp: "desc" }, { id: "desc" }],
