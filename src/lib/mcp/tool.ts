@@ -4,7 +4,7 @@ import type {
   ToolCallback,
 } from "@modelcontextprotocol/server";
 import type { z } from "zod";
-import type { McpScope } from "@/lib/mcp/scopes";
+import type { McpScope, TokenOnlyScope, TokenScope } from "@/lib/mcp/scopes";
 import { jsonToolResult } from "@/lib/mcp/result";
 import { toToolError } from "@/lib/mcp/errors";
 
@@ -29,6 +29,15 @@ export interface McpToolContext {
   tokenName: string;
 }
 
+/**
+ * What a token-only tool handler receives: the same fields as McpToolContext,
+ * but `scopes` may carry the token-only scopes. McpToolContext.scopes stays
+ * `McpScope[]`, so nothing on the agent path can ever hold one.
+ */
+export interface TokenToolContext extends Omit<McpToolContext, "scopes"> {
+  scopes: readonly TokenScope[];
+}
+
 export interface McpToolDefinition {
   name: string;
   scope: McpScope;
@@ -47,9 +56,29 @@ export interface McpToolDefinition {
   register: (server: McpServer, ctx: McpToolContext) => void;
 }
 
-interface ToolConfig<TSchema extends z.ZodObject> {
+/**
+ * A tool only a bearer token can reach. Its scope is not an MCP_SCOPE, so the
+ * type is not assignable to McpToolDefinition and cannot enter ALL_TOOLS (the
+ * catalogue an in-app agent selects from): typecheck stops it.
+ */
+export interface TokenOnlyToolDefinition {
   name: string;
-  scope: McpScope;
+  scope: TokenOnlyScope;
+  title: string;
+  description: string;
+  readOnly: boolean;
+  inputSchema: z.ZodObject;
+  invoke: (args: unknown, ctx: TokenToolContext) => Promise<CallToolResult>;
+  register: (server: McpServer, ctx: TokenToolContext) => void;
+}
+
+interface ToolConfig<
+  TSchema extends z.ZodObject,
+  TScope extends string,
+  TContext extends { workspaceId: string },
+> {
+  name: string;
+  scope: TScope;
   title: string;
   description: string;
   inputSchema: TSchema;
@@ -57,15 +86,17 @@ interface ToolConfig<TSchema extends z.ZodObject> {
   readOnly: boolean;
   /** True when repeating the same arguments cannot create another effect. */
   idempotent?: boolean;
-  handler: (args: z.output<TSchema>, ctx: McpToolContext) => Promise<unknown>;
+  handler: (args: z.output<TSchema>, ctx: TContext) => Promise<unknown>;
 }
 
-export function defineTool<TSchema extends z.ZodObject>(
-  config: ToolConfig<TSchema>,
-): McpToolDefinition {
+function buildTool<
+  TSchema extends z.ZodObject,
+  TScope extends string,
+  TContext extends { workspaceId: string },
+>(config: ToolConfig<TSchema, TScope, TContext>) {
   const invoke = async (
     args: unknown,
-    ctx: McpToolContext,
+    ctx: TContext,
   ): Promise<CallToolResult> => {
     try {
       return jsonToolResult(
@@ -87,7 +118,7 @@ export function defineTool<TSchema extends z.ZodObject>(
     readOnly: config.readOnly,
     inputSchema: config.inputSchema,
     invoke,
-    register(server, ctx) {
+    register(server: McpServer, ctx: TContext) {
       const callback = (args: unknown): Promise<CallToolResult> =>
         invoke(args, ctx);
 
@@ -110,4 +141,16 @@ export function defineTool<TSchema extends z.ZodObject>(
       );
     },
   };
+}
+
+export function defineTool<TSchema extends z.ZodObject>(
+  config: ToolConfig<TSchema, McpScope, McpToolContext>,
+): McpToolDefinition {
+  return buildTool(config);
+}
+
+export function defineTokenOnlyTool<TSchema extends z.ZodObject>(
+  config: ToolConfig<TSchema, TokenOnlyScope, TokenToolContext>,
+): TokenOnlyToolDefinition {
+  return buildTool(config);
 }

@@ -14,6 +14,8 @@ import {
   type McpSnapshotServer,
 } from "@/lib/agents/integrations/access";
 import { getResolved as getResolvedMcpServer } from "@/lib/services/mcp-servers";
+import { logWarn } from "@/lib/services/logs";
+import { isTokenOnlySecret } from "@/lib/services/webhookTokens";
 import { scrubJson, scrubText } from "@/lib/agents/step-text";
 import { emitWebhookEvent } from "@/lib/services/webhook-events";
 
@@ -229,8 +231,21 @@ async function snapshotMcpServers(
     let server;
     try {
       server = await getResolvedMcpServer(workspaceId, serverId);
+      // A server whose secret is an Inspoter token holding agents:* would loop
+      // the run back into this Inspoter's configuration tools (AC-AGT-015).
+      // Checked on every run, so a restore, an old row or a permission granted
+      // after the save cannot slip past the check at save time.
+      if (server && (await isTokenOnlySecret(server.token))) {
+        logWarn(
+          workspaceId,
+          "agent-runs",
+          "MCP server left out of a run: its secret is an Inspoter token with assistant configuration permissions",
+          JSON.stringify({ serverId, label: server.label }),
+        );
+        continue;
+      }
     } catch {
-      continue; // an unreadable token: the server cannot be called anyway
+      continue; // unreadable token or failed lookup: not callable, fail closed
     }
     if (!server) continue;
     const level = minAccess(scopeLevel, server.agentAccess);

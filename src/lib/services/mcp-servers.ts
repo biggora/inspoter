@@ -23,6 +23,7 @@ import {
 import { openMcpClient, type McpTool } from "@/lib/net/mcp-client";
 import { McpError, type McpErrorCode } from "@/lib/net/mcp-fetch";
 import { EncryptionNotConfiguredError } from "@/lib/services/credentials";
+import { isTokenOnlySecret } from "@/lib/services/webhookTokens";
 import type {
   CreateMcpServerInput,
   UpdateMcpServerInput,
@@ -62,6 +63,21 @@ export class McpTokenRequiredError extends Error {
   constructor() {
     super("Moving a server to another host requires entering its token again.");
     this.name = "McpTokenRequiredError";
+  }
+}
+
+/**
+ * The secret is the live token of an Inspoter API token that holds agents:*.
+ * Stored on an external server it would let an in-app agent call this
+ * Inspoter's own configuration tools through the loopback (AC-AGT-015).
+ */
+export class McpTokenIsInspoterTokenError extends Error {
+  readonly code = "MCP_TOKEN_IS_INSPOTER_TOKEN" as const;
+  constructor() {
+    super(
+      "This token is an Inspoter API token with assistant configuration permissions and cannot be saved as an MCP server secret.",
+    );
+    this.name = "McpTokenIsInspoterTokenError";
   }
 }
 
@@ -122,6 +138,35 @@ export interface McpServerSummary {
   changedCount: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/**
+ * What an API token may read of a server (AC-AGT-016): no address, header
+ * name, secret or hint, and no schema or hash of a tool. Spelt out key by key,
+ * so a column added to the model never reaches a token by default.
+ */
+export interface McpServerView {
+  id: string;
+  label: string;
+  prefix: string;
+  agentAccess: AssistantAccess;
+  isValid: boolean | null;
+  lastCheckedAt: Date | null;
+  lastError: string | null;
+  toolsRefreshedAt: Date | null;
+  toolCount: number;
+  enabledCount: number;
+  changedCount: number;
+}
+
+export interface McpServerDetailView extends McpServerView {
+  /** Descriptions are text from the external server: untrusted. */
+  tools: {
+    name: string;
+    exposedName: string;
+    description: string;
+    enabled: { access: EnabledToolAccess; state: EnabledTool["state"] } | null;
+  }[];
 }
 
 export interface McpToolDetail extends CatalogEntry {
@@ -304,6 +349,83 @@ export async function listOptions(
   });
 }
 
+const TOKEN_VIEW_SELECT = {
+  id: true,
+  label: true,
+  prefix: true,
+  agentAccess: true,
+  isValid: true,
+  lastCheckedAt: true,
+  lastError: true,
+  toolsRefreshedAt: true,
+  toolCatalog: true,
+  enabledTools: true,
+} satisfies Prisma.McpServerConnectionSelect;
+
+type TokenViewRow = Prisma.McpServerConnectionGetPayload<{
+  select: typeof TOKEN_VIEW_SELECT;
+}>;
+
+function toTokenView(row: TokenViewRow): McpServerView {
+  const enabled = parseEnabledTools(row.enabledTools);
+  return {
+    id: row.id,
+    label: row.label,
+    prefix: row.prefix,
+    agentAccess: row.agentAccess,
+    isValid: row.isValid,
+    lastCheckedAt: row.lastCheckedAt,
+    lastError: row.lastError,
+    toolsRefreshedAt: row.toolsRefreshedAt,
+    toolCount: parseCatalog(row.toolCatalog).length,
+    enabledCount: enabled.filter((tool) => tool.state === "ACTIVE").length,
+    changedCount: enabled.filter((tool) => tool.state === "CHANGED").length,
+  };
+}
+
+/** Select-only: the encrypted token and the address are never read. */
+export async function listTokenViews(
+  workspaceId: string,
+): Promise<McpServerView[]> {
+  const rows = await db.mcpServerConnection.findMany({
+    where: { workspaceId },
+    orderBy: [{ label: "asc" }, { createdAt: "asc" }],
+    select: TOKEN_VIEW_SELECT,
+  });
+  return rows.map(toTokenView);
+}
+
+export async function getTokenView(
+  workspaceId: string,
+  id: string,
+): Promise<McpServerDetailView> {
+  const row = await db.mcpServerConnection.findFirst({
+    where: { id, workspaceId },
+    select: TOKEN_VIEW_SELECT,
+  });
+  if (!row) throw new McpServerNotFoundError();
+  const catalog = withNameConflicts(row.prefix, parseCatalog(row.toolCatalog));
+  const enabled = new Map(
+    parseEnabledTools(row.enabledTools).map((tool) => [tool.name, tool]),
+  );
+  const exposed = exposedToolNames(
+    row.prefix,
+    catalog.map((entry) => entry.name),
+  );
+  return {
+    ...toTokenView(row),
+    tools: catalog.map((entry) => {
+      const tool = enabled.get(entry.name);
+      return {
+        name: entry.name,
+        exposedName: exposed.get(entry.name)!,
+        description: entry.description,
+        enabled: tool ? { access: tool.access, state: tool.state } : null,
+      };
+    }),
+  };
+}
+
 export async function get(
   workspaceId: string,
   id: string,
@@ -315,6 +437,9 @@ export async function create(
   workspaceId: string,
   input: CreateMcpServerInput,
 ): Promise<McpServerSummary> {
+  if (await isTokenOnlySecret(input.token)) {
+    throw new McpTokenIsInspoterTokenError();
+  }
   const sealed = sealToken(input.token);
   try {
     const row = await db.mcpServerConnection.create({
@@ -353,6 +478,12 @@ export async function update(
   input: UpdateMcpServerInput,
 ): Promise<McpServerSummary> {
   const existing = await findRow(workspaceId, id);
+  // Only a newly supplied secret is checked here. The stored one is checked
+  // before every run (snapshotMcpServers), which also covers rows a restore
+  // inserted directly and permissions granted after the save.
+  if (input.token !== undefined && (await isTokenOnlySecret(input.token))) {
+    throw new McpTokenIsInspoterTokenError();
+  }
 
   const urlChanged = input.url !== undefined && input.url !== existing.url;
   // The saved token belongs to the old host. Pointing it at another one would

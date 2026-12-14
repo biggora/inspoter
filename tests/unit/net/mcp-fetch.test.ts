@@ -97,6 +97,29 @@ describe("createMcpFetch", () => {
     expect(headers.authorization).toBe("Bearer other");
   });
 
+  // AC-AGT-015: /api/mcp lists no token-only tool to a request carrying this
+  // header, so it has to be on every call and nothing may replace it.
+  it("marks every call with the loopback header after the credential", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    await post(make());
+    expect(sent().headers["x-inspoter-mcp-client"]).toBe("1");
+  });
+
+  it("sets the marker even when the SDK passed its own", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    await post(make(), {
+      headers: new Headers({ "X-Inspoter-MCP-Client": "" }),
+    });
+    expect(sent().headers["x-inspoter-mcp-client"]).toBe("1");
+  });
+
+  it("sets the marker next to a custom credential header", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    await post(make({ headerName: "x-api-key" }));
+    expect(sent().headers["x-api-key"]).toBe(TOKEN);
+    expect(sent().headers["x-inspoter-mcp-client"]).toBe("1");
+  });
+
   it("takes headers given as tuples", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     await post(make(), { headers: [["Accept", "application/json"]] });

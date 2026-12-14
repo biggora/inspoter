@@ -10,11 +10,15 @@ import {
 } from "vitest";
 import { db } from "@/lib/db";
 import type { Workspace } from "@/generated/prisma/client";
-import { decrypt } from "@/lib/crypto/credentials";
+import { decrypt, encrypt } from "@/lib/crypto/credentials";
 process.env.CREDENTIAL_ENCRYPTION_KEY ??=
   "7d65bff94a983c4052b8fce4bbc9ed8a50c4c014fca6c22121a2662d9e9a2bea";
 
 import { normalizeCatalog } from "@/lib/agents/integrations/mcp/naming";
+import * as agentsService from "@/lib/services/agents";
+import * as runsService from "@/lib/services/agent-runs";
+import * as webhookTokens from "@/lib/services/webhookTokens";
+import { parseIntegrationSnapshot } from "@/lib/agents/integrations/access";
 import * as mcpServers from "@/lib/services/mcp-servers";
 import * as workspacesService from "@/lib/services/workspaces";
 import { startFake, TOKEN, type Fake } from "../../helpers/mcp-stub-server";
@@ -797,5 +801,164 @@ describe("mcp servers: races and hostile servers", () => {
         ]),
       ).rejects.toBeInstanceOf(mcpServers.McpToolUnknownError);
     }
+  });
+});
+
+// AC-AGT-015, direct loopback: an external server whose secret is an Inspoter
+// token that holds agents:* would let a run call this Inspoter's configuration
+// tools. Saving such a secret is refused (400 MCP_TOKEN_IS_INSPOTER_TOKEN) and
+// a stored one is checked before every run, so a restore, an old row or a
+// permission granted later cannot slip past the save-time check (OQ-CFG-7 a).
+describe("mcp servers: an Inspoter token as the secret", () => {
+  async function token(
+    ws: Workspace,
+    scopes: Parameters<typeof webhookTokens.create>[2],
+  ) {
+    return webhookTokens.create(ws.id, `tok-${randomUUID()}`, scopes);
+  }
+
+  /** What a restore or an older row does: a secret written past the service. */
+  async function sealSecret(id: string, secret: string) {
+    const sealed = encrypt({ type: "MCP_SERVER", token: secret });
+    await db.mcpServerConnection.update({
+      where: { id },
+      data: {
+        encryptedData: sealed.encryptedData,
+        iv: sealed.iv,
+        authTag: sealed.authTag,
+      },
+    });
+  }
+
+  /** A READ server with one enabled tool and an agent that targets it. */
+  async function serverWithAgent(ws: Workspace) {
+    const fake = await stub();
+    const id = await registered(fake, ws, ["echo"]);
+    await mcpServers.update(ws.id, id, { agentAccess: "READ" });
+    const agent = await agentsService.createAgent(ws.id, {
+      name: `Agent ${randomUUID()}`,
+      instructions: "Use the external tools.",
+      scopes: ["apps:read"],
+      mcpServerIds: [id],
+    });
+    return { id, agentId: agent.id };
+  }
+
+  async function snapshotServers(ws: Workspace, agentId: string) {
+    const run = await runsService.createRun(ws.id, {
+      agentId,
+      trigger: "MANUAL",
+      idempotencyKey: randomUUID(),
+    });
+    const row = await db.agentRun.findFirstOrThrow({
+      where: { id: run!.id, workspaceId: ws.id },
+      select: { snapshotIntegrations: true },
+    });
+    return parseIntegrationSnapshot(row.snapshotIntegrations).mcp ?? [];
+  }
+
+  async function warnsFor(ws: Workspace) {
+    return db.logEntry.findMany({
+      where: { workspaceId: ws.id, level: "warn", source: "agent-runs" },
+    });
+  }
+
+  afterEach(async () => {
+    await db.agent.deleteMany({ where: { workspaceId: { in: workspaceIds } } });
+  });
+
+  it("refuses to create or update a server with a secret that holds agents:read", async () => {
+    const fake = await stub();
+    const { token: secret } = await token(wsA, ["agents:read"]);
+
+    await expect(
+      mcpServers.create(wsA.id, input(fake, { token: secret })),
+    ).rejects.toBeInstanceOf(mcpServers.McpTokenIsInspoterTokenError);
+    // A pasted Authorization value is the same secret.
+    await expect(
+      mcpServers.create(wsA.id, input(fake, { token: `Bearer ${secret}` })),
+    ).rejects.toMatchObject({ code: "MCP_TOKEN_IS_INSPOTER_TOKEN" });
+    expect(await mcpServers.list(wsA.id)).toEqual([]);
+
+    const id = await registered(fake, wsA);
+    await expect(
+      mcpServers.update(wsA.id, id, { token: secret }),
+    ).rejects.toBeInstanceOf(mcpServers.McpTokenIsInspoterTokenError);
+    // Nothing was written: the stored secret is still the stub's.
+    expect((await mcpServers.getResolved(wsA.id, id))!.token).toBe(TOKEN);
+  });
+
+  it("accepts a token without agents:*, then drops the server from a run once it gains agents:read", async () => {
+    const { id, agentId } = await serverWithAgent(wsA);
+    const plain = await token(wsA, ["logs:read"]);
+
+    await mcpServers.update(wsA.id, id, { token: plain.token });
+    expect(
+      (await snapshotServers(wsA, agentId)).map((s) => s.serverId),
+    ).toEqual([id]);
+    expect(await warnsFor(wsA)).toEqual([]);
+
+    await webhookTokens.updateScopes(plain.id, wsA.id, [
+      "logs:read",
+      "agents:read",
+    ]);
+
+    expect(await snapshotServers(wsA, agentId)).toEqual([]);
+    await vi.waitFor(async () => {
+      const warns = await warnsFor(wsA);
+      expect(warns).toHaveLength(1);
+      expect(warns[0].message).toContain("MCP server left out of a run");
+      expect(warns[0].details).toContain(id);
+      // The secret is never written to Logs.
+      expect(JSON.stringify(warns)).not.toContain(plain.token);
+    });
+  });
+
+  it("treats the token of another workspace the same, in both places", async () => {
+    const { id, agentId } = await serverWithAgent(wsA);
+    const foreign = await token(wsB, ["agents:read"]);
+    const fake = await stub();
+
+    await expect(
+      mcpServers.create(wsA.id, input(fake, { token: foreign.token })),
+    ).rejects.toBeInstanceOf(mcpServers.McpTokenIsInspoterTokenError);
+
+    await sealSecret(id, foreign.token);
+    expect(await snapshotServers(wsA, agentId)).toEqual([]);
+  });
+
+  it("drops a row whose secret was written past the service", async () => {
+    const { id, agentId } = await serverWithAgent(wsA);
+    const configToken = await token(wsA, ["agents:read"]);
+
+    await sealSecret(id, configToken.token);
+
+    expect(await snapshotServers(wsA, agentId)).toEqual([]);
+  });
+
+  it("does not check the stored secret on an update that sends no new one", async () => {
+    const { id } = await serverWithAgent(wsA);
+    const configToken = await token(wsA, ["agents:read"]);
+    await sealSecret(id, configToken.token);
+
+    const renamed = await mcpServers.update(wsA.id, id, { label: "Renamed" });
+
+    expect(renamed.label).toBe("Renamed");
+  });
+
+  it("ignores a revoked token and an unknown secret", async () => {
+    const fake = await stub();
+    const revoked = await token(wsA, ["agents:read"]);
+    await webhookTokens.revoke(revoked.id, wsA.id);
+
+    const created = await mcpServers.create(
+      wsA.id,
+      input(fake, { token: revoked.token }),
+    );
+
+    expect(created.label).toBe("Stub");
+    await expect(
+      mcpServers.update(wsA.id, created.id, { token: "not-a-token-of-ours" }),
+    ).resolves.toBeDefined();
   });
 });

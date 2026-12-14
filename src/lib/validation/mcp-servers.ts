@@ -83,7 +83,9 @@ export function isValidMcpHeaderName(value: string): boolean {
   return (
     HEADER_NAME.test(value) &&
     !RESERVED_HEADERS.has(lower) &&
-    !lower.startsWith("mcp-")
+    !lower.startsWith("mcp-") &&
+    // Ours: the loopback marker mcpFetch adds (see net/mcp-fetch.ts).
+    !lower.startsWith("x-inspoter-")
   );
 }
 

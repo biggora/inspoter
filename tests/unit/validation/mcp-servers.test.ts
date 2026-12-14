@@ -112,6 +112,10 @@ describe("createMcpServerSchema", () => {
     "trailer",
     "proxy-connection",
     "Cookie",
+    // The whole prefix is ours (the loopback marker lives under it).
+    "x-inspoter-mcp-client",
+    "X-Inspoter-Foo",
+    "x-inspoter-",
   ])("rejects header %j", (headerName) => {
     expect(messagesFor({ ...valid, headerName })).toContain("headerName");
   });

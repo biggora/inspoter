@@ -129,6 +129,20 @@ export interface AppConnectionSummary {
   updatedAt: Date;
 }
 
+/**
+ * What an API token may read of a connection (AC-AGT-016): no address, hint,
+ * username or proxy detail. Spelt out key by key, like McpServerView.
+ */
+export interface AppConnectionView {
+  id: string;
+  app: AppIntegration;
+  label: string;
+  agentAccess: AssistantAccess;
+  isValid: boolean | null;
+  lastCheckedAt: Date | null;
+  lastError: string | null;
+}
+
 export interface AppConnectionTestResult {
   ok: boolean;
   /** Set when the test failed. */
@@ -235,6 +249,38 @@ export async function list(
     orderBy: [{ app: "asc" }, { createdAt: "asc" }],
   });
   return rows.map(summarize);
+}
+
+/**
+ * Select-only: the encrypted blob is never read, so nothing is decrypted (the
+ * username is part of it, which is why a token cannot see one).
+ */
+export async function listTokenViews(
+  workspaceId: string,
+): Promise<AppConnectionView[]> {
+  const rows = await db.appConnection.findMany({
+    where: { workspaceId },
+    orderBy: [{ app: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      app: true,
+      label: true,
+      agentAccess: true,
+      isValid: true,
+      lastCheckedAt: true,
+      lastError: true,
+    },
+  });
+  // Mapped key by key as well, so the answer does not depend on the select.
+  return rows.map((row) => ({
+    id: row.id,
+    app: row.app,
+    label: row.label,
+    agentAccess: row.agentAccess,
+    isValid: row.isValid,
+    lastCheckedAt: row.lastCheckedAt,
+    lastError: row.lastError,
+  }));
 }
 
 /** id / app / label only — the option list the widget settings form offers. */

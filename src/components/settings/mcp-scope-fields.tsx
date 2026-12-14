@@ -10,7 +10,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import type { McpScope } from "@/lib/mcp/scopes";
+import type { McpScope, TokenScope } from "@/lib/mcp/scopes";
 
 // Scope picker shared by the "new token" and "edit permissions" dialogs.
 // Grouped by domain so the read/write pair reads as one decision; a token
@@ -107,8 +107,8 @@ const SCOPE_GROUPS: ReadonlyArray<{
 ];
 
 interface McpScopeFieldsProps {
-  value: McpScope[];
-  onChange: (scopes: McpScope[]) => void;
+  value: TokenScope[];
+  onChange: (scopes: TokenScope[]) => void;
 }
 
 export function McpScopeFields({ value, onChange }: McpScopeFieldsProps) {

@@ -83,6 +83,8 @@ import {
   NoteImageUnsupportedTypeError,
 } from "@/lib/services/note-images";
 import { ChannelWebhookNotFoundError } from "@/lib/services/webhookTokens";
+import { AgentNotFoundError } from "@/lib/services/agents";
+import { McpServerNotFoundError } from "@/lib/services/mcp-servers";
 import { logError } from "@/lib/services/logs";
 
 // Domain errors a tool call can legitimately hit (bad id, wrong account kind,
@@ -152,6 +154,8 @@ const EXPECTED_ERRORS = [
   ChannelNotFoundError,
   MessageNameConflictError,
   ChannelWebhookNotFoundError,
+  AgentNotFoundError,
+  McpServerNotFoundError,
   NoteImageTooLargeError,
   NoteImageUnsupportedTypeError,
   NoteImageInvalidError,

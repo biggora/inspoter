@@ -1,4 +1,5 @@
 import { env } from "@/lib/config/env";
+import { MCP_CLIENT_MARKER_HEADER } from "@/lib/mcp/loopback";
 import {
   createAgentPool,
   guardedFetch,
@@ -234,6 +235,11 @@ export function createMcpFetch(options: McpFetchOptions): McpFetch {
       // Headers accepts all three shapes (Headers, tuples, record).
       headers = new Headers(init?.headers);
       headers.set(authName, authValue);
+      // After the SDK's headers and the credential, so neither can replace
+      // it. /api/mcp reads its presence (any value) and then lists no
+      // token-only tool, so an agent that reaches this Inspoter through a
+      // saved server cannot call its configuration tools (AC-AGT-015).
+      headers.set(MCP_CLIENT_MARKER_HEADER, "1");
     } catch {
       throw record(op, "MCP_PROTOCOL");
     }

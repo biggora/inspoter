@@ -6,7 +6,7 @@ import {
   getActiveWorkspaceId,
   WORKSPACE_HEADER_NAME,
 } from "@/lib/client/active-workspace";
-import type { McpScope } from "@/lib/mcp/scopes";
+import type { TokenScope } from "@/lib/mcp/scopes";
 
 export interface WebhookTokenDto {
   id: string;
@@ -16,7 +16,7 @@ export interface WebhookTokenDto {
   lastUsedAt: string | null;
   revokedAt: string | null;
   /** MCP permissions; empty means the token can only post webhooks. */
-  scopes: McpScope[];
+  scopes: TokenScope[];
 }
 
 export interface CreatedWebhookTokenDto {
@@ -79,12 +79,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const webhookTokensApi = {
   list: () => request<WebhookTokenDto[]>("/api/webhook-tokens"),
-  create: (name: string, scopes: McpScope[]) =>
+  create: (name: string, scopes: TokenScope[]) =>
     request<CreatedWebhookTokenDto>("/api/webhook-tokens", {
       method: "POST",
       body: JSON.stringify({ name, scopes }),
     }),
-  updateScopes: (id: string, scopes: McpScope[]) =>
+  updateScopes: (id: string, scopes: TokenScope[]) =>
     request<WebhookTokenDto>(`/api/webhook-tokens/${id}`, {
       method: "PATCH",
       body: JSON.stringify({ scopes }),

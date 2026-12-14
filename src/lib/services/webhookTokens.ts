@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
-import { parseScopes, type McpScope } from "@/lib/mcp/scopes";
+import {
+  isTokenOnlyScope,
+  parseTokenScopes,
+  type TokenScope,
+} from "@/lib/mcp/scopes";
 
 // Webhook token management (FR-WH-002, AC-WH-008/009). Raw secret is shown
 // once at creation and never stored — only its sha256 hash is persisted
@@ -17,7 +21,7 @@ export interface WebhookTokenSummary {
   createdAt: Date;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
-  scopes: McpScope[];
+  scopes: TokenScope[];
 }
 
 export interface ChannelWebhookDto extends WebhookTokenSummary {
@@ -85,14 +89,14 @@ function toSummary(token: {
     createdAt: token.createdAt,
     lastUsedAt: token.lastUsedAt,
     revokedAt: token.revokedAt,
-    scopes: parseScopes(token.scopes),
+    scopes: parseTokenScopes(token.scopes),
   };
 }
 
 export async function create(
   workspaceId: string,
   name: string,
-  scopes: readonly McpScope[] = [],
+  scopes: readonly TokenScope[] = [],
 ): Promise<{ id: string; token: string; prefix: string }> {
   const { secret, tokenHash, tokenPrefix } = generateToken();
 
@@ -184,7 +188,7 @@ export async function rotate(
 export async function updateScopes(
   id: string,
   workspaceId: string,
-  scopes: readonly McpScope[],
+  scopes: readonly TokenScope[],
 ): Promise<WebhookTokenSummary> {
   const existing = await db.webhookToken.findFirst({
     where: { id, workspaceId, channelId: null },
@@ -197,6 +201,23 @@ export async function updateScopes(
     data: { scopes: [...scopes] },
   });
   return toSummary(updated);
+}
+
+// Whether `secret` is the live secret of an API token that holds a token-only
+// scope (agents:*). The lookup is global, like auth.ts: a token of another
+// workspace counts too, because the loopback it would open reaches the
+// workspace that token belongs to. `secret` may carry the "Bearer " prefix
+// (the form a pasted Authorization value takes).
+export async function isTokenOnlySecret(secret: string): Promise<boolean> {
+  const bare = secret.replace(/^Bearer\s+/i, "").trim();
+  const token = await db.webhookToken.findUnique({
+    where: {
+      tokenHash: crypto.createHash("sha256").update(bare).digest("hex"),
+    },
+    select: { scopes: true, revokedAt: true, channelId: true },
+  });
+  if (!token || token.revokedAt || token.channelId !== null) return false;
+  return parseTokenScopes(token.scopes).some(isTokenOnlyScope);
 }
 
 async function requireChannel(

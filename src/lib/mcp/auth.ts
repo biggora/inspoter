@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
-import { parseScopes, type McpScope } from "@/lib/mcp/scopes";
+import { parseTokenScopes, type TokenScope } from "@/lib/mcp/scopes";
 
 // MCP bearer authentication. Mirrors authenticateMetricsToken()
 // (src/lib/services/serverMetrics.ts): sha256 of the presented secret against
 // the stored hash, universal tokens only (channelId === null). The extra rule
-// here is that the token must carry at least one MCP scope — a plain ingest
+// here is that the token must carry at least one scope (MCP or token-only) — a plain ingest
 // token issued before MCP existed has none and is rejected outright.
 
 export interface McpTokenContext {
@@ -14,7 +14,7 @@ export interface McpTokenContext {
   // (message author, Activity journal entry).
   tokenName: string;
   workspaceId: string;
-  scopes: McpScope[];
+  scopes: TokenScope[];
 }
 
 export async function authenticateApiToken(
@@ -34,7 +34,7 @@ export async function authenticateApiToken(
   if (token.revokedAt) return null;
   if (token.channelId !== null) return null;
 
-  const scopes = parseScopes(token.scopes);
+  const scopes = parseTokenScopes(token.scopes);
   if (scopes.length === 0) return null;
 
   db.webhookToken

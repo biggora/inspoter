@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { VALIDATION_MESSAGES } from "@/lib/validation/error-map";
-import { MCP_SCOPES } from "@/lib/mcp/scopes";
+import { TOKEN_SCOPES } from "@/lib/mcp/scopes";
 
 // Legacy workspace-wide token management keeps its original permissive wire
 // contract for backwards compatibility. This schema is UI-facing (used by
 // the workspace settings webhook-tokens dialog), so messages come from the
 // base-language catalog. `scopes` is optional and defaults to [] so the
 // pre-MCP request body still validates unchanged.
-const mcpScopesSchema = z.array(z.enum(MCP_SCOPES));
+// TOKEN_SCOPES, not MCP_SCOPES: a token may also hold the token-only scopes
+// (agents:*) that an in-app agent can never be given (AC-AGT-015).
+const mcpScopesSchema = z.array(z.enum(TOKEN_SCOPES));
 
 export const createWebhookTokenSchema = z.object({
   name: z

@@ -109,6 +109,9 @@ const servicesBase = "/api/v1/services";
 const bookmarksBase = "/api/v1/bookmarks";
 const kanbanBase = "/api/v1/kanban";
 const mailBase = "/api/v1/mail";
+// Assistant configuration (FR-AGT-007): read-only, agents:read, token-only.
+const agentsBase = "/api/v1/agents";
+const mcpServersBase = "/api/v1/mcp-servers";
 // The ingest and MCP surfaces are POST-only; the Discord webhook is also
 // readable (Get Webhook with Token), and the Messages management API is a
 // regular REST family, so the allowed methods are pinned per path.
@@ -173,6 +176,11 @@ const expectedMethods = {
   [`${mailBase}/filter-runs/{runId}/retry`]: ["post"],
   [`${mailBase}/labels`]: ["get", "post"],
   [`${mailBase}/labels/{labelId}`]: ["delete", "patch"],
+  [agentsBase]: ["get"],
+  [`${agentsBase}/{agentId}`]: ["get"],
+  "/api/v1/app-connections": ["get"],
+  [mcpServersBase]: ["get"],
+  [`${mcpServersBase}/{serverId}`]: ["get"],
   [`${mailBase}/send`]: ["post"],
   [`${mailBase}/{mailId}`]: ["delete", "get", "patch"],
   [`${mailBase}/{mailId}/attachments/{attachmentId}`]: ["get"],

@@ -91,8 +91,20 @@ export function logInfo(
   writeInternalEntry("info", workspaceId, source, message, details);
 }
 
+// Same fire-and-forget contract, for a refusal worth an operator's eye that is
+// not a failure: a token write the delegation ceiling turned away, a server
+// dropped from a run's snapshot.
+export function logWarn(
+  workspaceId: string,
+  source: string,
+  message: string,
+  details?: string | null,
+): void {
+  writeInternalEntry("warn", workspaceId, source, message, details);
+}
+
 function writeInternalEntry(
-  level: "error" | "info",
+  level: "error" | "warn" | "info",
   workspaceId: string,
   source: string,
   message: string,

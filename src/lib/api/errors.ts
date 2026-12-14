@@ -37,6 +37,7 @@ import {
   McpCredentialsUnavailableError,
   McpPrefixConflictError,
   McpServerNotFoundError,
+  McpTokenIsInspoterTokenError,
   McpTokenRequiredError,
   McpToolChangedError,
   McpToolUnknownError,
@@ -331,6 +332,9 @@ export function toErrorResponse(
   }
   if (error instanceof McpServerNotFoundError) {
     return jsonResponse({ error: error.code }, { status: 404 });
+  }
+  if (error instanceof McpTokenIsInspoterTokenError) {
+    return jsonResponse({ error: error.code }, { status: 400 });
   }
   if (
     error instanceof McpPrefixConflictError ||

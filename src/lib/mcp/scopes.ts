@@ -68,3 +68,39 @@ export function hasScope(
 ): boolean {
   return granted.includes(required);
 }
+
+// Bearer-only. These configure the assistant itself, so an agent holding one
+// could widen its own or a sibling's grants after a prompt injection. They are
+// not MCP_SCOPES (which AGENT_SCOPES spreads), and their tools never enter
+// ALL_TOOLS, the catalogue an agent run selects from.
+//
+// Only agents:read exists in slice C1; agents:write joins it in C2.
+export const TOKEN_ONLY_SCOPES = ["agents:read"] as const;
+
+export const TOKEN_SCOPES = [...MCP_SCOPES, ...TOKEN_ONLY_SCOPES] as const;
+
+export type TokenOnlyScope = (typeof TOKEN_ONLY_SCOPES)[number];
+export type TokenScope = McpScope | TokenOnlyScope;
+
+const TOKEN_ONLY_SCOPE_SET: ReadonlySet<string> = new Set(TOKEN_ONLY_SCOPES);
+
+export function isTokenOnlyScope(value: string): value is TokenOnlyScope {
+  return TOKEN_ONLY_SCOPE_SET.has(value);
+}
+
+export function isTokenScope(value: string): value is TokenScope {
+  return isMcpScope(value) || isTokenOnlyScope(value);
+}
+
+// parseScopes' counterpart for the bearer-token surfaces: it keeps the
+// token-only scopes that parseScopes (and so every agent path) drops.
+export function parseTokenScopes(values: readonly string[]): TokenScope[] {
+  return values.filter(isTokenScope);
+}
+
+export function hasTokenScope(
+  granted: readonly TokenScope[],
+  required: TokenScope,
+): boolean {
+  return granted.includes(required);
+}

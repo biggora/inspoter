@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticateApiToken, type McpTokenContext } from "@/lib/mcp/auth";
-import { hasScope, type McpScope } from "@/lib/mcp/scopes";
+import { hasTokenScope, type TokenScope } from "@/lib/mcp/scopes";
 import { checkRateLimit } from "@/lib/webhooks/ratelimit";
 import { recordActivity } from "@/lib/services/activity";
 
@@ -48,7 +48,7 @@ export function apiNotFound(resource: string): NextResponse {
 // Callers do `if (auth instanceof NextResponse) return auth;`.
 export async function requireApiToken(
   request: Request,
-  scope: McpScope,
+  scope: TokenScope,
 ): Promise<McpTokenContext | NextResponse> {
   const token = await authenticateApiToken(request);
   if (!token) {
@@ -60,7 +60,7 @@ export async function requireApiToken(
     );
   }
 
-  if (!hasScope(token.scopes, scope)) {
+  if (!hasTokenScope(token.scopes, scope)) {
     return apiErrorResponse(
       403,
       "FORBIDDEN",

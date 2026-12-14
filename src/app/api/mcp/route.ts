@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { authenticateApiToken } from "@/lib/mcp/auth";
 import { buildMcpServer } from "@/lib/mcp/server";
+import { MCP_CLIENT_MARKER_HEADER } from "@/lib/mcp/loopback";
 import { checkRateLimit } from "@/lib/webhooks/ratelimit";
 
 // MCP Streamable HTTP endpoint. Together with the webhook ingest routes this
@@ -56,13 +57,23 @@ export async function POST(request: NextRequest): Promise<Response> {
     );
   }
 
+  // The marker mcpFetch puts on every outgoing call (any value, even empty):
+  // this request came from an in-app agent reaching this Inspoter through a
+  // saved external server, so no token-only tool is offered. Read here, not in
+  // authenticateApiToken, which /api/v1 shares and where the marker means
+  // nothing.
+  const loopback = request.headers.has(MCP_CLIENT_MARKER_HEADER);
+
   const handler = createMcpHandler(() =>
-    buildMcpServer({
-      workspaceId: token.workspaceId,
-      scopes: token.scopes,
-      tokenId: token.tokenId,
-      tokenName: token.tokenName,
-    }),
+    buildMcpServer(
+      {
+        workspaceId: token.workspaceId,
+        scopes: token.scopes,
+        tokenId: token.tokenId,
+        tokenName: token.tokenName,
+      },
+      { loopback },
+    ),
   );
 
   try {

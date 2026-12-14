@@ -49,7 +49,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import type { McpScope } from "@/lib/mcp/scopes";
+import type { TokenScope } from "@/lib/mcp/scopes";
 import { formatDate } from "@/lib/format/datetime";
 import { McpScopeFields } from "./mcp-scope-fields";
 import {
@@ -78,13 +78,13 @@ export function WebhookTokensView({ origin }: WebhookTokensViewProps) {
     useState<CreatedWebhookTokenDto | null>(null);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
-  const [scopes, setScopes] = useState<McpScope[]>([]);
+  const [scopes, setScopes] = useState<TokenScope[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const [scopesTarget, setScopesTarget] = useState<WebhookTokenDto | null>(
     null,
   );
-  const [editedScopes, setEditedScopes] = useState<McpScope[]>([]);
+  const [editedScopes, setEditedScopes] = useState<TokenScope[]>([]);
   const [savingScopes, setSavingScopes] = useState(false);
 
   const mcpEndpoint = `${origin}/api/mcp`;

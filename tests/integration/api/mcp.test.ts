@@ -9,8 +9,17 @@ import * as bookmarksService from "@/lib/services/bookmarks";
 import * as servicesService from "@/lib/services/services";
 import * as mailService from "@/lib/services/mail";
 import * as mailAccountsService from "@/lib/services/mail-accounts";
-import { MCP_SCOPES } from "@/lib/mcp/scopes";
+import { MCP_SCOPES, TOKEN_SCOPES } from "@/lib/mcp/scopes";
 import { ALL_TOOLS } from "@/lib/mcp/server";
+import { TOKEN_ONLY_TOOLS } from "@/lib/mcp/tools/agent-config";
+import * as agentsService from "@/lib/services/agents";
+import * as mcpServersService from "@/lib/services/mcp-servers";
+import * as appConnectionsService from "@/lib/services/app-connections";
+import { GET as restListAgents } from "@/app/api/v1/agents/route";
+import { GET as restGetAgent } from "@/app/api/v1/agents/[agentId]/route";
+import { GET as restListMcpServers } from "@/app/api/v1/mcp-servers/route";
+import { GET as restGetMcpServer } from "@/app/api/v1/mcp-servers/[serverId]/route";
+import { GET as restListAppConnections } from "@/app/api/v1/app-connections/route";
 import { DELETE, GET, POST } from "@/app/api/mcp/route";
 
 // /api/mcp end-to-end over the real JSON-RPC surface: the bearer token is the
@@ -103,6 +112,7 @@ async function callTool(
 let workspaceId: string;
 let otherWorkspaceId: string;
 let fullToken: string;
+let configToken: string;
 let logsOnlyToken: string;
 let scopelessToken: string;
 let revokedToken: string;
@@ -135,6 +145,9 @@ beforeAll(async () => {
 
   fullToken = (
     await webhookTokensService.create(workspaceId, "full", MCP_SCOPES)
+  ).token;
+  configToken = (
+    await webhookTokensService.create(workspaceId, "config", TOKEN_SCOPES)
   ).token;
   logsOnlyToken = (
     await webhookTokensService.create(workspaceId, "logs", ["logs:read"])
@@ -296,6 +309,15 @@ describe("stateless transport", () => {
 
 describe("tools/list is filtered by the token's scopes", () => {
   it("advertises every tool to a token with every scope", async () => {
+    const names = await listToolNames(configToken);
+
+    expect(names).toEqual(
+      [...ALL_TOOLS, ...TOKEN_ONLY_TOOLS].map((tool) => tool.name).sort(),
+    );
+  });
+
+  // An MCP scope never opens a token-only tool: those need their own scope.
+  it("advertises no token-only tool to a token with every MCP scope", async () => {
     const names = await listToolNames(fullToken);
 
     expect(names).toEqual(ALL_TOOLS.map((tool) => tool.name).sort());
@@ -1823,5 +1845,203 @@ describe("note image tool", () => {
     });
     expect(body.error ?? body.result?.isError).toBeTruthy();
     expect(await db.noteImage.count({ where: { workspaceId } })).toBe(before);
+  });
+});
+
+// FR-AGT-007 / AC-AGT-015, AC-AGT-016, AC-AGT-003: the assistant-configuration
+// tools over the real JSON-RPC surface, the loopback marker, and parity with
+// the REST family (one service layer, one answer).
+describe("assistant configuration tools", () => {
+  const MARKER = "x-inspoter-mcp-client";
+  let readerToken: string;
+  let agentId: string;
+  let serverId: string;
+  let otherAgentId: string;
+
+  async function rpcWith(
+    token: string,
+    headers: Record<string, string>,
+    method: string,
+    params?: Record<string, unknown>,
+  ): Promise<JsonRpcResponse> {
+    requestId += 1;
+    const response = await POST(
+      buildRequest(
+        {
+          jsonrpc: "2.0",
+          id: requestId,
+          method,
+          ...(params ? { params } : {}),
+        },
+        token,
+        headers,
+      ),
+    );
+    expect(response.status).toBe(200);
+    return readJsonRpc(response);
+  }
+
+  async function toolNamesWith(token: string, headers: Record<string, string>) {
+    const body = await rpcWith(token, headers, "tools/list");
+    return ((body.result?.tools ?? []) as Array<{ name: string }>)
+      .map((tool) => tool.name)
+      .sort();
+  }
+
+  function rest(path: string, token: string): NextRequest {
+    return new NextRequest(`http://localhost${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  }
+
+  beforeAll(async () => {
+    readerToken = (
+      await webhookTokensService.create(workspaceId, "config-reader", [
+        "agents:read",
+      ])
+    ).token;
+    agentId = (
+      await agentsService.createAgent(workspaceId, {
+        name: `mcp-config-${randomUUID()}`,
+        instructions: "Do the thing.",
+      })
+    ).id;
+    otherAgentId = (
+      await agentsService.createAgent(otherWorkspaceId, {
+        name: `mcp-config-other-${randomUUID()}`,
+        instructions: "Not yours.",
+      })
+    ).id;
+    serverId = (
+      await mcpServersService.create(workspaceId, {
+        label: "Config docs",
+        prefix: "cfgdocs",
+        url: "https://mcp-config.lan.invalid/mcp",
+        token: `secret-${randomUUID()}`,
+        allowInsecureTls: false,
+      })
+    ).id;
+    await appConnectionsService.create(workspaceId, {
+      app: "RADARR",
+      label: "Config movies",
+      baseUrl: "http://radarr-config.lan.invalid:7878",
+      apiKey: `key-${randomUUID()}`,
+      allowInsecureTls: false,
+    } as Parameters<typeof appConnectionsService.create>[1]);
+  });
+
+  it("lets a token holding only agents:read in, with exactly the five tools", async () => {
+    expect(await listToolNames(readerToken)).toEqual([
+      "agent_get",
+      "agents_list",
+      "app_connections_list",
+      "mcp_server_get",
+      "mcp_servers_list",
+    ]);
+  });
+
+  it("is absent for a token without agents:read and refused when called anyway", async () => {
+    expect(await listToolNames(logsOnlyToken)).not.toContain("agents_list");
+    const body = await rpc(logsOnlyToken, "tools/call", {
+      name: "agents_list",
+      arguments: {},
+    });
+
+    expect(body.error ?? body.result?.isError).toBeTruthy();
+  });
+
+  // Any value counts, the empty string included: it is the header's presence
+  // that marks an agent reaching this Inspoter through a saved server.
+  it.each(["1", "", "anything"])(
+    "lists no token-only tool when the marker is present (%j)",
+    async (value) => {
+      const names = await toolNamesWith(configToken, { [MARKER]: value });
+
+      expect(names).toEqual(ALL_TOOLS.map((tool) => tool.name).sort());
+      for (const tool of TOKEN_ONLY_TOOLS) {
+        expect(names).not.toContain(tool.name);
+      }
+      expect(await toolNamesWith(readerToken, { [MARKER]: value })).toEqual([]);
+    },
+  );
+
+  it("refuses a configuration call that carries the marker", async () => {
+    const body = await rpcWith(readerToken, { [MARKER]: "1" }, "tools/call", {
+      name: "agents_list",
+      arguments: {},
+    });
+
+    expect(body.error ?? body.result?.isError).toBeTruthy();
+  });
+
+  it("answers the same as REST for every read", async () => {
+    const pairs: Array<[string, Record<string, unknown>, Response]> = [
+      [
+        "agents_list",
+        {},
+        await restListAgents(rest("/api/v1/agents", readerToken)),
+      ],
+      [
+        "agent_get",
+        { agentId },
+        await restGetAgent(rest(`/api/v1/agents/${agentId}`, readerToken), {
+          params: Promise.resolve({ agentId }),
+        }),
+      ],
+      [
+        "mcp_servers_list",
+        {},
+        await restListMcpServers(rest("/api/v1/mcp-servers", readerToken)),
+      ],
+      [
+        "mcp_server_get",
+        { serverId },
+        await restGetMcpServer(
+          rest(`/api/v1/mcp-servers/${serverId}`, readerToken),
+          { params: Promise.resolve({ serverId }) },
+        ),
+      ],
+      [
+        "app_connections_list",
+        {},
+        await restListAppConnections(
+          rest("/api/v1/app-connections", readerToken),
+        ),
+      ],
+    ];
+
+    for (const [name, args, response] of pairs) {
+      expect(response.status, name).toBe(200);
+      const viaRest = await response.json();
+      const viaMcp = await callTool(readerToken, name, args);
+
+      expect(viaMcp.isError, name).toBe(false);
+      expect(viaMcp.payload, name).toEqual(viaRest);
+    }
+  });
+
+  it("returns a tool error for an id of another workspace", async () => {
+    const agent = await callTool(readerToken, "agent_get", {
+      agentId: otherAgentId,
+    });
+    const server = await callTool(readerToken, "mcp_server_get", {
+      serverId: "no-such-server",
+    });
+
+    expect(agent.isError).toBe(true);
+    expect(agent.text).toBe("Resource not found.");
+    expect(server.isError).toBe(true);
+  });
+
+  it("carries no address, hint or secret in what the tools answer", async () => {
+    const texts = [
+      (await callTool(readerToken, "mcp_servers_list")).text,
+      (await callTool(readerToken, "app_connections_list")).text,
+    ].join("\n");
+
+    expect(texts).toContain("Config docs");
+    for (const needle of ["lan.invalid", "http", "****", "secret-", "key-"]) {
+      expect(texts, needle).not.toContain(needle);
+    }
   });
 });

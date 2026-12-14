@@ -10,11 +10,17 @@ vi.mock("@/lib/config/env", () => ({
 
 import {
   hasScope,
+  hasTokenScope,
   isMcpScope,
+  isTokenScope,
   MCP_SCOPES,
   parseScopes,
+  parseTokenScopes,
+  TOKEN_ONLY_SCOPES,
+  TOKEN_SCOPES,
 } from "@/lib/mcp/scopes";
-import { ALL_TOOLS, selectTools } from "@/lib/mcp/server";
+import { ALL_TOOLS, selectTokenOnlyTools, selectTools } from "@/lib/mcp/server";
+import { TOKEN_ONLY_TOOLS } from "@/lib/mcp/tools/agent-config";
 
 describe("MCP scopes", () => {
   it("recognizes every declared scope and nothing else", () => {
@@ -141,5 +147,101 @@ describe("tool selection", () => {
     for (const tool of ALL_TOOLS) {
       expect(isMcpScope(tool.scope)).toBe(true);
     }
+  });
+});
+
+// FR-AGT-007 / AC-AGT-015 and AC-AGT-018: the assistant-configuration scopes
+// and tools are pinned by name, so adding a scope or a tool changes this file
+// first.
+describe("token-only scopes and tools", () => {
+  it("keeps the token-only scopes apart from MCP_SCOPES", () => {
+    const overlap = TOKEN_ONLY_SCOPES.filter((scope) =>
+      (MCP_SCOPES as readonly string[]).includes(scope),
+    );
+
+    expect(overlap).toEqual([]);
+    expect([...TOKEN_ONLY_SCOPES]).toEqual(["agents:read"]);
+    expect(TOKEN_SCOPES).toHaveLength(MCP_SCOPES.length + 1);
+    expect(TOKEN_SCOPES).toEqual([...MCP_SCOPES, ...TOKEN_ONLY_SCOPES]);
+  });
+
+  it("parses token scopes without widening the MCP parser", () => {
+    const input = ["logs:read", "agents:read", "agents:admin", "mail:delete"];
+
+    expect(parseTokenScopes(input)).toEqual(["logs:read", "agents:read"]);
+    expect(parseScopes(input)).toEqual(["logs:read"]);
+    expect(isTokenScope("agents:read")).toBe(true);
+    expect(isMcpScope("agents:read")).toBe(false);
+    expect(hasTokenScope(["agents:read"], "agents:read")).toBe(true);
+    expect(hasTokenScope(["logs:read"], "agents:read")).toBe(false);
+  });
+
+  it("gives agents:read exactly the five read tools", () => {
+    expect(
+      selectTokenOnlyTools(["agents:read"], { loopback: false })
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual([
+      "agent_get",
+      "agents_list",
+      "app_connections_list",
+      "mcp_server_get",
+      "mcp_servers_list",
+    ]);
+    expect(selectTokenOnlyTools(TOKEN_SCOPES, { loopback: false })).toEqual([
+      ...TOKEN_ONLY_TOOLS,
+    ]);
+  });
+
+  it("gives no token-only tool to a token without agents:read or on loopback", () => {
+    expect(selectTokenOnlyTools(MCP_SCOPES, { loopback: false })).toEqual([]);
+    expect(selectTokenOnlyTools([], { loopback: false })).toEqual([]);
+    expect(selectTokenOnlyTools(TOKEN_SCOPES, { loopback: true })).toEqual([]);
+  });
+
+  it("keeps every token-only tool out of ALL_TOOLS and selectTools", () => {
+    const agentReachable = new Set(ALL_TOOLS.map((tool) => tool.name));
+
+    for (const tool of TOKEN_ONLY_TOOLS) {
+      expect(agentReachable.has(tool.name), tool.name).toBe(false);
+      expect(isTokenScope(tool.scope)).toBe(true);
+      expect(isMcpScope(tool.scope), tool.name).toBe(false);
+    }
+    expect(
+      selectTools(TOKEN_SCOPES as never).map((tool) => tool.name),
+    ).not.toEqual(expect.arrayContaining(TOKEN_ONLY_TOOLS.map((t) => t.name)));
+  });
+
+  // Absence guarantees: none of these exists on either surface, so adding one
+  // has to fail here first. A server or a connection carries a secret or opens
+  // access to the LAN (D-25), so a token only reads them.
+  it("carries no configuration write, run, refresh or delete tool", () => {
+    const names = new Set(
+      [...ALL_TOOLS, ...TOKEN_ONLY_TOOLS].map((tool) => tool.name),
+    );
+
+    for (const forbidden of [
+      "agent_delete",
+      "agent_run_start",
+      "mcp_server_create",
+      "mcp_server_update",
+      "mcp_server_delete",
+      "mcp_server_refresh",
+      "mcp_server_tools_set",
+      "app_connection_create",
+      "app_connection_update",
+      "app_connection_delete",
+      "app_connection_test",
+      "skill_create",
+      "agent_schedule_create",
+    ]) {
+      expect(names.has(forbidden), forbidden).toBe(false);
+    }
+  });
+
+  it("declares unique names across both catalogues", () => {
+    const names = [...ALL_TOOLS, ...TOKEN_ONLY_TOOLS].map((tool) => tool.name);
+
+    expect(new Set(names).size).toBe(names.length);
   });
 });
